@@ -1801,12 +1801,15 @@
         vertical-align: 1px;
       }
       .chat-say, .chat-name { display: flex; gap: 6px; align-items: stretch; padding: 4px 6px; background-color: var(--win-grey); }
+      /* The count sits in the box's bottom right corner (Antonio asked), with room kept for it on the right,
+         and Send is as tall as the box. */
+      .chat-say .box { position: relative; display: flex; flex: 1; min-width: 0; }
       .chat-say textarea {
         flex: 1;
         min-width: 0;
         height: 38px;
         box-sizing: border-box;
-        padding: 2px 5px;
+        padding: 1px 58px 1px 5px;
         resize: none;
         border: 2px inset #fff;
         border-color: var(--win-dark) #fff #fff var(--win-dark);
@@ -1817,9 +1820,9 @@
       .chat-say textarea::placeholder { color: #808080; }
       .chat-say textarea:disabled { background: #e4e1db; }
       .chat-say textarea:disabled::placeholder { color: #333; }
-      .chat-say .side { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px; }
       .chat-say .zone-button, .chat-name .zone-button { padding: 1px 14px; font-size: 12px; }
-      .chat-say .count { color: #444; font: 10px Verdana, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+      .chat-say > .zone-button { align-self: stretch; min-width: 76px; padding-top: 0; padding-bottom: 0; }
+      .chat-say .count { position: absolute; right: 7px; bottom: 4px; color: #808080; font: 10px/12px Verdana, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
       .chat-say .count.full { color: #a00; font-weight: bold; }
       .chat-name { flex-wrap: wrap; align-items: center; min-height: 38px; font: 12px Verdana, Geneva, sans-serif; }
       .chat-name input {
@@ -2580,6 +2583,7 @@
         .room-chat { height: 38dvh; }
         .chat-say textarea { height: 52px; font-size: 16px; line-height: 20px; }
         .chat-say .zone-button, .chat-name .zone-button { padding: 5px 12px; font-size: 14px; }
+        .chat-say > .zone-button { padding: 0 14px; }
         .chat-name input { font-size: 16px; }
         .chat-log { font-size: 13px; line-height: 18px; }
         .chat-menu button { padding: 8px 14px; font-size: 14px; }
@@ -4037,8 +4041,8 @@
       <section class="room-chat" id="room-chat" aria-label="Room chat" hidden>
         <div class="chat-log" id="chat-log" role="log" tabindex="0"></div>
         <form class="chat-say" id="chat-say">
-          <textarea id="chat-text" rows="2" maxlength="400" aria-label="Say to the room" enterkeyhint="send" autocomplete="off"></textarea>
-          <div class="side"><button class="zone-button" type="submit">Send</button><span class="count" id="chat-count" aria-hidden="true">0/400</span></div>
+          <div class="box"><textarea id="chat-text" rows="2" maxlength="400" aria-label="Say to the room" enterkeyhint="send" autocomplete="off"></textarea><span class="count" id="chat-count" aria-hidden="true">0/400</span></div>
+          <button class="zone-button" type="submit">Send</button>
         </form>
         <form class="chat-name" id="chat-name" hidden>
           <label for="chat-name-text">To talk here, pick a name:</label>
@@ -13697,6 +13701,8 @@
           chatText.style.height = '';
           if (chatText.value) chatText.style.height = Math.min(chatText.scrollHeight + 4, 90) + 'px';
         } else chatText.style.height = '';
+        var bar = chatText.offsetWidth - chatText.clientWidth - 4;   // the box's scroll bar, if any (its borders are 2 + 2)
+        chatCount.style.right = bar > 0 ? (bar + 7) + 'px' : '';
       }
 
       function chatSend() {

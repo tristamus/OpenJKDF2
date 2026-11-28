@@ -217,6 +217,48 @@ await test('Shift+Enter makes a second line, and only one; pasted lines past tha
     await page.ctx.close();
 });
 
+await test('the count sits in the box\'s bottom right corner, the text wraps before it (a scroll bar too); Send is as tall as the box (both styles, phone too)', async () => {
+    const LONG = 'Anyone up for a CTF on Nar Shaddaa in ten minutes? Bring your best saber and a friend or two. '.repeat(5).slice(0, 400);
+    const measure = page => page.evaluate(() => {
+        const ta = document.getElementById('chat-text'), c = document.getElementById('chat-count');
+        const r = ta.getBoundingClientRect(), s = document.querySelector('#chat-say > .zone-button').getBoundingClientRect(), k = c.getBoundingClientRect();
+        const z = parseFloat(document.getElementById('room').style.zoom) || 1;
+        const textRight = r.left + (ta.clientLeft + ta.clientWidth - parseFloat(getComputedStyle(ta).paddingRight)) * z;
+        const bar = (ta.offsetWidth - ta.clientWidth - 4) * z;
+        return { r, s, k, textRight, bar };
+    });
+    const check = (m, what) => {
+        assert.ok(Math.abs(m.s.top - m.r.top) < 0.5 && Math.abs(m.s.bottom - m.r.bottom) < 0.5, what + ': Send as tall as the box ' + JSON.stringify([m.s, m.r]));
+        assert.ok(m.k.left > (m.r.left + m.r.right) / 2 && m.k.right <= m.r.right - 2 - m.bar + 0.5 && m.k.bottom <= m.r.bottom - 2 + 0.5 &&
+                  m.k.bottom > m.r.bottom - 12, what + ': the count in the bottom right corner, left of a scroll bar ' + JSON.stringify([m.k, m.r, m.bar]));
+        assert.ok(m.textRight <= m.k.left + 0.5, what + ': text wraps before the count ' + JSON.stringify([m.textRight, m.k.left]));
+    };
+    for (const style of ['2000', '2001']) {
+        const page = await open({ store: { 'jkdf2mp-page-style': style } });
+        await openRoom(page);
+        await page.waitForSelector('#chat-say:not([hidden])');
+        assert.equal(await page.evaluate(() => document.documentElement.classList.contains('style-2001')), style === '2001');
+        check(await measure(page), style + ' empty');
+        // Room taken at the right as by a scroll bar on Windows (headless Chromium's bars take none).
+        await page.addStyleTag({ content: '#chat-text { scrollbar-gutter: stable; }' });
+        await page.fill('#chat-text', LONG);
+        assert.equal(await page.textContent('#chat-count'), '400/400');
+        const m = await measure(page);
+        assert.ok(m.bar >= 14, 'the scroll bar shows: ' + m.bar);
+        check(m, style + ' at the limit');
+        await page.ctx.close();
+        const phone = await open({ store: { 'jkdf2mp-page-style': style }, device: devices['iPhone 13'] });
+        await openRoom(phone);
+        await phone.waitForSelector('#chat-say:not([hidden])');
+        check(await measure(phone), style + ' phone');
+        await phone.fill('#chat-text', LONG.slice(0, 200));
+        const grown = await measure(phone);
+        assert.ok(grown.r.height > 60, 'the box grew: ' + grown.r.height);
+        check(grown, style + ' phone, grown');
+        await phone.ctx.close();
+    }
+});
+
 await test('Chat in the toolbar: its menu turns the chat off (out of the chat, kept for next time) and on again', async () => {
     const page = await open();
     await openRoom(page);
