@@ -264,6 +264,17 @@ await test('the chat background, from Chat\'s menu: white as the Zone\'s with bl
     assert.deepEqual(weights, ['700', '400'], 'what was said bold, the name plain');
     assert.equal(await bg(), 'rgb(255, 255, 255)', 'white to start with');
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('chat-log')).color), 'rgb(0, 0, 0)');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#chat-log p.old')).color), 'rgb(85, 85, 85)', 'earlier lines grey');
+    await page.fill('#chat-text', 'hello room');
+    await page.press('#chat-text', 'Enter');
+    await page.waitForSelector('#chat-log p.me');
+    const said = await page.evaluate(() => {
+        const p = document.querySelector('#chat-log p.me');
+        return [getComputedStyle(p).color, getComputedStyle(p.querySelector('.who')).color];
+    });
+    assert.deepEqual(said, ['rgb(0, 0, 0)', 'rgb(85, 85, 85)'], 'what was said black, the name grey');
+    const names = await page.evaluate(() => [...document.querySelectorAll('#chat-log p.old .who')].map(w => getComputedStyle(w).color));
+    assert.ok(names.length && names.every(c => c === 'rgb(85, 85, 85)'), 'names grey: ' + names);
     await page.click('#room [data-chat]');
     assert.equal(await page.getAttribute('.chat-menu [data-view="white"]', 'aria-checked'), 'true');
     await page.click('.chat-menu [data-view="black"]');
