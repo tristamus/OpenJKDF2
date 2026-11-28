@@ -1702,6 +1702,7 @@
       .room-toolbar [data-chat] path { fill: #336666; }
       .style-2001 .room-toolbar [data-chat] path { fill: var(--teal); }
       .room-toolbar #mod-button b { font-variant-numeric: tabular-nums; }
+      .room-toolbar .drop { margin-left: 5px; font-size: 8px; }
       .room-chat { flex: none; display: flex; flex-direction: column; height: clamp(170px, 31%, 400px); border-top: 2px solid var(--win-dark); }
       .room-chat[hidden], .room-chat form[hidden] { display: none; }
       .chat-log {
@@ -1712,10 +1713,12 @@
         padding: 4px 8px 6px;
         background-color: #000;
         color: #e0e0e0;
-        font: 12px/17px Verdana, Geneva, sans-serif;
+        font: 13px/16px Arial, Helvetica, sans-serif;
         overflow-wrap: anywhere;
       }
-      .chat-log p { margin: 0; padding-left: 16px; text-indent: -16px; white-space: pre-line; }
+      /* As the Zone wrote it: the name plain, what was said bold. */
+      .chat-log p { margin: 0; padding-left: 16px; text-indent: -16px; white-space: pre-line; font-weight: bold; }
+      .chat-log p .who, .chat-log p time, .chat-log p.came, .chat-log p.mark, .chat-log p.note, .chat-log p.modline { font-weight: normal; }
       .chat-log .who {
         padding: 0;
         border: 0;
@@ -1748,6 +1751,23 @@
       .chat-log .note button { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; }
       .chat-log .modline { color: var(--gold); font-style: italic; }
       .chat-log .picked { background-color: #1f3f3f; }
+      /* White background (Chat's menu in the room toolbar): the Zone's white log in a sunken
+         frame, black text, Enter and Exit grey. */
+      .room-chat.white .chat-log {
+        padding: 3px 6px 5px;
+        background-color: #fff;
+        color: var(--win-text);
+        box-shadow: inset 1px 1px #808080, inset 2px 2px #404040, inset -1px -1px #fff, inset -2px -2px var(--win-grey);
+      }
+      .room-chat.white .chat-log .who, .room-chat.white .chat-log .me .who { color: var(--win-text); font-weight: normal; }
+      .room-chat.white .chat-log .came, .room-chat.white .chat-log .came .who { color: #808080; }
+      .room-chat.white .chat-log .old, .room-chat.white .chat-log .old .who { color: #555; }
+      .room-chat.white .chat-log time, .room-chat.white .chat-log .mark { color: #808080; }
+      .room-chat.white .chat-log .mark::before, .room-chat.white .chat-log .mark::after { border-top-color: #c0c0c0; }
+      .room-chat.white .chat-log .note, .room-chat.white .chat-log .modline, .room-chat.white .chat-log .note button { color: #7a5200; }
+      .room-chat.white .chat-log .note .only { color: #808080; }
+      .room-chat.white .chat-log .picked { background-color: #cfe3e3; }
+      .room-chat.white .chat-tag { border-color: #7a5200; color: #7a5200; }
       .chat-tag {
         display: inline-block;
         margin-right: 5px;
@@ -1819,6 +1839,12 @@
       .chat-menu button:hover, .chat-menu button:focus { background: var(--teal); color: #fff; outline: none; }
       .chat-menu button:disabled { color: #808080; background: none; cursor: default; }
       .chat-menu .head { padding: 2px 14px; color: #555; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+      /* Chat's own menu (the room toolbar): a check by Show chat, a dot by
+         the background in use. */
+      .chat-menu.view button { position: relative; padding-left: 24px; }
+      .chat-menu.view .head { padding-left: 24px; }
+      .chat-menu.view button[aria-checked="true"]::before { content: '\2713'; position: absolute; left: 8px; }
+      .chat-menu.view button[role="menuitemradio"][aria-checked="true"]::before { content: '\25CF'; left: 9px; font-size: 8px; }
       .chat-menu .name { padding: 2px 14px; font-weight: bold; }
       .chat-menu hr { margin: 2px 1px; border: 0; border-top: 1px solid var(--win-dark); border-bottom: 1px solid #fff; }
       .mod-panel {
@@ -3936,7 +3962,7 @@
         <button type="button" data-view="table" aria-pressed="true"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1h5v5H1zM8 1h5v5H8zM1 8h5v5H1zM8 8h5v5H8z" fill="#336666"/></svg>Table View</button>
         <button type="button" data-view="list" aria-pressed="false"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2h12v2H1zM1 6h12v2H1zM1 10h12v2H1z" fill="#336666"/></svg>List View</button>
         <span class="sep" aria-hidden="true" data-chat-sep hidden></span>
-        <button type="button" data-chat aria-pressed="true" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2h12v8H6l-3 3v-3H1z"/></svg>Chat</button>
+        <button type="button" data-chat aria-pressed="true" aria-haspopup="menu" aria-expanded="false" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2h12v8H6l-3 3v-3H1z"/></svg>Chat<span class="drop" aria-hidden="true">&#x25BC;</span></button>
         <button type="button" id="mod-button" aria-pressed="false" aria-haspopup="dialog" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V3z" fill="#ffcc66" stroke="#7a5200"/></svg>Moderate<b id="mod-count"></b></button>
       </div>
       <div class="room-body">
@@ -13154,6 +13180,7 @@
       var CHAT_IGNORE_KEY = 'jkdf2mp-chat-ignore';  // [names], lowercase
       var CHAT_SETTING = 'jkdf2mp-room-chat';       // 'off': Chat turned off in the room windows
       var CHAT_MOD_KEY = 'jkdf2mp-chat-mod';        // a moderator's key, from their link
+      var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'on': the chat's background white, as the Zone's was
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
       var chatLog = document.getElementById('chat-log');
@@ -13175,14 +13202,15 @@
       // and this page's own notes with kind 'mine'); came: when this page
       // came in. you, who, slow, paused: as the lobby says. mods: the
       // moderators' lists. sending: the line on its way. typed: a name typed
-      // here (this page only). modKey: a moderator's key.
+      // here (this page only). modKey: a moderator's key. white: the white background.
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
-                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, ignore: [], mine: 0,
+                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: false, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
                        reported: {} };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
+        chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) === 'on';
         var chatIgnored0 = JSON.parse(localStorage.getItem(CHAT_IGNORE_KEY) || '[]');
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
         chatLive.modKey = localStorage.getItem(CHAT_MOD_KEY) || '';
@@ -13535,6 +13563,7 @@
         var show = chatLive.seen && chatLive.on;
         chatToggle.hidden = chatSep.hidden = !chatLive.seen;
         chatToggle.setAttribute('aria-pressed', String(chatLive.on));
+        chatPanel.classList.toggle('white', !!chatLive.white);
         chatPanel.hidden = !show;
         var here = show && chatLive.can && !!chatLive.room && chatLive.room === lobbyLive.room;
         modButton.hidden = !(here && chatLive.you.mod);
@@ -13641,13 +13670,70 @@
         chatSay();
         setTimeout(function() { if (!chatForm.hidden && !chatText.disabled) chatText.focus(); }, 300);
       });
+      // Chat in the toolbar opens its menu: Show chat, and the background
+      // (black, or white as the Zone's was).
       chatToggle.addEventListener('click', function() {
-        chatLive.on = !chatLive.on;
+        if (chatLive.menu && chatLive.menu.btn === chatToggle) chatMenuClose();
+        else chatViewMenuOpen();
+      });
+      function chatViewMenuOpen() {
+        chatMenuClose();
+        var menu = el('div', 'chat-menu view');
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', 'Chat');
+        function item(act, role, text, on) {
+          var b = el('button', null, text);
+          b.type = 'button';
+          b.setAttribute('role', role);
+          b.setAttribute('aria-checked', String(on));
+          b.dataset.view = act;
+          menu.append(b);
+        }
+        item('chat', 'menuitemcheckbox', 'Show chat', chatLive.on);
+        menu.append(el('hr'), el('div', 'head', 'Chat background'));
+        item('black', 'menuitemradio', 'Black', !chatLive.white);
+        item('white', 'menuitemradio', 'White (like the Zone)', !!chatLive.white);
+        chatLive.menu = { el: menu, btn: chatToggle, p: null };
+        chatToggle.setAttribute('aria-expanded', 'true');
+        menu.addEventListener('click', function(ev) {
+          var b = ev.target.closest('button[data-view]');
+          if (!b) return;
+          chatMenuClose(true);
+          if (b.dataset.view === 'chat') chatShow(!chatLive.on);
+          else chatSetWhite(b.dataset.view === 'white');
+        });
+        menu.addEventListener('keydown', function(ev) {
+          var items = Array.from(menu.querySelectorAll('button'));
+          var at = items.indexOf(document.activeElement);
+          if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            items[(at + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+          } else if (ev.key === 'Tab') {
+            chatMenuClose();
+          }
+        });
+        room.append(menu);
+        // Under the button.
+        var r = chatToggle.getBoundingClientRect(), rr = room.getBoundingClientRect(), u = roomUnit();
+        menu.style.left = Math.max(8, Math.min((r.left - rr.left) / u, rr.width / u - menu.offsetWidth - 8)) + 'px';
+        menu.style.top = ((r.bottom - rr.top) / u + 2) + 'px';
+        menu.querySelector('button').focus();
+      }
+      function chatShow(on) {
+        chatLive.on = on;
         try { localStorage.setItem(CHAT_SETTING, chatLive.on ? 'on' : 'off'); } catch (e) {}
         chatSay();
         chatRenderBox();
         if (room.open && ROOMS[lobbyLive.room].demo && lobbyLive.status) renderRoster();
-      });
+      }
+      function chatSetWhite(white) {
+        chatLive.white = white;
+        try {
+          if (white) localStorage.setItem(CHAT_WHITE_KEY, 'on');
+          else localStorage.removeItem(CHAT_WHITE_KEY);
+        } catch (e) {}
+        chatRenderBox();
+      }
       chatRule.addEventListener('click', function(ev) {
         if (!ev.target.closest('[data-chat-unignore]')) return;
         chatLive.ignore = [];
@@ -13747,6 +13833,7 @@
         chatLive.menu = null;
         m.el.remove();
         if (m.p) m.p.classList.remove('picked');
+        if (m.btn === chatToggle) chatToggle.setAttribute('aria-expanded', 'false');
         if (refocus && m.btn.isConnected) m.btn.focus();
       }
 
@@ -13771,7 +13858,7 @@
         else chatMenuOpen(w);
       });
       document.addEventListener('pointerdown', function(ev) {
-        if (chatLive.menu && !chatLive.menu.el.contains(ev.target) && ev.target !== chatLive.menu.btn) chatMenuClose();
+        if (chatLive.menu && !chatLive.menu.el.contains(ev.target) && !chatLive.menu.btn.contains(ev.target)) chatMenuClose();
         if (chatLive.panel && !chatLive.panel.contains(ev.target) && !modButton.contains(ev.target)) chatPanelClose();
       }, true);
       // Esc closes a menu or the Moderate panel before the room window. On

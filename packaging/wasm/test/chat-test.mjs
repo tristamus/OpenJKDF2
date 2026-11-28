@@ -217,13 +217,17 @@ await test('Shift+Enter makes a second line, and only one; pasted lines past tha
     await page.ctx.close();
 });
 
-await test('Chat in the toolbar turns it off (out of the chat, kept for next time) and on again', async () => {
+await test('Chat in the toolbar: its menu turns the chat off (out of the chat, kept for next time) and on again', async () => {
     const page = await open();
     await openRoom(page);
     await page.waitForSelector('#chat-log p.old');
     await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('#room [data-chat]', 'aria-expanded'), 'true');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="chat"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="chat"]');
     await eventually(() => page.lb.chats().at(-1) === 'chat out', 'chat out');
     assert.equal(await page.isVisible('#room-chat'), false);
+    assert.equal(await page.isVisible('.chat-menu'), false, 'the menu closes');
     assert.equal(await page.getAttribute('#room [data-chat]', 'aria-pressed'), 'false');
     await page.reload();
     await page.waitForFunction(() => document.documentElement.classList.contains('zone-open'));
@@ -232,8 +236,47 @@ await test('Chat in the toolbar turns it off (out of the chat, kept for next tim
     await page.waitForTimeout(300);
     assert.equal(page.lb.chats().length, before, 'stays off');
     await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="chat"]', 'aria-checked'), 'false');
+    await page.click('.chat-menu [data-view="chat"]');
     await eventually(() => /^chat in nar-shaddaa /.test(page.lb.chats().at(-1)), 'chat in again');
     await page.waitForSelector('#room-chat:not([hidden])');
+    // The button again, or Esc, closes the menu without closing the room.
+    await page.click('#room [data-chat] .drop');
+    await page.waitForSelector('.chat-menu');
+    await page.click('#room [data-chat] .drop');
+    assert.equal(await page.isVisible('.chat-menu'), false);
+    await page.click('#room [data-chat]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('.chat-menu'), false);
+    assert.equal(await page.evaluate(() => document.getElementById('room').open), true);
+    await page.ctx.close();
+});
+
+await test('the chat background, from Chat\'s menu: white as the Zone\'s with black text, kept for next time; names plain, lines bold', async () => {
+    const page = await open();
+    await openRoom(page);
+    await page.waitForSelector('#chat-log p.old');
+    const bg = () => page.evaluate(() => getComputedStyle(document.getElementById('chat-log')).backgroundColor);
+    const weights = await page.evaluate(() => {
+        const p = document.querySelector('#chat-log p.old');
+        return [getComputedStyle(p).fontWeight, getComputedStyle(p.querySelector('.who')).fontWeight];
+    });
+    assert.deepEqual(weights, ['700', '400'], 'what was said bold, the name plain');
+    assert.equal(await bg(), 'rgb(0, 0, 0)', 'black to start with');
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="black"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="white"]');
+    assert.equal(await bg(), 'rgb(255, 255, 255)');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('chat-log')).color), 'rgb(0, 0, 0)');
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.classList.contains('zone-open'));
+    await openRoom(page);
+    await page.waitForSelector('#room-chat:not([hidden])');
+    assert.equal(await bg(), 'rgb(255, 255, 255)', 'kept');
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="white"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="black"]');
+    assert.equal(await bg(), 'rgb(0, 0, 0)', 'black again');
     await page.ctx.close();
 });
 
