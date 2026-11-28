@@ -68,8 +68,8 @@ function lobby({ chat = true } = {}) {
                 const was = lb.room;
                 lb.room = a[2];
                 lb.name = a[4] ? unb64(a[4]) : '';
-                if ((lb.taken && lb.name === lb.taken) || /\.com$/.test(lb.name)) {
-                    const why = /\.com$/.test(lb.name) ? 'badname' : 'taken';
+                if ((lb.taken && lb.name === lb.taken) || /\.com$|^Crowd/.test(lb.name)) {
+                    const why = /\.com$/.test(lb.name) ? 'badname' : /^Crowd/.test(lb.name) ? 'crowd' : 'taken';
                     lb.name = '';
                     lb.send('log', { room: lb.room, lines: [], slow: false, paused: false, who: { names: [], n: 1 }, you: lb.you() });
                     lb.send('no ' + why);
@@ -283,6 +283,11 @@ await test('without a name: the name box, then in by that name; a name someone h
     await page.fill('#chat-name-text', 'jkcheats.com');
     await page.click('#chat-name button[type=submit]');
     await page.waitForFunction(() => /no web addresses/.test(document.getElementById('chat-name-why').textContent));
+    assert.equal(await page.isVisible('#chat-say'), false);
+    // Four names from this connection in the room already: read only.
+    await page.fill('#chat-name-text', 'Crowd5');
+    await page.click('#chat-name button[type=submit]');
+    await page.waitForFunction(() => /Four names from your internet connection/.test(document.getElementById('chat-name-why').textContent));
     assert.equal(await page.isVisible('#chat-say'), false);
     await page.fill('#chat-name-text', 'Bespin Fan');
     await page.click('#chat-name button[type=submit]');

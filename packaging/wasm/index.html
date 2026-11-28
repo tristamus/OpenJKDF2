@@ -13365,8 +13365,9 @@
         link: "Links can't be posted in room chat, in any form.",
         long: 'That is over ' + CHAT_MAX + ' characters.',
         same: 'You just said that.',
-        paused: 'A moderator paused the chat. Only moderators can talk for now.',
+        paused: 'The chat is paused. Only moderators can talk for now.',
         name: 'Pick a name to talk.',
+        crowd: "Four names from your internet connection are already in this room's chat, so this page can read it but not talk.",
         room: "This room doesn't have a chat."
       };
       function chatTakeNo(why, n) {
@@ -13390,6 +13391,14 @@
         if (why === 'badname') {
           chatLive.taken = '';
           chatNameWhy.textContent = "That name can't be used in chat: no web addresses. Pick another one to talk.";
+          chatRenderBox();
+          return;
+        }
+        // Four names from this address in the room already (the lobby's
+        // NAMES_MAX): this page reads without one.
+        if (why === 'crowd') {
+          chatLive.taken = '';
+          chatNameWhy.textContent = CHAT_NO.crowd;
           chatRenderBox();
           return;
         }
@@ -13547,7 +13556,7 @@
         var why = !chatLive.can ? 'Not connected to the lobby. Trying again…' :
           !here || settling ? 'Connecting to the room\'s chat…' :
           chatLive.you.muted > now ? "You're muted in room chat until " + chatWhen(chatLive.you.muted) + '.' :
-          chatLive.paused && !chatLive.you.mod ? 'A moderator paused the chat. Only moderators can talk for now.' : '';
+          chatLive.paused && !chatLive.you.mod ? 'The chat is paused. Only moderators can talk for now.' : '';
         chatText.disabled = !!why;
         chatForm.querySelector('[type=submit]').disabled = !!why;
         chatText.placeholder = why || (chatPhone() ? 'Talk to the room' :
@@ -13558,7 +13567,7 @@
         // there; a line turned down says why, the count shows the length,
         // and the log says how long it keeps).
         var rule = [];
-        if (chatLive.paused) rule.push('Paused by a moderator');
+        if (chatLive.paused) rule.push('Paused');
         if (chatLive.slow) rule.push('Slow mode: one line every 15 seconds');
         chatRule.replaceChildren(rule.join(' · '));
         if (chatLive.ignore.length) {
