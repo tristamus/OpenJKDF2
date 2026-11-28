@@ -1901,6 +1901,47 @@
       .mod-panel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
       .mod-panel .none { color: #555; font-size: 11px; }
 
+      /* Classic text (Text in Chat's menu, kept in the browser): the whole
+         room window as 1997 Windows drew it, every letter in whole pixels
+         (Antonio, 2026-11-28: the 1997 font styling across the entire game
+         room, with the new font as an option). Zone Room Pixel N is Verdana
+         at N px that way, from DejaVu Sans (fonts/zone-chat-pixel/build.py,
+         room), only fetched in Classic; each rule below gives the family
+         made for that rule's size, since a pixel font is only sharp at its
+         own. roomScale grows the window in whole screen pixels then. */
+      @font-face { font-family: 'Zone Room Pixel 9'; font-weight: 700; src: url(rooms/zone-room-pixel-9-700.f95f0e2c.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 10'; font-weight: 400; src: url(rooms/zone-room-pixel-10-400.bef1d15a.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 10'; font-weight: 700; src: url(rooms/zone-room-pixel-10-700.ac3ba388.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 11'; font-weight: 400; src: url(rooms/zone-room-pixel-11-400.1955a9af.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 11'; font-weight: 700; src: url(rooms/zone-room-pixel-11-700.02266e11.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 12'; font-weight: 400; src: url(rooms/zone-room-pixel-12-400.5f68951d.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 12'; font-weight: 700; src: url(rooms/zone-room-pixel-12-700.17f763fc.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 13'; font-weight: 400; src: url(rooms/zone-room-pixel-13-400.0c46b39b.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 13'; font-weight: 700; src: url(rooms/zone-room-pixel-13-700.21d39cee.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 14'; font-weight: 400; src: url(rooms/zone-room-pixel-14-400.e46d3a5b.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 14'; font-weight: 700; src: url(rooms/zone-room-pixel-14-700.4da5249c.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel 15'; font-weight: 700; src: url(rooms/zone-room-pixel-15-700.27b2ac77.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Room Pixel Tahoma 12'; font-weight: 400; src: url(rooms/zone-room-pixel-tahoma12-400.57f103a7.woff2) format('woff2'); }
+      #room.classic { font-family: 'Zone Room Pixel 13', Verdana, Geneva, sans-serif; font-synthesis: none; font-kerning: none; }
+      #room.classic h1, #room.classic .table-info .info-clock b { font-family: 'Zone Room Pixel 15', Verdana, Geneva, sans-serif; }
+      #room.classic .close { font-family: 'Zone Room Pixel 14', Verdana, Geneva, sans-serif; }
+      #room.classic .table-no, #room.classic .room-message, #room.classic .zone-button { font-family: 'Zone Room Pixel 13', Verdana, Geneva, sans-serif; }
+      #room.classic .table-title, #room.classic .table-seats, #room.classic .table-players, #room.classic .table-state,
+      #room.classic .game-list, #room.classic .game-list .zone-button, #room.classic .roster, #room.classic .roster h2,
+      #room.classic .room-note, #room.classic .chat-say textarea, #room.classic .chat-say .zone-button,
+      #room.classic .chat-name, #room.classic .chat-name .zone-button, #room.classic .chat-name input,
+      #room.classic .chat-menu, #room.classic .mod-panel, #room.classic .mod-panel .mod-title b,
+      #room.classic .round, .style-2001 #room.classic .zone-button { font-family: 'Zone Room Pixel 12', Verdana, Geneva, sans-serif; }
+      #room.classic .table-info, #room.classic .table-summary, #room.classic .chat-name .fine, #room.classic .chat-rule,
+      #room.classic .mod-panel .fine, #room.classic .mod-panel table, #room.classic .mod-panel button,
+      #room.classic .mod-panel .none, #room.classic .watch-tag, #room.classic .watch-off { font-family: 'Zone Room Pixel 11', Verdana, Geneva, sans-serif; }
+      #room.classic .table-info .info-clock small, #room.classic .table-info .info-note, #room.classic .table-players .host-tag,
+      #room.classic .chat-say .count, #room.classic .chat-menu .head, #room.classic .mod-panel .mod-title button { font-family: 'Zone Room Pixel 10', Verdana, Geneva, sans-serif; }
+      #room.classic .table-relay, #room.classic .table-info .info-sec, #room.classic .table-info th, #room.classic .chat-tag { font-family: 'Zone Room Pixel 9', Verdana, Geneva, sans-serif; }
+      #room.classic .room-toolbar button, #room.classic .room-status { font-family: 'Zone Room Pixel Tahoma 12', Tahoma, Verdana, sans-serif; }
+      /* 8 px marks: no pixel font that small. */
+      #room.classic .room-toolbar .drop, #room.classic .chat-menu.view button::before { font-family: Tahoma, Verdana, sans-serif; }
+
       /* Watching a match: the Watch tag on a game, the preview that takes
          the place of who's on while one is watched, and the viewing page
          (#watch). A match's live view is the lobby's (its clock, scores and
@@ -1930,6 +1971,7 @@
       @media (pointer: coarse) {
         .table-meta { flex-wrap: wrap; row-gap: 2px; }
         .table-info summary, .watch-tag { padding: 5px 10px; font-size: 13px; line-height: 18px; }
+        #room.classic .table-info summary, #room.classic .watch-tag { font-family: 'Zone Room Pixel 13', Verdana, Geneva, sans-serif; }
         .watch-tag { gap: 5px; }
         .watch-tag .eye { width: 15px; height: 15px; }
         .table-meta .table-summary { margin-top: 10px; }
@@ -2541,6 +2583,8 @@
         .chat-name input { font-size: 16px; }
         .chat-log { font-size: 13px; line-height: 18px; }
         .chat-menu button { padding: 8px 14px; font-size: 14px; }
+        #room.classic .chat-menu button, #room.classic .chat-say .zone-button, #room.classic .chat-name .zone-button { font-family: 'Zone Room Pixel 14', Verdana, Geneva, sans-serif; }
+        #room.classic .chat-say textarea, #room.classic .chat-name input { font-family: Verdana, Geneva, sans-serif; }
         .chat-rule { display: none; }
         .mod-panel { left: 8px !important; right: 8px; width: auto; }
       }
@@ -9916,6 +9960,11 @@
       function roomScale() {
         var z = Math.min(1.6, (window.innerWidth - 32) / ROOM_W, (window.innerHeight - 32) / ROOM_H);
         z = z >= 1.02 && 'zoom' in room.style ? Math.floor(z * 100) / 100 : 1;
+        // Classic text (Room text below) is whole pixels, so the window
+        // grows by whole screen pixels: on a 1x screen not at all, on a 2x
+        // one to 150%. On a screen of 125% or 150% it's soft whatever the zoom.
+        var d = window.devicePixelRatio || 1;
+        if (room.classList.contains('classic') && d === Math.round(d)) z = Math.max(1, Math.floor(z * d + 0.001) / d);
         var was = room.style.zoom;
         room.style.zoom = z > 1 ? String(z) : '';
         room.style.width = z > 1 ? ROOM_W + 'px' : '';
@@ -13203,7 +13252,7 @@
       var CHAT_SETTING = 'jkdf2mp-room-chat';       // 'off': Chat turned off in the room windows
       var CHAT_MOD_KEY = 'jkdf2mp-chat-mod';        // a moderator's key, from their link
       var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'on': the chat's background white, as the Zone's was
-      var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the chat's text smoothed, not as 1997 drew it
+      var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the room's text smoothed, not as 1997 drew it
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
       var chatLog = document.getElementById('chat-log');
@@ -13240,6 +13289,8 @@
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
         chatLive.modKey = localStorage.getItem(CHAT_MOD_KEY) || '';
       } catch (e) {}
+      room.classList.toggle('classic', !chatLive.smooth);
+      roomScale();
 
       function chatBid() {
         if (chatLive.bid) return chatLive.bid;
@@ -13720,7 +13771,7 @@
         menu.append(el('hr'), el('div', 'head', 'Chat background'));
         item('black', 'menuitemradio', 'Black', !chatLive.white);
         item('white', 'menuitemradio', 'White (like the Zone)', !!chatLive.white);
-        menu.append(el('hr'), el('div', 'head', 'Chat text'));
+        menu.append(el('hr'), el('div', 'head', 'Room text'));
         item('classic', 'menuitemradio', 'Classic (as in 1997)', !chatLive.smooth);
         item('smooth', 'menuitemradio', 'Smooth', !!chatLive.smooth);
         chatLive.menu = { el: menu, btn: chatToggle, p: null };
@@ -13796,6 +13847,7 @@
           var again = function() {
             if (mq.removeEventListener) mq.removeEventListener('change', again); else mq.removeListener(again);
             chatFit.dpr = 0;
+            roomScale();
             chatPixelFit();
           };
           if (mq.addEventListener) mq.addEventListener('change', again); else mq.addListener(again);
@@ -13827,12 +13879,16 @@
         chatRenderBox();
         if (room.open && ROOMS[lobbyLive.room].demo && lobbyLive.status) renderRoster();
       }
+      // Room text: Classic, the whole room window as 1997 drew it (#room.classic
+      // in the CSS, the chat's Zone Chat Pixel), or Smooth.
       function chatSetSmooth(smooth) {
         chatLive.smooth = smooth;
         try {
           if (smooth) localStorage.setItem(CHAT_TEXT_KEY, 'smooth');
           else localStorage.removeItem(CHAT_TEXT_KEY);
         } catch (e) {}
+        room.classList.toggle('classic', !smooth);
+        roomScale();
         chatRenderBox();
       }
       function chatSetWhite(white) {

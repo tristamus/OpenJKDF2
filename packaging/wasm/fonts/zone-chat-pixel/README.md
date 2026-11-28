@@ -13,6 +13,16 @@ It's made for `font-size: 13px`: one of its pixels is one CSS pixel, with ascent
 
 Characters: U+0020–007E, U+00A0–017F, and ‘ ’ “ ” – — … • € ™ ‹ ›. Anything else falls back to Arial.
 
+## Zone Room Pixel (the whole room window in Classic)
+
+Classic text (Room text in the room window's Chat menu, the default since 2026-11-28) draws all of the room window that way. A pixel font is only sharp at its own size, so there's one family per size the room uses, `Zone Room Pixel <N>` (and `Zone Room Pixel Tahoma 12` for the toolbar and status line), each Verdana at N px made from DejaVu Sans at the size whose hinted widths and heights come closest:
+
+| Verdana | 9 bold | 10 | 10 bold | 11 | 11 bold | 12 | 12 bold | 13 | 13 bold | 14 | 14 bold | 15 bold |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DejaVu Sans | 9 | 10 | 10 | 11 | 11 | 12 | 11 | 13 | 12 | 14 | 14 | 15 |
+
+Line heights are Verdana's (ascent 2059, descent 430 of 2048, rounded), so the layout doesn't move. They're files in `../../rooms/`, named by their content like the room pictures, so a browser only fetches them in Classic and keeps them a year. The `#room.classic` rules in index.html give each part of the window the family made for its size, and `roomScale` grows the window only by whole screen pixels in Classic (not at all on a 1x screen, to 150% on a 2x one).
+
 ## Building
 
 ```
@@ -20,11 +30,11 @@ pip install freetype-py fonttools brotli
 python3 build.py
 ```
 
-It reads `/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf` and `/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf` (Debian's fonts-liberation 2.1.5 and fonts-dejavu-core 2.37) and writes `zone-chat-pixel-regular` and `zone-chat-pixel-bold` (`.ttf` and `.woff2`). Put each `.woff2` in index.html with `base64 -w0`.
+It reads `/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf` and `/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf` (Debian's fonts-liberation 2.1.5 and fonts-dejavu-core 2.37) and writes `zone-chat-pixel-regular` and `zone-chat-pixel-bold` (`.ttf` and `.woff2`). Put each `.woff2` in index.html with `base64 -w0`. `python3 build.py room` makes the room fonts into `../../rooms/` (the same input makes the same names); put new names in index.html's Classic `@font-face` rules.
 
 ## Licences
 
-- Regular: SIL Open Font License 1.1, [OFL.txt](OFL.txt). "Liberation" (and Google's "Arimo", "Tinos", "Cousine") are Reserved Font Names, so this one has its own name.
-- Bold: the Bitstream Vera Fonts license, [LICENSE-Bitstream-Vera.txt](LICENSE-Bitstream-Vera.txt); a changed font can't be called Bitstream or Vera. DejaVu's changes are public domain.
+- Regular, and Zone Room Pixel Tahoma 12: SIL Open Font License 1.1, [OFL.txt](OFL.txt). "Liberation" (and Google's "Arimo", "Tinos", "Cousine") are Reserved Font Names, so this one has its own name.
+- Bold, and the other Zone Room Pixel fonts: the Bitstream Vera Fonts license, [LICENSE-Bitstream-Vera.txt](LICENSE-Bitstream-Vera.txt); a changed font can't be called Bitstream or Vera. DejaVu's changes are public domain.
 
 Each face carries its notice in its name table.

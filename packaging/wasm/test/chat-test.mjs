@@ -300,6 +300,7 @@ await test('the chat text, from Chat\'s menu: Classic (the Zone\'s pixels, sharp
     assert.equal(await page.getAttribute('.chat-menu [data-view="classic"]', 'aria-checked'), 'true');
     await page.click('.chat-menu [data-view="smooth"]');
     assert.match(await family(), /^Arial/);
+    assert.equal(await page.evaluate(() => document.getElementById('room').classList.contains('classic')), false, 'the room smooth too');
     await page.reload();
     await page.waitForFunction(() => document.documentElement.classList.contains('zone-open'));
     await openRoom(page);
@@ -495,8 +496,8 @@ await test('muted: the box says until when, and takes nothing', async () => {
     await page.ctx.close();
 });
 
-await test('on a big screen the room window grows as a whole; Moderate and a name\'s menu open by what opened them', async () => {
-    const page = await open({ hash: '#chatmod=' + KEY, device: { viewport: { width: 2560, height: 1310 } } });
+await test('on a big screen the room window grows as a whole (Smooth text); Moderate and a name\'s menu open by what opened them', async () => {
+    const page = await open({ hash: '#chatmod=' + KEY, device: { viewport: { width: 2560, height: 1310 } }, store: { 'jkdf2mp-chat-text': 'smooth' } });
     await page.waitForSelector('#mod-button:not([hidden])');
     const win = await page.evaluate(() => {
         const r = document.getElementById('room'), b = r.getBoundingClientRect();
@@ -529,6 +530,45 @@ await test('on a big screen the room window grows as a whole; Moderate and a nam
     await page.waitForFunction(() => document.getElementById('room').style.zoom === '');
     assert.equal(await page.evaluate(() => Math.round(document.getElementById('room').getBoundingClientRect().width)), 1284);
     await page.ctx.close();
+});
+
+await test('Classic text (the default): the whole room window in pixel fonts, each the one made for its size; it grows in whole screen pixels', async () => {
+    // A 1x screen: no growing (1.42 would make the pixels uneven); Smooth grows it again.
+    const page = await open({ device: { viewport: { width: 2560, height: 1310 } } });
+    await openRoom(page);
+    await page.waitForSelector('#chat-log p.old');
+    const fams = () => page.evaluate(() => {
+        const room = document.getElementById('room'), out = {};
+        const w = document.createTreeWalker(room, NodeFilter.SHOW_TEXT);
+        for (let n; (n = w.nextNode());) {
+            const el = n.parentElement;
+            if (!n.textContent.trim() || !el.getClientRects().length) continue;
+            const cs = getComputedStyle(el);
+            const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), size = parseFloat(cs.fontSize);
+            const m = fam.match(/^Zone Room Pixel (?:Tahoma )?(\d+)$/);
+            const ok = m ? +m[1] === size : fam === 'Zone Chat Pixel' ? size === 13 : el.matches('.drop');
+            if (!ok) out[fam + ' ' + size] = n.textContent.trim().slice(0, 20);
+        }
+        return { zoom: room.style.zoom, classic: room.classList.contains('classic'), off: out };
+    });
+    let f = await fams();
+    assert.equal(f.classic, true);
+    assert.equal(f.zoom, '', 'not grown on a 1x screen');
+    assert.deepEqual(f.off, {}, 'every text in its own size\'s pixel font');
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="classic"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="smooth"]');
+    f = await fams();
+    assert.equal(f.classic, false);
+    assert.equal(f.zoom, '1.42', 'Smooth grows it');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#room h1')).fontFamily.split(',')[0]), 'Verdana');
+    await page.ctx.close();
+    // A 2x screen grows it to 150%.
+    const page2 = await open({ device: { viewport: { width: 2000, height: 1420 }, deviceScaleFactor: 2 } });
+    await openRoom(page2);
+    await page2.waitForSelector('#chat-log p.old');
+    assert.equal(await page2.evaluate(() => document.getElementById('room').style.zoom), '1.5');
+    await page2.ctx.close();
 });
 
 await test('on a phone the chat fits under the room, with the box in sight', async () => {

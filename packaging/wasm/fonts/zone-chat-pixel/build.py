@@ -2,6 +2,8 @@
 # 2026-11-28: "mimic the rendering style" of the Zone's chat, 1997-2004).
 #   python3 build.py   (freetype-py and fonttools with brotli), then put the
 #   two .woff2 files in index.html's @font-face rules as base64.
+#   python3 build.py room   the room window's Classic fonts, into ../../rooms/
+#   (then their names in index.html's Classic @font-face rules).
 # The Zone's chat, measured from a 2004 screenshot: names in Arial 13 px and
 # what was said in Verdana Bold 13 px, both drawn 1-bit (no smoothing) with
 # their TrueType hinting. Each glyph here is that kind of bitmap, from a free
@@ -12,7 +14,7 @@
 #   Bold (what was said): DejaVu Sans Bold at 12 px (matches Verdana Bold 13 px).
 # Designed for font-size 13px: one font pixel = 1 CSS px. Ascent 12 + descent 4
 # = 16 px, so a 16 px line puts the baseline on a whole pixel.
-import sys, ctypes, freetype
+import os, sys, ctypes, freetype
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 freetype.raw.FT_Property_Set(freetype.get_handle(), b'truetype', b'interpreter-version', ctypes.byref(ctypes.c_uint(35)))
@@ -86,7 +88,51 @@ def build(src, px, family, style, weight, out, notice, size=13, asc=12, desc=4):
     fb.save(out + '.woff2')
     print(out, len(names), 'glyphs')
 
-if __name__ == '__main__':
+# The room window's text in Classic (the whole room as 1997 drew it): Verdana
+# at each size the room uses, from DejaVu Sans at the size whose hinted widths
+# and heights come closest (measured against Verdana's hinted bitmaps), and
+# Tahoma 12 px (the toolbar, the status line) from Liberation Sans 12 px.
+# Line metrics are Verdana's (ascent 2059, descent 430 of 2048) rounded, so a
+# line is as tall as Verdana's.
+D = '/usr/share/fonts/truetype/dejavu/'
+L = '/usr/share/fonts/truetype/liberation/'
+DV = ('Pixel rendering of DejaVu Sans 2.37: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Copyright (c) 2006 by Tavmjong Bah. '
+      'DejaVu changes are in public domain. Bitstream Vera Fonts license (LICENSE-Bitstream-Vera.txt). Not Bitstream Vera, Arev or DejaVu.')
+LS = ('Pixel rendering of Liberation Sans 2.1.5: Digitized data copyright (c) 2010 Google Corporation. Copyright (c) 2012 Red Hat, Inc. '
+      'Licensed under the SIL Open Font License, Version 1.1 (OFL.txt). Not Liberation Sans.')
+ROOM = [  # (family, css px, weight, source, raster px)
+    ('Zone Room Pixel 9', 9, 700, D + 'DejaVuSans-Bold.ttf', 9),
+    ('Zone Room Pixel 10', 10, 400, D + 'DejaVuSans.ttf', 10),
+    ('Zone Room Pixel 10', 10, 700, D + 'DejaVuSans-Bold.ttf', 10),
+    ('Zone Room Pixel 11', 11, 400, D + 'DejaVuSans.ttf', 11),
+    ('Zone Room Pixel 11', 11, 700, D + 'DejaVuSans-Bold.ttf', 11),
+    ('Zone Room Pixel 12', 12, 400, D + 'DejaVuSans.ttf', 12),
+    ('Zone Room Pixel 12', 12, 700, D + 'DejaVuSans-Bold.ttf', 11),
+    ('Zone Room Pixel 13', 13, 400, D + 'DejaVuSans.ttf', 13),
+    ('Zone Room Pixel 13', 13, 700, D + 'DejaVuSans-Bold.ttf', 12),
+    ('Zone Room Pixel 14', 14, 400, D + 'DejaVuSans.ttf', 14),
+    ('Zone Room Pixel 14', 14, 700, D + 'DejaVuSans-Bold.ttf', 14),
+    ('Zone Room Pixel 15', 15, 700, D + 'DejaVuSans-Bold.ttf', 15),
+    ('Zone Room Pixel Tahoma 12', 12, 400, L + 'LiberationSans-Regular.ttf', 12),
+]
+def room():
+    for fam, size, w, src, px in ROOM:
+        asc, desc = round(size * 2059 / 2048), round(size * 430 / 2048)
+        out = 'zone-room-pixel-' + fam.split('Pixel ')[1].lower().replace(' ', '') + '-' + str(w)
+        build(src, px, fam, 'Bold' if w >= 700 else 'Regular', w, out, LS if 'Liberation' in src else DV.replace('DejaVu Sans 2.37', 'DejaVu Sans Bold 2.37' if 'Bold' in src else 'DejaVu Sans 2.37'),
+              size=size, asc=asc, desc=desc)
+        # Beside the room pictures, named by their content (kept a year).
+        import hashlib, glob
+        data = open(out + '.woff2', 'rb').read()
+        for old in glob.glob('../../rooms/' + out + '.*.woff2'):
+            os.remove(old)
+        open('../../rooms/%s.%s.woff2' % (out, hashlib.sha256(data).hexdigest()[:8]), 'wb').write(data)
+        os.remove(out + '.woff2'); os.remove(out + '.ttf')
+
+if __name__ == '__main__' and sys.argv[1:] == ['room']:
+    room()
+
+if __name__ == '__main__' and sys.argv[1:] != ['room']:
   build('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 13, 'Zone Chat Pixel', 'Regular', 400, 'zone-chat-pixel-regular',
       'Pixel rendering of Liberation Sans 2.1.5: Digitized data copyright (c) 2010 Google Corporation. Copyright (c) 2012 Red Hat, Inc. '
       'Licensed under the SIL Open Font License, Version 1.1 (OFL.txt). Not Liberation Sans.')
