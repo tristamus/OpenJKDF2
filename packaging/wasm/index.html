@@ -1703,6 +1703,24 @@
       .style-2001 .room-toolbar [data-chat] path { fill: var(--teal); }
       .room-toolbar #mod-button b { font-variant-numeric: tabular-nums; }
       .room-toolbar .drop { margin-left: 5px; font-size: 8px; }
+      /* The Zone drew its chat with no smoothing, each letter in whole screen
+         pixels: names in Arial 13 px, what was said in Verdana Bold 13 px
+         (Antonio, 2026-11-28, from his 2004 screenshot). Zone Chat Pixel is
+         those bitmaps made into a font of square pixels for 13 px, from free
+         look-alikes (fonts/zone-chat-pixel says how, and their licences):
+         400 is Liberation Sans at 13 px (Arial's widths), 700 DejaVu Sans
+         Bold at 12 px (Verdana Bold 13 px's). chatPixelFit keeps each of its
+         pixels a whole number of screen pixels. */
+      @font-face {
+        font-family: 'Zone Chat Pixel';
+        font-weight: 400;
+        src: url(data:font/woff2;base64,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) format('woff2');
+      }
+      @font-face {
+        font-family: 'Zone Chat Pixel';
+        font-weight: 700;
+        src: url(data:font/woff2;base64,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) format('woff2');
+      }
       .room-chat { flex: none; display: flex; flex-direction: column; height: clamp(170px, 31%, 400px); border-top: 2px solid var(--win-dark); }
       .room-chat[hidden], .room-chat form[hidden] { display: none; }
       .chat-log {
@@ -1713,10 +1731,14 @@
         padding: 4px 8px 6px;
         background-color: #000;
         color: #e0e0e0;
-        font: 13px/16px Arial, Helvetica, sans-serif;
+        font: 13px/16px 'Zone Chat Pixel', Arial, Helvetica, sans-serif;
+        font-synthesis: none;
+        font-kerning: none;
         overflow-wrap: anywhere;
       }
       /* As the Zone wrote it: the name plain, what was said bold. */
+      .room-chat.smooth .chat-log { font-family: Arial, Helvetica, sans-serif; }
+      .chat-log > * { position: relative; left: var(--chat-nx, 0); top: var(--chat-ny, 0); zoom: var(--chat-zoom, 1); }
       .chat-log p { margin: 0; padding-left: 16px; text-indent: -16px; white-space: pre-line; font-weight: bold; }
       .chat-log p .who, .chat-log p time, .chat-log p.came, .chat-log p.mark, .chat-log p.note, .chat-log p.modline { font-weight: normal; }
       .chat-log .who {
@@ -1743,7 +1765,6 @@
         padding: 0;
         text-indent: 0;
         color: #808080;
-        font-size: 11px;
       }
       .chat-log .mark::before, .chat-log .mark::after { content: ''; flex: 1; border-top: 1px solid #444; }
       .chat-log .note { color: var(--gold); }
@@ -9913,6 +9934,7 @@
       }
       roomScale();
       window.addEventListener('resize', roomScale);
+      window.addEventListener('resize', function() { if (typeof chatLive === 'object' && chatLive) chatPixelFit(); });
       var roster = document.getElementById('roster');
       var roomNote = document.getElementById('room-note');
       var lobbyLive = { state: 'connecting', status: null, updated: null, view: 'table', seen: {}, cols: 0,
@@ -13181,6 +13203,7 @@
       var CHAT_SETTING = 'jkdf2mp-room-chat';       // 'off': Chat turned off in the room windows
       var CHAT_MOD_KEY = 'jkdf2mp-chat-mod';        // a moderator's key, from their link
       var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'on': the chat's background white, as the Zone's was
+      var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the chat's text smoothed, not as 1997 drew it
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
       var chatLog = document.getElementById('chat-log');
@@ -13203,14 +13226,16 @@
       // came in. you, who, slow, paused: as the lobby says. mods: the
       // moderators' lists. sending: the line on its way. typed: a name typed
       // here (this page only). modKey: a moderator's key. white: the white background.
+      // smooth: the text smoothed (Chat text in Chat's menu), not the Zone's pixels.
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
-                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: false, ignore: [], mine: 0,
+                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: false, smooth: false, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
                        reported: {} };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
         chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) === 'on';
+        chatLive.smooth = localStorage.getItem(CHAT_TEXT_KEY) === 'smooth';
         var chatIgnored0 = JSON.parse(localStorage.getItem(CHAT_IGNORE_KEY) || '[]');
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
         chatLive.modKey = localStorage.getItem(CHAT_MOD_KEY) || '';
@@ -13564,7 +13589,9 @@
         chatToggle.hidden = chatSep.hidden = !chatLive.seen;
         chatToggle.setAttribute('aria-pressed', String(chatLive.on));
         chatPanel.classList.toggle('white', !!chatLive.white);
+        chatPanel.classList.toggle('smooth', !!chatLive.smooth);
         chatPanel.hidden = !show;
+        if (show) chatPixelFit();
         var here = show && chatLive.can && !!chatLive.room && chatLive.room === lobbyLive.room;
         modButton.hidden = !(here && chatLive.you.mod);
         var reports = chatLive.mods && Array.isArray(chatLive.mods.reports) ? chatLive.mods.reports.length : 0;
@@ -13693,6 +13720,9 @@
         menu.append(el('hr'), el('div', 'head', 'Chat background'));
         item('black', 'menuitemradio', 'Black', !chatLive.white);
         item('white', 'menuitemradio', 'White (like the Zone)', !!chatLive.white);
+        menu.append(el('hr'), el('div', 'head', 'Chat text'));
+        item('classic', 'menuitemradio', 'Classic (as in 1997)', !chatLive.smooth);
+        item('smooth', 'menuitemradio', 'Smooth', !!chatLive.smooth);
         chatLive.menu = { el: menu, btn: chatToggle, p: null };
         chatToggle.setAttribute('aria-expanded', 'true');
         menu.addEventListener('click', function(ev) {
@@ -13700,6 +13730,7 @@
           if (!b) return;
           chatMenuClose(true);
           if (b.dataset.view === 'chat') chatShow(!chatLive.on);
+          else if (b.dataset.view === 'classic' || b.dataset.view === 'smooth') chatSetSmooth(b.dataset.view === 'smooth');
           else chatSetWhite(b.dataset.view === 'white');
         });
         menu.addEventListener('keydown', function(ev) {
@@ -13719,12 +13750,90 @@
         menu.style.top = ((r.bottom - rr.top) / u + 2) + 'px';
         menu.querySelector('button').focus();
       }
+      // The chat's font (Zone Chat Pixel, with the chat's CSS) is square
+      // pixels made for 13 px, and like the Zone's text it's only sharp when
+      // each of those is a whole number of the screen's pixels, starting on
+      // one. So the log undoes the room window's zoom (roomScale), and its
+      // lines are scaled to the whole number nearest the room's own size; on
+      // a screen of 125% or 150% (Windows), or with the page zoomed, the text
+      // is a little smaller or bigger than the rest of the window, and may
+      // still be a little soft in places (Chromium measured, 2026-11-28).
+      // Then the lines are moved by less than a pixel onto the screen's.
+      // Every line is a whole number of the font's pixels tall, so the first
+      // says for all, but scrolling moves them by the browser's pixels, so
+      // it's checked again after a scroll.
+      var chatFit = { dpr: 0, k: 1, frame: 0 };
+      function chatPixelFit() {
+        if (chatPanel.hidden || !room.open) return;
+        if (chatLive.smooth) {
+          chatLog.style.zoom = '';
+          ['--chat-zoom', '--chat-nx', '--chat-ny'].forEach(function(v) { chatLog.style.removeProperty(v); });
+          return;
+        }
+        var d = window.devicePixelRatio || 1;
+        var z = parseFloat(room.style.zoom) || 1;
+        var end = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 4;
+        var e = z * d;
+        var k = Math.max(1, Math.floor(e));
+        if (e > Math.sqrt(k * (k + 1))) k++;
+        if (!('zoom' in chatLog.style)) k = Math.max(1, Math.round(d));
+        else {
+          var outer = z === 1 ? '' : String(1 / z), inner = k === d ? '' : String(k / d);
+          if (chatLog.style.zoom !== outer) chatLog.style.zoom = outer;
+          if (chatLog.style.getPropertyValue('--chat-zoom') !== inner) {
+            if (inner) chatLog.style.setProperty('--chat-zoom', inner);
+            else chatLog.style.removeProperty('--chat-zoom');
+          }
+        }
+        chatFit.k = k;
+        if (end) chatLog.scrollTop = chatLog.scrollHeight;
+        chatFitLines();
+        // A window dragged to another screen, or the page zoomed, changes
+        // the browser's pixels without always resizing it.
+        if (chatFit.dpr !== d && window.matchMedia) {
+          chatFit.dpr = d;
+          var mq = window.matchMedia('(resolution: ' + d + 'dppx)');
+          var again = function() {
+            if (mq.removeEventListener) mq.removeEventListener('change', again); else mq.removeListener(again);
+            chatFit.dpr = 0;
+            chatPixelFit();
+          };
+          if (mq.addEventListener) mq.addEventListener('change', again); else mq.addListener(again);
+        }
+      }
+      function chatFitLines() {
+        var p = chatLog.firstElementChild;
+        if (!p || chatLive.smooth) return;
+        var d = window.devicePixelRatio || 1, k = chatFit.k, st = chatLog.style;
+        var was = [parseFloat(st.getPropertyValue('--chat-nx')) || 0, parseFloat(st.getPropertyValue('--chat-ny')) || 0];
+        var r = p.getBoundingClientRect();
+        // Where the first line would be without a move, in screen pixels.
+        var x = r.left * d - was[0] * k, y = r.top * d - was[1] * k;
+        var nx = (Math.round(x) - x) / k, ny = (Math.round(y) - y) / k;
+        if (Math.abs(nx - was[0]) > 0.005) st.setProperty('--chat-nx', nx ? nx.toFixed(4) + 'px' : '0');
+        if (Math.abs(ny - was[1]) > 0.005) st.setProperty('--chat-ny', ny ? ny.toFixed(4) + 'px' : '0');
+      }
+      chatLog.addEventListener('scroll', function() {
+        if (chatFit.frame || chatPanel.hidden) return;
+        chatFit.frame = requestAnimationFrame(function() {
+          chatFit.frame = 0;
+          chatFitLines();
+        });
+      }, { passive: true });
       function chatShow(on) {
         chatLive.on = on;
         try { localStorage.setItem(CHAT_SETTING, chatLive.on ? 'on' : 'off'); } catch (e) {}
         chatSay();
         chatRenderBox();
         if (room.open && ROOMS[lobbyLive.room].demo && lobbyLive.status) renderRoster();
+      }
+      function chatSetSmooth(smooth) {
+        chatLive.smooth = smooth;
+        try {
+          if (smooth) localStorage.setItem(CHAT_TEXT_KEY, 'smooth');
+          else localStorage.removeItem(CHAT_TEXT_KEY);
+        } catch (e) {}
+        chatRenderBox();
       }
       function chatSetWhite(white) {
         chatLive.white = white;

@@ -280,6 +280,39 @@ await test('the chat background, from Chat\'s menu: white as the Zone\'s with bl
     await page.ctx.close();
 });
 
+await test('the chat text, from Chat\'s menu: Classic (the Zone\'s pixels, sharp) to start with, Smooth kept for next time', async () => {
+    const page = await open();
+    await openRoom(page);
+    await page.waitForSelector('#chat-log p.old');
+    const family = () => page.evaluate(() => getComputedStyle(document.getElementById('chat-log')).fontFamily);
+    assert.match(await family(), /^"Zone Chat Pixel"/, 'classic to start with');
+    assert.equal(await page.evaluate(() => document.fonts.check("bold 13px 'Zone Chat Pixel'") && document.fonts.check("13px 'Zone Chat Pixel'")), true, 'both faces load');
+    // One of the font's pixels is one screen pixel here (no zoom, 1x), the first line on a whole pixel.
+    const fit = () => page.evaluate(() => {
+        const log = document.getElementById('chat-log'), r = log.firstElementChild.getBoundingClientRect(), d = devicePixelRatio;
+        return { zoom: log.style.zoom, inner: log.style.getPropertyValue('--chat-zoom'), x: r.left * d % 1, y: r.top * d % 1 };
+    });
+    const f = await fit();
+    assert.equal(f.zoom, '');
+    assert.equal(f.inner, '');
+    assert.ok(Math.min(f.x, 1 - f.x) < 0.02 && Math.min(f.y, 1 - f.y) < 0.02, 'on whole pixels: ' + JSON.stringify(f));
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="classic"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="smooth"]');
+    assert.match(await family(), /^Arial/);
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.classList.contains('zone-open'));
+    await openRoom(page);
+    await page.waitForSelector('#room-chat:not([hidden])');
+    assert.match(await family(), /^Arial/, 'kept');
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="smooth"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="classic"]');
+    assert.match(await family(), /^"Zone Chat Pixel"/, 'classic again');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-text')), null);
+    await page.ctx.close();
+});
+
 await test('a name\'s menu: Ignore hides its lines on this browser (Undo, and kept), Report tells the lobby', async () => {
     const page = await open();
     await openRoom(page);
