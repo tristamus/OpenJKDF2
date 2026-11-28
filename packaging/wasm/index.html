@@ -13251,7 +13251,7 @@
       var CHAT_IGNORE_KEY = 'jkdf2mp-chat-ignore';  // [names], lowercase
       var CHAT_SETTING = 'jkdf2mp-room-chat';       // 'off': Chat turned off in the room windows
       var CHAT_MOD_KEY = 'jkdf2mp-chat-mod';        // a moderator's key, from their link
-      var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'on': the chat's background white, as the Zone's was
+      var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'black': the chat's background black; white (as the Zone's was) to start with
       var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the room's text smoothed, not as 1997 drew it
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
@@ -13278,12 +13278,12 @@
       // smooth: the text smoothed (Chat text in Chat's menu), not the Zone's pixels.
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
-                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: false, smooth: false, ignore: [], mine: 0,
+                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
                        reported: {} };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
-        chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) === 'on';
+        chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) !== 'black';
         chatLive.smooth = localStorage.getItem(CHAT_TEXT_KEY) === 'smooth';
         var chatIgnored0 = JSON.parse(localStorage.getItem(CHAT_IGNORE_KEY) || '[]');
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
@@ -13894,8 +13894,8 @@
       function chatSetWhite(white) {
         chatLive.white = white;
         try {
-          if (white) localStorage.setItem(CHAT_WHITE_KEY, 'on');
-          else localStorage.removeItem(CHAT_WHITE_KEY);
+          if (white) localStorage.removeItem(CHAT_WHITE_KEY);
+          else localStorage.setItem(CHAT_WHITE_KEY, 'black');
         } catch (e) {}
         chatRenderBox();
       }

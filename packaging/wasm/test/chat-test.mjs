@@ -252,7 +252,7 @@ await test('Chat in the toolbar: its menu turns the chat off (out of the chat, k
     await page.ctx.close();
 });
 
-await test('the chat background, from Chat\'s menu: white as the Zone\'s with black text, kept for next time; names plain, lines bold', async () => {
+await test('the chat background, from Chat\'s menu: white as the Zone\'s with black text to start with, Black kept for next time; names plain, lines bold', async () => {
     const page = await open();
     await openRoom(page);
     await page.waitForSelector('#chat-log p.old');
@@ -262,22 +262,30 @@ await test('the chat background, from Chat\'s menu: white as the Zone\'s with bl
         return [getComputedStyle(p).fontWeight, getComputedStyle(p.querySelector('.who')).fontWeight];
     });
     assert.deepEqual(weights, ['700', '400'], 'what was said bold, the name plain');
-    assert.equal(await bg(), 'rgb(0, 0, 0)', 'black to start with');
-    await page.click('#room [data-chat]');
-    assert.equal(await page.getAttribute('.chat-menu [data-view="black"]', 'aria-checked'), 'true');
-    await page.click('.chat-menu [data-view="white"]');
-    assert.equal(await bg(), 'rgb(255, 255, 255)');
+    assert.equal(await bg(), 'rgb(255, 255, 255)', 'white to start with');
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('chat-log')).color), 'rgb(0, 0, 0)');
+    await page.click('#room [data-chat]');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="white"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="black"]');
+    assert.equal(await bg(), 'rgb(0, 0, 0)');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-white')), 'black');
     await page.reload();
     await page.waitForFunction(() => document.documentElement.classList.contains('zone-open'));
     await openRoom(page);
     await page.waitForSelector('#room-chat:not([hidden])');
-    assert.equal(await bg(), 'rgb(255, 255, 255)', 'kept');
+    assert.equal(await bg(), 'rgb(0, 0, 0)', 'kept');
     await page.click('#room [data-chat]');
-    assert.equal(await page.getAttribute('.chat-menu [data-view="white"]', 'aria-checked'), 'true');
-    await page.click('.chat-menu [data-view="black"]');
-    assert.equal(await bg(), 'rgb(0, 0, 0)', 'black again');
+    assert.equal(await page.getAttribute('.chat-menu [data-view="black"]', 'aria-checked'), 'true');
+    await page.click('.chat-menu [data-view="white"]');
+    assert.equal(await bg(), 'rgb(255, 255, 255)', 'white again');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-white')), null);
     await page.ctx.close();
+    // Someone who picked White before it was the default keeps it.
+    const before = await open({ store: { 'jkdf2mp-chat-white': 'on' } });
+    await openRoom(before);
+    await before.waitForSelector('#chat-log p.old');
+    assert.equal(await before.evaluate(() => getComputedStyle(document.getElementById('chat-log')).backgroundColor), 'rgb(255, 255, 255)');
+    await before.ctx.close();
 });
 
 await test('the chat text, from Chat\'s menu: Classic (the Zone\'s pixels, sharp) to start with, Smooth kept for next time', async () => {
