@@ -33,6 +33,7 @@
 #include "Dw/dwCog.h"
 #include "jk.h"
 #include "Main/jkHud.h" // Added: jkHud_SayFromPage
+#include "Main/jkDev.h" // Added: jkDev_logKind
 #ifdef ARCH_WASM
 #include <emscripten.h>
 #endif
@@ -1430,7 +1431,13 @@ debug_controls:
             sithControl_bViewerPicked = 1;
             sithControl_followingPlayer = host;
             jk_snwprintf(sithControl_debugWStrTmp, 256, u"Following %s", jkPlayer_playerInfos[host].player_name);
+#ifdef ARCH_WASM
+            jkDev_logKind = -1;  // Added: on the screen, not in the page's message log
+#endif
             sithConsole_PrintWString(sithControl_debugWStrTmp);
+#ifdef ARCH_WASM
+            jkDev_logKind = 0;
+#endif
         }
     }
 #endif
@@ -1965,7 +1972,15 @@ void sithControl_SpectatorFollow(int i)
     // Added: the touch controls show who's followed themselves (their top bar)
     if (!sithControl_bWebTouch)
 #endif
-    sithConsole_PrintWString(sithControl_debugWStrTmp);
+    {
+#ifdef ARCH_WASM
+        jkDev_logKind = -1;  // Added: on the screen, not in the page's message log
+#endif
+        sithConsole_PrintWString(sithControl_debugWStrTmp);
+#ifdef ARCH_WASM
+        jkDev_logKind = 0;
+#endif
+    }
     if (i < 0 && sithWorld_g_pCurrentWorld && sithPlayer_g_pLocalPlayerThing)
         sithWorld_g_pCurrentWorld->pCameraFocusThing = sithPlayer_g_pLocalPlayerThing;
 }

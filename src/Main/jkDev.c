@@ -41,7 +41,8 @@ void jkDev_RenderQuakeConsole();
 // jkDev_pLogText), 2 chat with no player of the game's ("<name> (watching):
 // <text>" from a spectator, or a server's), 3 this game's own message
 // (jkDev_pLogText). The text comes as its bytes, as the game made the line
-// of them (one character each).
+// of them (one character each). -1 is on the screen only: the level's load
+// timings and the viewer's own camera notes, which only filled the log.
 int jkDev_logKind = 0;
 const char16_t* jkDev_pLogName = NULL;
 const char* jkDev_pLogText = NULL;
@@ -447,7 +448,8 @@ LABEL_7:
     jkQuakeConsole_PrintLine(tmp2);
 #endif
 #ifdef ARCH_WASM
-    jkdev_js_log(str, jkDev_logKind, jkDev_pLogName, jkDev_pLogText); // Added: the page's message log
+    if (jkDev_logKind >= 0)
+        jkdev_js_log(str, jkDev_logKind, jkDev_pLogName, jkDev_pLogText); // Added: the page's message log
 #endif
     return v5;
 }

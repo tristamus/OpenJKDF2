@@ -30,6 +30,7 @@
 #include "Platform/std3D.h"
 #include "Dw/dwLaser.h"
 #include "jk.h"
+#include "Main/jkDev.h"
 
 #ifdef TARGET_TWL
 #include <nds.h>
@@ -77,6 +78,20 @@ const char* g_level_header =
     "@@@@@@..entertainment.co..@@@@@@";
 
 static sithWorldProgressCallback_t sithWorld_LoadPercentCallback;
+
+
+// Added: a section's load time goes on the screen as before, but not in the
+// page's message log (jkDev.c), where a viewer's log started with 30 of them.
+static void sithWorld_PrintTiming(const char* pLine)
+{
+#ifdef ARCH_WASM
+    jkDev_logKind = -1;
+#endif
+    sithConsole_PrintString(pLine);
+#ifdef ARCH_WASM
+    jkDev_logKind = 0;
+#endif
+}
 
 int sithWorld_Startup()
 {
@@ -199,7 +214,7 @@ LABEL_11:
                     if ( !sithWorld_aSectionParsers[v3].funcptr(pWorld, 0) ) {
                         // Added
                         _sprintf(tmp, "%f seconds to parse section %s -- FAILED!\n", (flex32_t)v6 * 0.001, section);
-                        sithConsole_PrintString(tmp);
+                        sithWorld_PrintTiming(tmp);
 #ifdef TARGET_RETRO_HOMEBREW
                         stdPlatform_PrintHeapStats();
 #endif
@@ -207,7 +222,7 @@ LABEL_11:
                     }
                     v6 = (unsigned int)(stdPlatform_GetTimeMsec() - startMsecs);
                     _sprintf(tmp, "%f seconds to parse section %s.\n", (flex32_t)v6 * 0.001, section);
-                    sithConsole_PrintString(tmp);
+                    sithWorld_PrintTiming(tmp);
 #ifdef TARGET_RETRO_HOMEBREW
                     stdPlatform_PrintHeapStats();
 #endif
