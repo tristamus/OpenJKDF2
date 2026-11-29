@@ -457,10 +457,25 @@ void jkMain_EscapeMenuTick(int a2)
         }
         if ( sithMain_bEndLevel )
         {
+#ifdef QOL_IMPROVEMENTS
+            // Added: the level ended with the Esc menu up. Back to the game
+            // first, with sithMain_bEndLevel still set: the game's tick then
+            // ends the level as it does when no menu is up. Ended from here,
+            // a next level that starts with JK_GAMEMODE_GAMEPLAY (the host's
+            // playlist, a dedicated server's next map) only closed the menu,
+            // since Esc menu -> gameplay is Return To Game: no score screen,
+            // and the same level went on with its time limit used up.
+            if ( jkGuiRend_menuNestDepth )
+                jkGuiRend_bStateChangePending = 1;
+            jkSmack_stopTick = 1;
+            jkSmack_nextGuiState = JK_GAMEMODE_GAMEPLAY;
+            return;
+#else
             sithMain_bEndLevel = 0;
             if (Main_bMotsCompat)
                 jkPlayer_idkEndLevel(); // MOTS added
             jkMain_EndLevel(1);
+#endif
         }
         jkPlayer_nullsub_1(&playerThings[playerThingIdx]);
         jkGame_dword_552B5C += stdPlatform_GetTimeMsec() - v1;
