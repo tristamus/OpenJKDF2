@@ -905,6 +905,17 @@ int jkQuakeConsole_WmHandler(HWND a1, UINT msg, WPARAM wParam, HWND a4, LRESULT 
     return 0;
 }
 
+// Added: whether pLine fits across the screen in the console's font as it
+// draws now (jkQuakeConsole_Render cuts a longer one off at the right edge).
+// 1 when it can't tell. stdComm_WSRelay.c's gameinfo wraps by it.
+int jkQuakeConsole_LineFits(const char* pLine)
+{
+    if (!pLine || !jkQuakeConsole_pFont || Video_menuBuffer.format.width <= 0)
+        return 1;
+    uint32_t w = stdFont_DrawAsciiWidth(jkQuakeConsole_pFont, 0, 0, 1 << 30, pLine, 1, jkPlayer_hudScale);
+    return w <= (uint32_t)Video_menuBuffer.format.width;
+}
+
 void jkQuakeConsole_PrintLine(const char* pLine)
 {
 #ifdef TARGET_RETRO_HOMEBREW

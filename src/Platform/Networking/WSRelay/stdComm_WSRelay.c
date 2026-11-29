@@ -172,6 +172,7 @@
 #include "General/stdPalEffects.h"
 #include "General/stdMath.h"
 #include "Main/jkHud.h"
+#include "Main/jkQuakeConsole.h" // Added: jkQuakeConsole_LineFits (gameinfo)
 
 #include <emscripten.h>
 #include <math.h>
@@ -6072,10 +6073,45 @@ EM_JS(void, wsrelay_js_mod_running, (char* pOut, int maxLen), {
 });
 
 #define WSRELAY_GAMEINFO_WAIT_MS (3000)
+#define WSRELAY_GAMEINFO_FIELDS (4)
+#define WSRELAY_GAMEINFO_FIELD_LEN (128)
 
 static uint32_t wsrelay_gameInfoPingAt;    // stdPlatform_GetTimeMsec when it pinged, 0 for no ping out
 static uint32_t wsrelay_gameInfoPingStamp; // the game time the ping carries, which its answer carries back
-static char wsrelay_aGameInfoLine[320];    // the line that waits for the answer
+// The line's fields, which wait for the answer: latency, map, mod, ping.
+static char wsrelay_aGameInfo[WSRELAY_GAMEINFO_FIELDS][WSRELAY_GAMEINFO_FIELD_LEN];
+
+// Prints the fields, comma-separated, as one line where it fits across the
+// screen, else on as many as it takes, a whole field at a time (the console
+// doesn't wrap: it cuts a long line off at the right edge).
+static void wsrelay_GameInfoPrint()
+{
+    char aLine[WSRELAY_GAMEINFO_FIELDS * (WSRELAY_GAMEINFO_FIELD_LEN + 2)];
+    char aTry[sizeof(aLine)];
+    aLine[0] = 0;
+    for (int i = 0; i < WSRELAY_GAMEINFO_FIELDS; i++)
+    {
+        const char* pField = wsrelay_aGameInfo[i];
+        if (!pField[0])
+            continue;
+        if (!aLine[0])
+        {
+            stdString_SafeStrCopy(aLine, pField, sizeof(aLine));
+            continue;
+        }
+        snprintf(aTry, sizeof(aTry), "%s, %s", aLine, pField);
+        if (jkQuakeConsole_LineFits(aTry))
+        {
+            stdString_SafeStrCopy(aLine, aTry, sizeof(aLine));
+            continue;
+        }
+        strncat(aLine, ",", sizeof(aLine) - strlen(aLine) - 1);
+        sithConsole_PrintString(aLine);
+        stdString_SafeStrCopy(aLine, pField, sizeof(aLine));
+    }
+    if (aLine[0])
+        sithConsole_PrintString(aLine);
+}
 
 int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
 {
@@ -6084,20 +6120,19 @@ int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
         sithConsole_PrintString("Not in a game.");
         return 1;
     }
+    memset(wsrelay_aGameInfo, 0, sizeof(wsrelay_aGameInfo));
 
     // The latency: the match's hit rules. Under Classic another player's game
     // decides whether a hit on them counts; under Hit what you see the
     // attacker's does, as far back as the reach. The words are the Join
     // screen's (stdComm_WSRelay_DescribeHits).
-    char aRules[64];
-    aRules[0] = 0;
     if (sithNet_isMulti)
     {
         int reachMs = 0;
         if (stdComm_WSRelay_GetHitRules(&reachMs) == STDCOMM_WSRELAY_HITS_HWYS)
-            snprintf(aRules, sizeof(aRules), "Latency: Hit what you see (%d ms), ", reachMs);
+            snprintf(wsrelay_aGameInfo[0], WSRELAY_GAMEINFO_FIELD_LEN, "Latency: Hit what you see (%d ms)", reachMs);
         else
-            snprintf(aRules, sizeof(aRules), "Latency: Classic, ");
+            snprintf(wsrelay_aGameInfo[0], WSRELAY_GAMEINFO_FIELD_LEN, "Latency: Classic");
     }
 
     // The level's name as the lobby's room window shows it: the title the
@@ -6119,27 +6154,26 @@ int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
     }
     if (!aMap[0] || !__strcmpi(aMap, aKey))
         stdString_SafeStrCopy(aMap, pFname, sizeof(aMap));
+    snprintf(wsrelay_aGameInfo[1], WSRELAY_GAMEINFO_FIELD_LEN, "Map Name: %s", aMap);
 
     char aMod[96];
     aMod[0] = 0;
     wsrelay_js_mod_running(aMod, sizeof(aMod));
-
-    char aLine[sizeof(wsrelay_aGameInfoLine)];
-    snprintf(aLine, sizeof(aLine), "%sMap Name: %s, Mod: %s", aRules, aMap, aMod[0] ? aMod : "None");
+    snprintf(wsrelay_aGameInfo[2], WSRELAY_GAMEINFO_FIELD_LEN, "Mod: %s", aMod[0] ? aMod : "None");
 
     // A joiner's round trip to the host's game, as the game's own messages
-    // take it (sithMulti_Ping). The host has nobody to ask, and a viewer
-    // sends the match nothing: their line goes now.
+    // take it (sithMulti_Ping); its line waits for the answer. The host has
+    // nobody to ask, and a viewer sends the match nothing: their line goes now.
     if (sithNet_isMulti && !sithNet_isServer && !stdComm_WSRelay_bViewer && sithNet_serverNetId)
     {
-        stdString_SafeStrCopy(wsrelay_aGameInfoLine, aLine, sizeof(wsrelay_aGameInfoLine));
         uint32_t now = stdPlatform_GetTimeMsec();
         wsrelay_gameInfoPingAt = now ? now : 1;
         wsrelay_gameInfoPingStamp = sithTime_g_msecGameTime; // what sithMulti_Ping sends
         sithMulti_Ping(sithNet_serverNetId);
         return 1;
     }
-    sithConsole_PrintString(aLine);
+    wsrelay_gameInfoPingAt = 0;
+    wsrelay_GameInfoPrint();
     return 1;
 }
 
@@ -6147,10 +6181,9 @@ int stdComm_WSRelay_GameInfoPong(SithMessage* pMsg)
 {
     if (!wsrelay_gameInfoPingAt || pMsg->netMsg.idx != sithNet_serverNetId || pMsg->pktData[0] != wsrelay_gameInfoPingStamp)
         return 0;
-    char aLine[sizeof(wsrelay_aGameInfoLine) + 32];
-    snprintf(aLine, sizeof(aLine), "%s, Ping: %u ms", wsrelay_aGameInfoLine, (unsigned)(stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt));
+    snprintf(wsrelay_aGameInfo[3], WSRELAY_GAMEINFO_FIELD_LEN, "Ping: %u ms", (unsigned)(stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt));
     wsrelay_gameInfoPingAt = 0;
-    sithConsole_PrintString(aLine);
+    wsrelay_GameInfoPrint();
     return 1;
 }
 
@@ -6163,13 +6196,12 @@ void stdComm_WSRelay_GameInfoFrame()
         return;
     // No answer in time. A line from long ago (the game left the match and
     // came back to another) isn't this match's: it goes unsaid.
+    wsrelay_gameInfoPingAt = 0;
     if (waited < WSRELAY_GAMEINFO_WAIT_MS + 2000)
     {
-        char aLine[sizeof(wsrelay_aGameInfoLine) + 32];
-        snprintf(aLine, sizeof(aLine), "%s, Ping: no answer", wsrelay_aGameInfoLine);
-        sithConsole_PrintString(aLine);
+        snprintf(wsrelay_aGameInfo[3], WSRELAY_GAMEINFO_FIELD_LEN, "Ping: no answer");
+        wsrelay_GameInfoPrint();
     }
-    wsrelay_gameInfoPingAt = 0;
 }
 
 void stdComm_WSRelay_MatchStart(void)
