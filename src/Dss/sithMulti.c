@@ -737,6 +737,12 @@ int sithMulti_ProcessPong(SithMessage *pMsg)
     int v1; // eax
     SithPlayer* i; // ecx
 
+#ifdef PLATFORM_WSRELAY
+    // Added: the answer to the console's gameinfo, which says it its own way.
+    if ( stdComm_WSRelay_GameInfoPong(pMsg) )
+        return 1;
+#endif
+
     if ( pMsg->pktData[0] == sithMulti_msecPingStartTime )
     {
         v1 = 0;

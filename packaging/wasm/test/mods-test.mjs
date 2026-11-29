@@ -736,6 +736,30 @@ test('the Remastered pack goes with the host\'s mod, both ways', async () => {
     assert.equal(tailOf(join), tailOf(packHost));
 });
 
+test('the console\'s gameinfo names what the game runs as the lobby names a match\'s mod', async () => {
+    assert.equal((await makeTab({ files: { ...retailInstall } })).jkMods.runningName(), '');
+    assert.equal((await sbxHost()).jkMods.runningName(), 'SBX');
+    assert.equal((await motsTab({ pack: remaster })).jkMods.runningName(), 'Remastered pack');
+    assert.equal((await motsTab()).jkMods.runningName(), '');
+    const both = await motsTab({
+        pack: remaster, extra: install('jkmods/0-M', { 'm.goo': modGob }, '/mots'),
+        args: ['-path', 'jkmods/0-M'], folders: [{ name: 'M', path: 'jkmods/0-M' }],
+    });
+    assert.equal(both.jkMods.runningName(), 'M, Remastered pack');
+
+    // A joiner runs the host's after the restart, and nothing before it.
+    const host = await sbxHost();
+    const join = await makeTab({ files: { ...retailInstall } });
+    connect(host, join);
+    host.jkMods.host();
+    await settle();
+    join.jkMods.fetch(tailOf(host));
+    assert.equal(await waitMod(join), STATE_RESTART);
+    assert.equal(join.jkMods.runningName(), '');
+    join.jkMods.restart();
+    assert.equal(join.jkMods.runningName(), 'SBX');
+});
+
 // ---- Watching a match (viewFetch): the host's mod without asking the host.
 
 const sbxPack = () => makeTab({ files: { ...install('m', sbxFiles) } }).then(t => t.jkMods.lib.pack('/jk1/m').bytes);

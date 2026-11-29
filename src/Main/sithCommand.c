@@ -24,6 +24,7 @@
 #ifdef PLATFORM_WSRELAY
 #include "Gameplay/sithDuel.h"
 #include "Platform/Networking/Imperial/stdComm_Imperial.h" // Added: stdComm_Imperial_RegisterCommands
+#include "Platform/Networking/WSRelay/stdComm_WSRelay.h" // Added: stdComm_WSRelay_CmdGameInfo
 #endif
 
 typedef struct sithCommandBind sithCommandBind;
@@ -60,6 +61,7 @@ void sithCommand_Startup()
     sithConsole_RegisterCommand(sithCommand_Session, "session", 0);
 #ifdef PLATFORM_WSRELAY
     sithConsole_RegisterCommand(sithDuel_Command, "duel", 0);
+    sithConsole_RegisterCommand(stdComm_WSRelay_CmdGameInfo, "gameinfo", 0); // Added: hit rules, level name, mod
     stdComm_Imperial_RegisterCommands(); // Added: callvote, vote, servermaps, rcon
 #endif
 

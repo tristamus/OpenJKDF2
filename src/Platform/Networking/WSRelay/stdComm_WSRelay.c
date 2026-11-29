@@ -6057,6 +6057,96 @@ static char16_t* wsrelay_matchTitle(char* pJklFname)
     return pTitle;
 }
 
+// ---- The console's gameinfo (sithCommand_Startup registers it): the match's
+// hit rules, its level's name, and the mod this game runs, in one line, so a
+// player who joined a game they don't know needn't leave it for the room
+// window to find out. A joiner also pings the host's game, and the answer
+// comes as a line of its own (stdComm_WSRelay_GameInfoPong).
+
+// The lobby's name for what this tab runs (packaging/wasm/mods.js
+// runningName): the mod, "Remastered pack", or "<mod>, Remastered pack";
+// "" for neither.
+EM_JS(void, wsrelay_js_mod_running, (char* pOut, int maxLen), {
+    stringToUTF8(Module.jkMods && Module.jkMods.runningName ? Module.jkMods.runningName() : "", pOut, maxLen);
+});
+
+static uint32_t wsrelay_gameInfoPingAt; // stdPlatform_GetTimeMsec when it pinged, 0 for no ping out
+static uint32_t wsrelay_gameInfoPingStamp; // the game time the ping carries, which its answer carries back
+
+int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
+{
+    if (!sithWorld_g_pCurrentWorld)
+    {
+        sithConsole_PrintString("Not in a game.");
+        return 1;
+    }
+
+    // Under Classic another player's game decides whether a hit on them
+    // counts; under Hit what you see the attacker's does, as far back as the
+    // reach. The words are the Join screen's (stdComm_WSRelay_DescribeHits).
+    char aRules[64];
+    aRules[0] = 0;
+    if (sithNet_isMulti)
+    {
+        int reachMs = 0;
+        if (stdComm_WSRelay_GetHitRules(&reachMs) == STDCOMM_WSRELAY_HITS_HWYS)
+            snprintf(aRules, sizeof(aRules), "Hit rules: Hit what you see (%d ms), ", reachMs);
+        else
+            snprintf(aRules, sizeof(aRules), "Hit rules: Classic, ");
+    }
+
+    // The level's name as the lobby's room window shows it: the title the
+    // host's match report gives it, which is this (stdComm_WSRelay_MatchStart),
+    // or its file name where the level has no title.
+    const char* pFname = sithWorld_g_pCurrentWorld->map_jkl_fname;
+    char aKey[64];
+    stdFnames_CopyShortName(aKey, sizeof(aKey), (char*)pFname);
+    char aMap[96];
+    aMap[0] = 0;
+    char16_t* pTitle = wsrelay_matchTitle((char*)pFname);
+    if (pTitle)
+    {
+        // The console draws ASCII only.
+        int i = 0;
+        for (; pTitle[i] && i < (int)sizeof(aMap) - 1; i++)
+            aMap[i] = (pTitle[i] >= 0x20 && pTitle[i] < 0x7F) ? (char)pTitle[i] : '?';
+        aMap[i] = 0;
+    }
+    if (!aMap[0] || !__strcmpi(aMap, aKey))
+        stdString_SafeStrCopy(aMap, pFname, sizeof(aMap));
+
+    char aMod[96];
+    aMod[0] = 0;
+    wsrelay_js_mod_running(aMod, sizeof(aMod));
+
+    char aLine[320];
+    snprintf(aLine, sizeof(aLine), "%sMap Name: %s, Mod: %s", aRules, aMap, aMod[0] ? aMod : "None");
+    sithConsole_PrintString(aLine);
+
+    // A joiner's round trip to the host's game, as the game's own messages
+    // take it (sithMulti_Ping). The host has nobody to ask, and a viewer
+    // sends the match nothing.
+    if (sithNet_isMulti && !sithNet_isServer && !stdComm_WSRelay_bViewer && sithNet_serverNetId)
+    {
+        uint32_t now = stdPlatform_GetTimeMsec();
+        wsrelay_gameInfoPingAt = now ? now : 1;
+        wsrelay_gameInfoPingStamp = sithTime_g_msecGameTime; // what sithMulti_Ping sends
+        sithMulti_Ping(sithNet_serverNetId);
+    }
+    return 1;
+}
+
+int stdComm_WSRelay_GameInfoPong(SithMessage* pMsg)
+{
+    if (!wsrelay_gameInfoPingAt || pMsg->netMsg.idx != sithNet_serverNetId || pMsg->pktData[0] != wsrelay_gameInfoPingStamp)
+        return 0;
+    char aLine[64];
+    snprintf(aLine, sizeof(aLine), "Ping to the host: %u ms", (unsigned)(stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt));
+    wsrelay_gameInfoPingAt = 0;
+    sithConsole_PrintString(aLine);
+    return 1;
+}
+
 void stdComm_WSRelay_MatchStart(void)
 {
     // The lobby's rooms only: a match on the Imperial Network Protocol relay

@@ -489,6 +489,16 @@
         }
     }
 
+    // What this tab runs, named as the lobby names a game's mod
+    // (jkdf2mp-bb-server's modName): the mod, "Remastered pack", or
+    // "<mod>, Remastered pack"; "" for neither. The console's gameinfo says it
+    // (stdComm_WSRelay.c). A joiner runs the host's, so it's the match's.
+    function runningName() {
+        var name = current && current.fp ? current.name : '';
+        var pack = packRunning() ? 'Remastered pack' : '';
+        return name && pack ? name + ', ' + pack : name || pack;
+    }
+
     // ---- Host.
 
     function tail() {
@@ -1113,6 +1123,7 @@
         restart: restart,
         describe: describe,
         current: function() { return current; },
+        runningName: runningName,
         libId: libId,
         viewFetch: viewFetch,
         viewError: viewError,

@@ -345,6 +345,13 @@ void stdComm_WSRelay_FlushHits();
 // The Join list's words for a listed game's hit rules, or fewer of them.
 void stdComm_WSRelay_DescribeHits(int idx, int bShort, char16_t* pOut, int maxChars);
 
+// The console's gameinfo: the match's hit rules, its level's name and the mod
+// this game runs, and for a joiner a ping to the host's game, whose answer
+// sithMulti_ProcessPong hands to stdComm_WSRelay_GameInfoPong (1 if it was
+// gameinfo's, which says how long it took).
+int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr);
+int stdComm_WSRelay_GameInfoPong(SithMessage* pMsg);
+
 // Whether this game and player slot's draw each other from buffers of their
 // timed updates: both play Hit what you see, and both games have it (hello
 // version 2).
