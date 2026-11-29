@@ -443,7 +443,7 @@
       .touch-watch .tw-log.black .tw-log-lines .mark.new { color: var(--gold); }
       .touch-watch .tw-log.black .tw-log-lines .mark.new::before, .touch-watch .tw-log.black .tw-log-lines .mark.new::after { border-top-color: #806633; }
       .touch-watch .tw-log.smooth .tw-log-lines { font-family: Arial, Helvetica, sans-serif; }
-      .touch-watch .tw-log.smooth, .touch-watch .tw-log.smooth .tw-say-who, .touch-watch .tw-log.smooth .tw-say input,
+      .touch-watch .tw-log.smooth, .touch-watch .tw-log.smooth .tw-say-who, .touch-watch .tw-log.smooth .tw-say textarea,
       .touch-watch .tw-log.smooth .tw-say-send { font-family: Verdana, Geneva, sans-serif; }
       .touch-watch .tw-log.smooth .tw-log-bar h2, .touch-watch .tw-log.smooth .tw-log-x { font-family: Verdana, Geneva, sans-serif; }
       /* A Windows scroll bar (touchLogBar): the phone's own is a thin line that shows while it scrolls. */
@@ -482,8 +482,12 @@
       .touch-watch .tw-say-who[hidden], .touch-watch .tw-say-name[hidden] { display: none; }
       .touch-watch .tw-say-box { position: relative; display: flex; flex: 1; min-width: 0; }
       /* 16 px: an iPhone zooms the page in on a box with smaller text. The 1997
-         font of 12 px at 16 is 4 screen pixels to its 1 on a phone of 3. */
-      .touch-watch .tw-say input {
+         font of 12 px at 16 is 4 screen pixels to its 1 on a phone of 3.
+         One-line text areas, not text boxes: Chrome on Android puts its
+         passwords / cards / addresses bar over the keyboard for a text box,
+         autocomplete="off" or not, and never for a text area
+         (ManualFillingControllerImpl, Antonio's Z Flip 7, 2026-11-29). */
+      .touch-watch .tw-say textarea {
         flex: 1;
         min-width: 0;
         height: 36px;
@@ -495,14 +499,17 @@
         border-radius: 0;
         background: #fff;
         color: #000;
-        font: 16px 'Zone Room Pixel 12', Verdana, Geneva, sans-serif;
+        font: 16px/30px 'Zone Room Pixel 12', Verdana, Geneva, sans-serif;
+        white-space: pre;
+        overflow: hidden;
+        resize: none;
         text-overflow: ellipsis;  /* the hint on a narrow phone */
         user-select: text;
         -webkit-user-select: text;
         touch-action: manipulation;
       }
-      .touch-watch .tw-say input::placeholder { color: #808080; }
-      .touch-watch .tw-say input:focus { outline: 2px solid var(--gold); outline-offset: 0; }
+      .touch-watch .tw-say textarea::placeholder { color: #808080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .touch-watch .tw-say textarea:focus { outline: 2px solid var(--gold); outline-offset: 0; }
       .touch-watch .tw-say .tw-say-name { flex: 0 1 8em; padding-right: 5px; }
       .touch-watch .tw-say-count { position: absolute; right: 6px; bottom: 3px; color: #808080; font: 10px/12px 'Zone Room Pixel 10', Verdana, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
       .touch-watch .tw-say-send {
@@ -3335,8 +3342,8 @@
         </div>
         <form class="tw-say" autocomplete="off">
           <button type="button" class="tw-say-who" data-tw-say="name" aria-label="Your name, as the players see it. Change it"></button>
-          <input type="text" class="tw-say-name" maxlength="16" enterkeyhint="next" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name, as the players see it" hidden>
-          <span class="tw-say-box"><input type="text" class="tw-say-text" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Talk to the players" aria-label="Message the players"><span class="tw-say-count" aria-hidden="true">0/96</span></span>
+          <textarea class="tw-say-name" rows="1" wrap="off" maxlength="16" enterkeyhint="next" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name, as the players see it" hidden></textarea>
+          <span class="tw-say-box"><textarea class="tw-say-text" rows="1" wrap="off" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Talk to the players" aria-label="Message the players"></textarea><span class="tw-say-count" aria-hidden="true">0/96</span></span>
           <button type="submit" class="tw-say-send">Send</button>
         </form>
       </section>
@@ -15358,6 +15365,17 @@
         touchWatch.count.textContent = touchWatch.input.value.length + '/' + TOUCH_SAY_MAX;
       }
       touchWatch.input.addEventListener('input', touchSayCount);
+      // The boxes are text areas (no passwords bar on Android): a line
+      // break pasted in is a space, as in a text box.
+      [touchWatch.input, touchWatch.nameInput].forEach(function(box) {
+        box.addEventListener('input', function() {
+          if (box.value.indexOf('\n') < 0) return;
+          var at = box.selectionStart;
+          box.value = box.value.replace(/\n/g, ' ');
+          try { box.setSelectionRange(at, at); } catch (e) {}
+          if (box === touchWatch.input) touchSayCount();
+        });
+      });
 
       // Messages, opened: the log beside the match, no keyboard yet.
       function touchSayOpen() {
@@ -15470,14 +15488,27 @@
         send.addEventListener('pointerdown', function(ev) { if (touchLog.typing) ev.preventDefault(); });
         send.addEventListener('mousedown', function(ev) { if (touchLog.typing) ev.preventDefault(); });
       })(touchWatch.form.querySelector('.tw-say-send'));
-      touchWatch.form.addEventListener('submit', function(ev) {
-        ev.preventDefault();
-        // Enter on the name goes on to the message.
-        if (document.activeElement === touchWatch.nameInput && !touchWatch.input.value.trim()) {
+      // Enter (the keyboard's Send or Next): on the name, on to the message
+      // if there is none yet; else the message goes.
+      function touchSayEnter(box) {
+        if (box === touchWatch.nameInput && !touchWatch.input.value.trim()) {
           try { touchWatch.input.focus({ preventScroll: true }); } catch (e) {}
           return;
         }
         touchSaySend();
+      }
+      touchWatch.form.addEventListener('submit', function(ev) {
+        ev.preventDefault();
+        touchSayEnter(document.activeElement);
+      });
+      // A text area takes Enter as a new line: a keyboard that types one
+      // (not an Enter key, which the keys below take) sends instead.
+      [touchWatch.input, touchWatch.nameInput].forEach(function(box) {
+        box.addEventListener('beforeinput', function(ev) {
+          if (ev.inputType !== 'insertLineBreak' && ev.inputType !== 'insertParagraph') return;
+          ev.preventDefault();
+          touchSayEnter(box);
+        });
       });
       touchWatch.form.addEventListener('click', function(ev) {
         if (ev.target.closest('[data-tw-say="name"]')) {
@@ -15512,12 +15543,9 @@
           if (ev.target === t.input || ev.target === t.nameInput) {
             ev.stopImmediatePropagation();
             if (type !== 'keydown' || ev.isComposing) return;
-            if (ev.key === 'Enter' && ev.target === t.nameInput && !t.input.value.trim()) {
+            if (ev.key === 'Enter') {
               ev.preventDefault();
-              try { t.input.focus({ preventScroll: true }); } catch (e) {}
-            } else if (ev.key === 'Enter') {
-              ev.preventDefault();
-              touchSaySend();
+              touchSayEnter(ev.target);
             } else if (ev.key === 'Escape') {
               ev.preventDefault();
               touchSayClose();

@@ -316,4 +316,27 @@ test("how many watch shows beside Leave, its names for a screen reader, and a ta
     assert.match(html, /if \(input === touchWatch\.nameInput\) \{\n\s*touchNameSave\(\);/, 'and on leaving the name box');
 });
 
+test("the message boxes are one-line text areas: Chrome on Android puts no passwords bar over the keyboard", () => {
+    // A text box gets the passwords / cards / addresses bar, autocomplete="off" or not; a text area never does.
+    assert.match(html, /<textarea class="tw-say-name" rows="1" wrap="off" maxlength="16" enterkeyhint="next"/);
+    assert.match(html, /<textarea class="tw-say-text" rows="1" wrap="off" maxlength="96" enterkeyhint="send"/);
+    assert.doesNotMatch(html, /<input[^>]*class="tw-say-(text|name)"/);
+    // Enter, the keyboard's Send, or a line break typed: the message goes; on the name with no message yet, on to it.
+    const code = cut('      function touchSayEnter(box) {', '      touchWatch.form.addEventListener(');
+    const enter = (on, text) => {
+        let sent = 0, focused = 0;
+        const touchWatch = { input: { value: text, focus: () => focused++ }, nameInput: {} };
+        new Function('touchWatch', 'touchSaySend', code + '\ntouchSayEnter(touchWatch.' + on + ');')(touchWatch, () => sent++);
+        return { sent, focused };
+    };
+    assert.deepEqual(enter('input', 'hi'), { sent: 1, focused: 0 });
+    assert.deepEqual(enter('input', ''), { sent: 1, focused: 0 }, 'an empty message is nothing sent (touchSaySend)');
+    assert.deepEqual(enter('nameInput', ' '), { sent: 0, focused: 1 });
+    assert.deepEqual(enter('nameInput', 'hi'), { sent: 1, focused: 0 });
+    const keys = cut("      ['keydown', 'keyup', 'keypress'].forEach(function(type) {", "      window.addEventListener('pointermove'");
+    assert.match(keys, /if \(ev\.key === 'Enter'\) \{\s*ev\.preventDefault\(\);\s*touchSayEnter\(ev\.target\);/);
+    assert.match(html, /if \(ev\.inputType !== 'insertLineBreak' && ev\.inputType !== 'insertParagraph'\) return;\s*ev\.preventDefault\(\);\s*touchSayEnter\(box\);/);
+    assert.match(html, /box\.value = box\.value\.replace\(\/\\n\/g, ' '\);/, 'a pasted line break is a space');
+});
+
 console.log('all ' + passed + ' passed');
