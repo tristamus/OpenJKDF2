@@ -1255,7 +1255,7 @@ void sithCollision_sub_4E77A0(SithThing *pThing, rdMatrix34 *pOrient)
             v5 = v5->pNextAttachedThing;
         }
     }
-    else if ( (((jkPlayer_currentTickIdx & 0xFF) + (pThing->idx & 0xFF)) & 7) == 0 )
+    else if ( SITHPHYSICS_NORMALIZE_DUE(pThing) ) // Added: by physics steps, was frames (sithPhysics.h)
     {
         rdMatrix_Normalize34(pOrient);
     }

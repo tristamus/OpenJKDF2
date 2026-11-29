@@ -197,6 +197,12 @@ jobs:
       # not the 66.7 s that 6 ms steps took.
       - name: Test the time each physics step counts
         run: sh packaging/wasm/test/steptime-test.sh
+      # A spinning pickup, with the engine's own matrix code and sithUpdate's
+      # step loop at 30 to 1000 Hz: its orient keeps its size, and the angles
+      # a message sends for it are upright, not tipped over as a game watching
+      # the room drew them from a host at 240 Hz.
+      - name: Test a spinning pickup's angles
+        run: sh packaging/wasm/test/spin-test.sh
       # A host's map upload to a player joining mid-match, over a modelled
       # upload with queues the page can't see, through the lobby, over the
       # map channel and on the Imperial Network Protocol: the map comes, sent

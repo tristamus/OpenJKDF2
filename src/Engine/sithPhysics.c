@@ -9,6 +9,8 @@
 #include "World/jkPlayer.h"
 #include "jk.h"
 
+uint32_t sithPhysics_stepIdx = 0; // Added (sithPhysics.h)
+
 void sithPhysics_FindFloor(SithThing *pThing, int bNoThingStateUpdate)
 {
     int v4; // ecx
@@ -496,7 +498,7 @@ void sithPhysics_UpdateThingPhysics(SithThing *pThing, flex_t secDeltaTime)
         if (pThing->physicsParams.flags & SITH_PF_FLY)
             rdMatrix_TransformVector34Acc(&pThing->physicsParams.vel, &a);
 
-        if ( ((jkPlayer_currentTickIdx + (pThing->idx & 0xFF)) & 7) == 0 )
+        if ( SITHPHYSICS_NORMALIZE_DUE(pThing) )
             rdMatrix_Normalize34(&pThing->orient);
     }
 
@@ -625,7 +627,7 @@ void sithPhysics_UpdatePlayerPhysics(SithThing *pThing, flex_t msDeltaTime)
         if (pThing->physicsParams.flags & SITH_PF_FLY)
             rdMatrix_TransformVector34Acc(&pThing->physicsParams.vel, &a);
 
-        if ( ((jkPlayer_currentTickIdx + (pThing->idx & 0xFF)) & 7) == 0 )
+        if ( SITHPHYSICS_NORMALIZE_DUE(pThing) )
             rdMatrix_Normalize34(&pThing->orient);
     }
 
@@ -713,7 +715,7 @@ void sithPhysics_UpdateUnderwaterThingPhysics(SithThing *pThing, flex_t secDelta
     {
         rdMatrix_BuildRotate34(&tmpMat, &a3);
         sithCollision_RotateThing(pThing, &tmpMat);
-        if ( (((jkPlayer_currentTickIdx & 0xFF) + (pThing->idx & 0xFF)) & 7) == 0 )
+        if ( SITHPHYSICS_NORMALIZE_DUE(pThing) )
             rdMatrix_Normalize34(&pThing->orient);
     }
     if ( pThing->physicsParams.airDrag != 0.0 )
@@ -907,7 +909,7 @@ void sithPhysics_UpdateAttachedThingPhysics(SithThing *pThing, flex_t secDeltaTi
             rdVector_Scale3Acc(&pThing->physicsParams.vel, 1.0 - possibly_undef_2);
             rdVector_ScaleAdd3Acc(&pThing->physicsParams.vel, &out, possibly_undef_2);
         }
-        if ( (((jkPlayer_currentTickIdx & 0xFF) + (pThing->idx & 0xFF)) & 7) == 0 )
+        if ( SITHPHYSICS_NORMALIZE_DUE(pThing) )
             rdMatrix_Normalize34(&pThing->orient);
     }
     if ( possibly_undef_2 < 0.25 )
@@ -991,7 +993,7 @@ void sithPhysics_UpdateAttachedThingPhysics(SithThing *pThing, flex_t secDeltaTi
                 sithCollision_RotateThing(pThing, &a);
                 if ( (pThing->physicsParams.flags & SITH_PF_FLY) != 0 )
                     rdMatrix_TransformVector34Acc(&pThing->physicsParams.vel, &a);
-                if ( ((jkPlayer_currentTickIdx + (pThing->idx & 0xFF)) & 7) == 0 )
+                if ( SITHPHYSICS_NORMALIZE_DUE(pThing) )
                     rdMatrix_Normalize34(&pThing->orient);
             }
 

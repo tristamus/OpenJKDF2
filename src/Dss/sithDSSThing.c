@@ -45,6 +45,28 @@ static int sithDSSThing_DuelOwner(const SithThing *pThing, const SithMessage *pM
 }
 #endif
 
+// Added: the angles a message sends for a thing's orient. A thing that spins
+// (every pickup, at 90 degrees a second) turns by a small rotation each
+// physics step, and each one leaves the orient a little smaller (about 4 in a
+// million at 150 steps a second); the physics puts it right only now and then
+// (rdMatrix_Normalize34). rdMatrix_ExtractAngles34 takes the orient as it
+// finds it to be a unit one and reads any shrink as pitch and roll, equal
+// ones: shrunk to 0.96, after about a minute without the fix-up, it says 16
+// degrees of each, and every game that builds the orient back from them
+// (sithDSSThing_ProcessPos, ProcessPathMove) draws the pickup tipped over that
+// far, until the next message for it. A game watching the room's feed takes
+// every pickup's angles from the keyframe it starts from, so it showed them
+// tipped (Antonio, 2026-11-29, the armor vest in Canyon Oasis, watching from
+// his phone; fine again after he joined again). The angles of a unit copy of
+// the orient are the thing's own turn and nothing else.
+static void sithDSSThing_ExtractSentAngles(const SithThing *pThing, rdVector3 *pPyr)
+{
+    rdMatrix34 orient;
+    rdMatrix_Copy34(&orient, &pThing->orient);
+    rdMatrix_Normalize34(&orient);
+    rdMatrix_ExtractAngles34(&orient, pPyr);
+}
+
 void sithDSSThing_Pos(SithThing *pThing, int toID, int dpFlags)
 {
     rdVector3 orient; // [esp+4h] [ebp-Ch] BYREF
@@ -58,7 +80,7 @@ void sithDSSThing_Pos(SithThing *pThing, int toID, int dpFlags)
         NETMSG_PUSHU16(pThing->attach_flags);
         NETMSG_PUSHS16(pSector->id);
         NETMSG_PUSHVEC3(pThing->position);
-        rdMatrix_ExtractAngles34(&pThing->orient, &orient);
+        sithDSSThing_ExtractSentAngles(pThing, &orient); // Added: was rdMatrix_ExtractAngles34 of the orient as it is
         NETMSG_PUSHF32(orient.x);
         NETMSG_PUSHF32(orient.y);
         NETMSG_PUSHF32(orient.z);
@@ -1424,7 +1446,7 @@ void sithDSSThing_PathMove(SithThing *pThing, int16_t frame, flex32_t speed, int
     NETMSG_PUSHU32(jkPlayer_currentTickIdx);
     NETMSG_PUSHS16(pThing->sector->id);
     NETMSG_PUSHVEC3(pThing->position);
-    rdMatrix_ExtractAngles34(&pThing->orient, &out);
+    sithDSSThing_ExtractSentAngles(pThing, &out); // Added: was rdMatrix_ExtractAngles34 of the orient as it is
     NETMSG_PUSHVEC3(out);
     NETMSG_PUSHS16(frame);
     NETMSG_PUSHF32(speed);

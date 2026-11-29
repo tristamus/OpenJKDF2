@@ -206,6 +206,8 @@ void sithThing_Update(flex_t secDeltaTime, int msecDeltaTime)
     if ( sithWorld_g_pCurrentWorld->numThings < 0 )
         return;
 
+    sithPhysics_stepIdx++; // Added: one physics step (sithPhysics.h)
+
     for (int32_t i = 0; i < sithWorld_g_pCurrentWorld->numThings+1; i++)
     {
         pThingIter = &sithWorld_g_pCurrentWorld->aThings[i];

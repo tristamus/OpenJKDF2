@@ -31,6 +31,16 @@ MATH_FUNC void sithPhysics_UpdatePlayerPhysics(SithThing *pThing, flex_t msDelta
 MATH_FUNC void sithPhysics_UpdateUnderwaterThingPhysics(SithThing *pThing, flex_t secDeltaTime);
 MATH_FUNC void sithPhysics_UpdateAttachedThingPhysics(SithThing *pThing, flex_t secDeltaTime);
 
+// Added: physics steps run so far (sithThing_Update counts them). A thing that
+// turns has its orient put right every 8th of its steps
+// (SITHPHYSICS_NORMALIZE_DUE), as the original did every 8th frame: with the
+// fixed physics steps a frame can run none, and at some frame rates (240 or
+// 300 a second at 150 steps, 100 at 50) the frames that are a thing's turn are
+// those that run none, so a spinning pickup went a minute or more unfixed and
+// shrank (sithDSSThing_ExtractSentAngles has what that did to its angles).
+extern uint32_t sithPhysics_stepIdx;
+#define SITHPHYSICS_NORMALIZE_DUE(pThing) (((sithPhysics_stepIdx + ((pThing)->idx & 0xFF)) & 7) == 0)
+
 //static void (*_sithPhysics_ThingPhysAttached)(SithThing *pThing, flex_t deltaSeconds) = (void*)sithPhysics_UpdateAttachedThingPhysics_ADDR;
 
 #endif // _ENGINE_SITHPHYSICS_H
