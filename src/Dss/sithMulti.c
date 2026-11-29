@@ -28,6 +28,7 @@
 #include "Engine/sithInterp.h"
 #include "stdPlatform.h"
 #include "Platform/Networking/WSRelay/stdComm_WSRelay.h"
+#include "Main/jkDev.h" // Added: jkDev_logKind (the page's message log)
 #include "Dss/jkDSS.h" // Added: jkDSS_SendPlayerLooksTo (sithMulti_FeedKeyframe)
 #include "Devices/sithSoundMixer.h" // Added: the players' looping sounds (sithMulti_FeedKeyframe)
 
@@ -123,7 +124,18 @@ int sithMulti_ProcessChat(SithMessage *pMsg)
     else
         jk_snwprintf(sithMulti_chatWStrTmp, 256, u"%s says '%S'", jkPlayer_playerInfos[arg1].player_name, v5); // Added: char -> wchar
     sithConsole_AlertSound();
+#ifdef ARCH_WASM
+    // Added: who said what, for the page's message log (jkDev.c)
+    jkDev_logKind = arg1 < 0 ? 2 : 1;
+    jkDev_pLogName = arg1 < 0 ? NULL : jkPlayer_playerInfos[arg1].player_name;
+    jkDev_pLogText = v5;
+#endif
     sithConsole_PrintWString(sithMulti_chatWStrTmp); // Added: char -> wchar
+#ifdef ARCH_WASM
+    jkDev_logKind = 0;
+    jkDev_pLogName = NULL;
+    jkDev_pLogText = NULL;
+#endif
     return 1;
 }
 

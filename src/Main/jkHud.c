@@ -1850,7 +1850,12 @@ void jkHud_SayFromPage(const char* pStr)
         return;
     }
     stdString_snprintf(std_g_genBuffer, 0x400, "You say, '%s'", pStr);
+    // What was said, for the page's message log (jkDev.c)
+    jkDev_logKind = 3;
+    jkDev_pLogText = pStr;
     jkDev_DebugLog(std_g_genBuffer);
+    jkDev_logKind = 0;
+    jkDev_pLogText = NULL;
     sithMulti_SendChat(pStr, -1, playerThingIdx);
 }
 #endif

@@ -53,6 +53,12 @@ void jkDev_Close();
 void jkDev_DrawLog();
 void jkDev_BlitLogToScreen();
 int jkDev_PrintUniString(const char16_t *str);
+#ifdef ARCH_WASM
+// Added: what the next line printed is, for the page's message log (jkDev.c)
+extern int jkDev_logKind;
+extern const char16_t* jkDev_pLogName;
+extern const char* jkDev_pLogText;
+#endif
 int jkDev_DebugLog(const char *lParam);
 int jkDev_sub_41FB80(int a1, const char16_t *a2);
 int jkDev_sub_41FC40(int a1, const char *a2);

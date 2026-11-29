@@ -173,6 +173,7 @@
 #include "General/stdMath.h"
 #include "Main/jkHud.h"
 #include "Main/jkQuakeConsole.h" // Added: jkQuakeConsole_LineFits (gameinfo)
+#include "Main/jkDev.h" // Added: jkDev_logKind (the page's message log)
 
 #include <emscripten.h>
 #include <math.h>
@@ -4825,7 +4826,11 @@ void stdComm_WSRelay_FeedFrame()
             continue;
         jk_snwprintf(wsrelay_saidWStr, 256, u"%S", said);
         sithConsole_AlertSound();
+        jkDev_logKind = 2; // as a viewer's game logs it (sithMulti_ProcessChat)
+        jkDev_pLogText = said;
         sithConsole_PrintWString(wsrelay_saidWStr);
+        jkDev_logKind = 0;
+        jkDev_pLogText = NULL;
         sithMulti_SendChat(said, -1, -1);
     }
     char level[80];

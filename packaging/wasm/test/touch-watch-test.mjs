@@ -62,17 +62,21 @@ test('the name on a message is cleaned as the feed takes a name', () => {
 });
 
 test('a message is cleaned as the feed takes it, and at most 4 wait', () => {
-    const code = cut('      function touchSaySend() {', '      touchWatch.form.addEventListener(');
-    const runFull = (text, queue, name) => {
+    const code = cut('      function touchNameSave() {', '      function touchSayCount() {') +
+                 cut('      function touchSaySend() {', '      touchWatch.form.addEventListener(');
+    const runFull = (text, queue, name, nameShown = true) => {
         const Module = { jkTouchSay: queue, jkWatchName: 'old' };
         const store = {};
         const localStorage = { setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
-        let closed = 0;
-        const touchWatch = { input: { value: text }, nameInput: { value: name || '' } };
-        new Function('Module', 'touchWatch', 'touchSayClose', 'TOUCH_SAY_MAX', 'touchNameClean', 'TOUCH_NAME_KEY', 'localStorage',
-                     code + '\ntouchSaySend();')(
-            Module, touchWatch, () => closed++, 96, nameClean, 'jkdf2mp-watch-name', localStorage);
-        assert.equal(closed, 1);
+        let ended = 0, counted = 0;
+        const touchWatch = { input: { value: text }, nameInput: { value: name || '', hidden: !nameShown } };
+        new Function('Module', 'touchWatch', 'touchTypingEnd', 'touchSayCount', 'TOUCH_SAY_MAX', 'touchNameClean', 'TOUCH_NAME_KEY',
+                     'localStorage', code + '\ntouchSaySend();')(
+            Module, touchWatch, () => ended++, () => counted++, 96, nameClean, 'jkdf2mp-watch-name', localStorage);
+        // Sent, the box empty and the keyboard put away: back beside the match.
+        assert.equal(ended, 1);
+        assert.equal(counted, 1);
+        assert.equal(touchWatch.input.value, '');
         return { Module, store };
     };
     const run = (text, queue) => runFull(text, queue).Module.jkTouchSay;
@@ -83,11 +87,82 @@ test('a message is cleaned as the feed takes it, and at most 4 wait', () => {
     r = runFull('hi', undefined, '');
     assert.equal('jkWatchName' in r.Module, false, 'no name: the player of the game files, or Someone');
     assert.equal('jkdf2mp-watch-name' in r.store, false);
+    r = runFull('hi', undefined, '', false);
+    assert.equal(r.Module.jkWatchName, 'old', 'its name shown, not a box: kept as it was');
     assert.deepEqual(run('  hello   there  '), ['hello there']);
     assert.deepEqual(run('café 😀!'), ['caf? ?!']);
     assert.equal(run('x'.repeat(200))[0].length, 96);
     assert.deepEqual(run('   '), undefined);
     assert.deepEqual(run('five', ['1', '2', '3', '4']), ['1', '2', '3', '4']);
+});
+
+test("Messages keeps what the game showed while watching, and counts the chat that came in while closed", () => {
+    const code = cut('      var TOUCH_LOG_MAX = ', '      function touchLogLine(entry) {');
+    const el = () => ({ querySelector: () => el() });
+    const make = (o = {}) => {
+        const touchWatch = { root: el(), form: el(), saying: false };
+        const Module = { jkViewProfileName: o.profile || '' };
+        const state = { pickerWant: { watch: o.watch === undefined ? 12 : o.watch }, badges: 0, shown: 0 };
+        const localStorage = { getItem: () => o.name || null };
+        const api = new Function('Module', 'touchWatch', 'watchEmbed', 'state', 'touchNameClean', 'TOUCH_NAME_KEY', 'localStorage',
+                                 'touchLogBadge', 'touchLogShow',
+                                 'var pickerWant = state.pickerWant;\n' + code +
+                                 '\nreturn { touchLog: touchLog, set: function(w) { pickerWant = w; } };')(
+            Module, touchWatch, !!o.embed, state, nameClean, 'jkdf2mp-watch-name', localStorage,
+            () => state.badges++, () => state.shown++);
+        return { Module, api, state };
+    };
+    let { Module, api } = make({ name: 'Rogue_Nine' });
+    Module.jkLogLine(0, 'Following Kyle_K', '', '');
+    Module.jkLogLine(1, "MaraJade says 'anyone up for CTF?'", 'MaraJade', 'anyone up for CTF?');
+    Module.jkLogLine(2, "Jerec (watching): who's winning?", '', "Jerec (watching): who's winning?");
+    Module.jkLogLine(2, 'Vote passed', '', 'Vote passed');
+    Module.jkLogLine(3, "You say, 'nice throw'", '', 'nice throw');
+    Module.jkLogLine(0, 'Drumsin was killed by Kyle_K', '', '');
+    Module.jkLogLine(0, '   ', '', '');
+    Module.jkLogLine(1, 'x', 'Kyle\u0001_K', 'tab\there');
+    const log = api.touchLog;
+    assert.match(log.lines[0].mark, /^You started watching at \d{1,2}:\d\d (AM|PM)$/);
+    const seen = log.lines.slice(1).map((e) => [e.who === undefined ? null : e.who, e.text, !!e.chat, !!e.me]);
+    assert.deepEqual(seen, [
+        [null, 'Following Kyle_K', false, false],
+        ['MaraJade', 'anyone up for CTF?', true, false],
+        ['Jerec (watching)', "who's winning?", true, false],
+        ['', 'Vote passed', true, false],
+        ['Rogue_Nine (watching)', 'nice throw', true, true],
+        [null, 'Drumsin was killed by Kyle_K', false, false],
+        ['Kyle _K', 'tab here', true, false],
+    ]);
+    assert.match(log.lines[1].at, /^\d{1,2}:\d\d$/);
+    // The chat of others, not the game's own lines or this phone's own message.
+    assert.equal(log.unread, 4);
+    assert.equal(log.firstUnread, 2);
+    // Another match watched: a new log.
+    api.set({ watch: 13 });
+    Module.jkLogLine(0, 'Following Drumsin', '', '');
+    assert.equal(log.lines.length, 2);
+    assert.equal(log.unread, 0);
+    assert.equal(log.firstUnread, -1);
+    // The last 300 lines, the first new one still the first new one.
+    Module.jkLogLine(1, '', 'A', 'first new');
+    for (let i = 0; i < 400; i++) Module.jkLogLine(0, 'line ' + i, '', '');
+    assert.equal(log.lines.length, 300);
+    assert.equal(log.lines[299].text, 'line 399');
+    assert.equal(log.firstUnread, 0);
+    // Not watching, or the viewing page's box: nothing kept.
+    ({ Module, api } = make({ watch: null }));
+    Module.jkLogLine(1, '', 'A', 'hi');
+    assert.equal(api.touchLog.lines.length, 0);
+    ({ Module, api } = make({ embed: true }));
+    Module.jkLogLine(1, '', 'A', 'hi');
+    assert.equal(api.touchLog.lines.length, 0);
+    // No name typed: the player's own, else Someone.
+    ({ Module, api } = make({ profile: 'Kyle' }));
+    Module.jkLogLine(3, '', '', 'hi');
+    assert.equal(api.touchLog.lines[1].who, 'Kyle (watching)');
+    ({ Module, api } = make({}));
+    Module.jkLogLine(3, '', '', 'hi');
+    assert.equal(api.touchLog.lines[1].who, 'Someone (watching)');
 });
 
 test("a room's Watch on a phone: straight into the game with saved files or the demo", () => {
@@ -191,7 +266,7 @@ test("an iPhone's silent switch doesn't mute watching: its sound plays as a vide
     assert.match(html, /delete Module\.jkWatchPack;\n\s*watchSoundAsVideo\(false\);\n\s*room\.close\(\);/, 'playing: as before');
 });
 
-test("a finger held on Up or Down is no long press: no buzz, but Message and its box still get their click", () => {
+test("a finger held on Up or Down is no long press: no buzz, but Messages and its window still get their touches", () => {
     const code = cut("      touchWatch.root.addEventListener('touchstart', function(ev) {", '      // Nothing of a touch on them reaches the game');
     let listener, opts;
     const touchWatch = { root: { addEventListener: (type, fn, o) => { assert.equal(type, 'touchstart'); listener = fn; opts = o; } } };
@@ -204,8 +279,8 @@ test("a finger held on Up or Down is no long press: no buzz, but Message and its
         return prevented;
     };
     assert.equal(on([]), true, 'Up, Down, the stick and the look drag');
-    assert.equal(on(['[data-tw=msg]']), false, 'Message opens its box on its click');
-    assert.equal(on(['.tw-say']), false, 'the box takes the keyboard');
+    assert.equal(on(['[data-tw=msg]']), false, 'Messages opens on its click');
+    assert.equal(on(['.tw-log']), false, 'Messages: its lines scroll, its box takes the keyboard');
     assert.equal(on(['.tw-turn']), false, 'the turn card goes by clicks');
     assert.equal(on(['[data-tw=gfx]']), false, 'Graphics opens its panel on its click');
     assert.equal(on(['.tw-gfx']), false, "the panel's steps go by clicks");
@@ -232,7 +307,9 @@ test("how many watch shows beside Leave, its names for a screen reader, and a ta
     assert.match(html, /class="tw-b tw-eye" data-tw="who" hidden>/);
     assert.match(html, /else if \(name === 'scores' \|\| name === 'who'\) touchTap\('tally'\);/);
     // A name typed in the message box is told at once, a message or not.
-    assert.match(cut('      function touchSaySend() {', '      touchWatch.form.addEventListener'), /Module\.jkView\.sendName\(\);/);
+    assert.match(cut('      function touchNameSave() {', '      function touchSayCount() {'), /Module\.jkView\.sendName\(\);/);
+    assert.match(cut('      function touchSaySend() {', '      touchWatch.form.addEventListener'), /touchNameSave\(\);/);
+    assert.match(html, /if \(input === touchWatch\.nameInput\) \{\n\s*touchNameSave\(\);/, 'and on leaving the name box');
 });
 
 console.log('all ' + passed + ' passed');

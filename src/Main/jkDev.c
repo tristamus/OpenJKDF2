@@ -30,6 +30,47 @@ void jkDev_DrawEntriesGPU();
 void jkDev_BlitLogToScreenGPU();
 void jkDev_RenderQuakeConsole();
 
+#ifdef ARCH_WASM
+#include <emscripten.h>
+
+// Added: the page's message log (index.html, touchLog). Watching on a phone,
+// Antonio missed messages (2026-11-29): the game shows each line for 5
+// seconds, 5 at most. Each line printed goes to Module.jkLogLine as well,
+// with what it is (jkDev_logKind, set by whoever prints it): 0 the game's own
+// (kills, joins, notes), 1 a player's chat (jkDev_pLogName said
+// jkDev_pLogText), 2 chat with no player of the game's ("<name> (watching):
+// <text>" from a spectator, or a server's), 3 this game's own message
+// (jkDev_pLogText). The text comes as its bytes, as the game made the line
+// of them (one character each).
+int jkDev_logKind = 0;
+const char16_t* jkDev_pLogName = NULL;
+const char* jkDev_pLogText = NULL;
+
+EM_JS(void, jkdev_js_log, (const char16_t* pLine, int kind, const char16_t* pName, const char* pText), {
+    var f = Module.jkLogLine;
+    if (typeof f !== 'function') return;
+    var wide = function(p) {
+        var s = '';
+        for (var i = 0; p && i < 256; i++) {
+            var c = HEAPU16[(p >> 1) + i];
+            if (!c) break;
+            s += String.fromCharCode(c);
+        }
+        return s;
+    };
+    var bytes = function(p) {
+        var s = '';
+        for (var i = 0; p && i < 256; i++) {
+            var c = HEAPU8[p + i];
+            if (!c) break;
+            s += String.fromCharCode(c);
+        }
+        return s;
+    };
+    try { f(kind, wide(pLine), wide(pName), bytes(pText)); } catch (e) {}
+});
+#endif
+
 // MOTS altered
 void jkDev_Startup()
 {
@@ -404,6 +445,9 @@ LABEL_7:
     printf("%s", tmp2);
 #ifdef QUAKE_CONSOLE
     jkQuakeConsole_PrintLine(tmp2);
+#endif
+#ifdef ARCH_WASM
+    jkdev_js_log(str, jkDev_logKind, jkDev_pLogName, jkDev_pLogText); // Added: the page's message log
 #endif
     return v5;
 }

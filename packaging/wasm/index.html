@@ -359,45 +359,206 @@
         border-radius: 50%;
         background: rgba(143, 219, 228, 0.45);
       }
-      .touch-watch .tw-say {
+      /* Messages (Antonio, 2026-11-29, the mockups' B): a Zone window on the
+         left half with every line the game showed since watching started,
+         the match playing on beside it; the box to type in at its bottom.
+         Typing, it spans the screen on top of the phone's keyboard
+         (tw-typing, its top and height from touchLogPlace). The look the
+         room's chat has: white or black, the 1997 text or smooth (Chat's
+         menu in the room toolbar). */
+      .touch-watch .tw-log {
         position: absolute;
-        top: 8px;
-        left: 50%;
+        top: 6px;
+        bottom: max(6px, env(safe-area-inset-bottom));
+        left: max(6px, env(safe-area-inset-left));
+        z-index: 2;
         display: flex;
-        gap: 6px;
+        flex-direction: column;
         box-sizing: border-box;
-        width: min(560px, calc(100% - 32px));
-        margin: 0;
-        padding: 6px;
-        border: 1.5px solid rgba(143, 219, 228, 0.75);
-        border-radius: 24px;
-        background: rgba(8, 22, 26, 0.92);
-        transform: translateX(-50%);
+        width: min(430px, 52%);
+        border: 2px solid #000;
+        background-color: var(--win-grey);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+        color: var(--win-text);
+        font: 13px/1.35 'Zone Room Pixel 13', Verdana, Geneva, sans-serif;
+        font-synthesis: none;
+        font-kerning: none;
+        text-shadow: none;
       }
+      .touch-watch .tw-log[hidden] { display: none; }
+      .touch-watch .tw-log-bar { display: flex; align-items: center; gap: 8px; padding: 2px 3px 2px 9px; background-color: var(--gold); border-bottom: 1px solid #000; }
+      .touch-watch .tw-log-bar h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font: bold 15px/20px 'Zone Room Pixel 15', Verdana, Geneva, sans-serif; white-space: nowrap; text-overflow: ellipsis; }
+      .touch-watch .tw-log-x {
+        flex: none;
+        width: 34px;
+        height: 26px;
+        padding: 0;
+        border: 2px outset #fff;
+        background: #ddd;
+        color: #000;
+        font: bold 14px/18px 'Zone Room Pixel 14', Verdana, Geneva, sans-serif;
+        touch-action: manipulation;
+      }
+      .touch-watch .tw-log-frame {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        margin: 4px 4px 0;
+        padding: 2px;
+        background-color: #fff;
+        box-shadow: inset 1px 1px #808080, inset 2px 2px #404040, inset -1px -1px #fff, inset -2px -2px var(--win-grey);
+      }
+      .touch-watch .tw-log-lines {
+        flex: 1;
+        min-width: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        padding: 1px 6px 3px;
+        color: #000;
+        font: 13px/16px 'Zone Chat Pixel', Arial, Helvetica, sans-serif;
+        font-synthesis: none;
+        font-kerning: none;
+        overflow-wrap: anywhere;
+        touch-action: pan-y;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .touch-watch .tw-log-lines::-webkit-scrollbar { display: none; }
+      /* Each of the 1997 text's pixels a whole number of the screen's (touchLogFit). */
+      .touch-watch .tw-log-lines > * { zoom: var(--tw-log-zoom, 1); }
+      .touch-watch .tw-log-lines p { margin: 0; padding-left: 16px; text-indent: -16px; font-weight: bold; white-space: pre-line; }
+      .touch-watch .tw-log-lines time { margin-right: 6px; color: #808080; font-weight: normal; font-variant-numeric: tabular-nums; }
+      .touch-watch .tw-log-lines .who { color: #555; font-weight: normal; }
+      .touch-watch .tw-log-lines .ev, .touch-watch .tw-log-lines .ev .who { color: #808080; font-weight: normal; }
+      .touch-watch .tw-log-lines .mark { display: flex; align-items: center; gap: 8px; margin: 3px 0; padding: 0; text-indent: 0; color: #808080; font-weight: normal; }
+      .touch-watch .tw-log-lines .mark::before, .touch-watch .tw-log-lines .mark::after { content: ''; flex: 1; border-top: 1px solid #c0c0c0; }
+      .touch-watch .tw-log-lines .mark.new { color: #7a5200; }
+      .touch-watch .tw-log-lines .mark.new::before, .touch-watch .tw-log-lines .mark.new::after { border-top-color: #d9b25c; }
+      .touch-watch .tw-log.black .tw-log-frame { background-color: #000; box-shadow: inset 1px 1px #808080, inset -1px -1px #fff; }
+      .touch-watch .tw-log.black .tw-log-lines { color: #e0e0e0; }
+      .touch-watch .tw-log.black .tw-log-lines .who { color: var(--muted); }
+      .touch-watch .tw-log.black .tw-log-lines .ev, .touch-watch .tw-log.black .tw-log-lines .ev .who { color: #808080; }
+      .touch-watch .tw-log.black .tw-log-lines .mark::before, .touch-watch .tw-log.black .tw-log-lines .mark::after { border-top-color: #444; }
+      .touch-watch .tw-log.black .tw-log-lines .mark.new { color: var(--gold); }
+      .touch-watch .tw-log.black .tw-log-lines .mark.new::before, .touch-watch .tw-log.black .tw-log-lines .mark.new::after { border-top-color: #806633; }
+      .touch-watch .tw-log.smooth .tw-log-lines { font-family: Arial, Helvetica, sans-serif; }
+      .touch-watch .tw-log.smooth, .touch-watch .tw-log.smooth .tw-say-who, .touch-watch .tw-log.smooth .tw-say input,
+      .touch-watch .tw-log.smooth .tw-say-send { font-family: Verdana, Geneva, sans-serif; }
+      .touch-watch .tw-log.smooth .tw-log-bar h2, .touch-watch .tw-log.smooth .tw-log-x { font-family: Verdana, Geneva, sans-serif; }
+      /* A Windows scroll bar (touchLogBar): the phone's own is a thin line that shows while it scrolls. */
+      .touch-watch .tw-log-sb {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        width: 16px;
+        background-color: #e8e6e1;
+        background-image: repeating-conic-gradient(var(--win-grey) 0 25%, #fff 0 50%);
+        background-size: 2px 2px;
+        touch-action: none;
+      }
+      .touch-watch .tw-sb-up, .touch-watch .tw-sb-dn { position: relative; flex: none; height: 16px; box-sizing: border-box; border: 2px outset #fff; background: var(--win-grey); }
+      .touch-watch .tw-sb-up::after, .touch-watch .tw-sb-dn::after { content: ''; position: absolute; left: 3px; top: 4px; border: 3px solid transparent; border-top: 0; border-bottom: 4px solid #000; }
+      .touch-watch .tw-sb-dn::after { top: 5px; border-top: 4px solid #000; border-bottom: 0; }
+      .touch-watch .tw-sb-track { position: relative; flex: 1; }
+      .touch-watch .tw-sb-thumb { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 2px outset #fff; background: var(--win-grey); }
+      .touch-watch .tw-sb-thumb[hidden] { display: none; }
+      .touch-watch .tw-say { display: flex; align-items: stretch; gap: 6px; margin: 0; padding: 4px; }
+      .touch-watch .tw-say-who {
+        flex: none;
+        align-self: center;
+        max-width: 40%;
+        overflow: hidden;
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        color: #000;
+        font: 12px 'Zone Room Pixel 12', Verdana, Geneva, sans-serif;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        touch-action: manipulation;
+      }
+      .touch-watch .tw-say-who u { text-decoration: none; border-bottom: 1px dotted #555; }
+      .touch-watch .tw-say-who[hidden], .touch-watch .tw-say-name[hidden] { display: none; }
+      .touch-watch .tw-say-box { position: relative; display: flex; flex: 1; min-width: 0; }
+      /* 16 px: an iPhone zooms the page in on a box with smaller text. The 1997
+         font of 12 px at 16 is 4 screen pixels to its 1 on a phone of 3. */
       .touch-watch .tw-say input {
         flex: 1;
         min-width: 0;
-        padding: 6px 12px;
-        border: 0;
-        border-radius: 18px;
+        height: 36px;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 1px 46px 1px 5px;
+        border: 2px inset #fff;
+        border-color: var(--win-dark) #fff #fff var(--win-dark);
+        border-radius: 0;
         background: #fff;
         color: #000;
-        font: 16px Roboto, Arial, sans-serif;
+        font: 16px 'Zone Room Pixel 12', Verdana, Geneva, sans-serif;
         user-select: text;
         -webkit-user-select: text;
         touch-action: manipulation;
       }
-      .touch-watch .tw-say button {
-        padding: 0 14px;
-        border: 1.5px solid rgba(143, 219, 228, 0.75);
-        border-radius: 18px;
-        background: rgba(143, 219, 228, 0.16);
-        color: #e8f7f9;
-        font: 600 14px Roboto, Arial, sans-serif;
+      .touch-watch .tw-say input::placeholder { color: #808080; }
+      .touch-watch .tw-say input:focus { outline: 2px solid var(--gold); outline-offset: 0; }
+      .touch-watch .tw-say .tw-say-name { flex: 0 1 8em; padding-right: 5px; }
+      .touch-watch .tw-say-count { position: absolute; right: 6px; bottom: 3px; color: #808080; font: 10px/12px 'Zone Room Pixel 10', Verdana, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+      .touch-watch .tw-say-send {
+        flex: none;
+        min-width: 76px;
+        padding: 0 10px;
+        border: 2px outset #9cc;
+        border-radius: 0;
+        background-color: var(--teal-light);
+        color: #fff;
+        font: bold 13px 'Zone Room Pixel 13', Verdana, Geneva, sans-serif;
         touch-action: manipulation;
       }
-      .touch-watch .tw-say button[type="submit"] { border-color: var(--gold); color: var(--gold); }
-      .touch-watch .tw-say .tw-say-name { flex: 0 1 8.5em; }
+      .touch-watch .tw-say-send:active { border-style: inset; }
+      .touch-watch.tw-typing .tw-log {
+        right: 0;
+        left: 0;
+        bottom: auto;
+        width: auto;
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+        border-width: 0 0 2px;
+        box-shadow: none;
+      }
+      .touch-watch.tw-typing .tw-ui { display: none; }
+      /* With Messages open: Leave and who's watching are under it (its X, or
+         Back, closes it), and the player's bar is in the middle of the picture
+         beside it. */
+      .touch-watch.tw-logging .tw-leave, .touch-watch.tw-logging .tw-eye, .touch-watch.tw-logging .tw-stick-rest { display: none; }
+      .touch-watch.tw-logging .tw-pill { left: calc((100% + 6px + min(430px, 52%)) / 2); max-width: calc(100% - 30px - min(430px, 52%)); }
+      /* Upright (kept so): the lower part of the screen. */
+      @media (orientation: portrait) {
+        .touch-watch .tw-log { top: 45%; right: max(6px, env(safe-area-inset-right)); width: auto; }
+        .touch-watch.tw-logging .tw-pill { display: none; }
+      }
+      /* How many messages came in since Messages was last open: on its button,
+         and in its place while the buttons are faded. */
+      .touch-watch .tw-tr .tw-b { position: relative; }
+      .touch-watch .tw-count, .touch-watch .tw-unread {
+        position: absolute;
+        min-width: 19px;
+        height: 19px;
+        box-sizing: border-box;
+        padding: 0 4px;
+        border: 1.5px solid #000;
+        border-radius: 10px;
+        background-color: var(--gold);
+        color: #000;
+        font: bold 11px/16px Roboto, Arial, sans-serif;
+        text-align: center;
+        text-shadow: none;
+        pointer-events: none;
+      }
+      .touch-watch .tw-count { top: -3px; left: 31px; }
+      .touch-watch .tw-unread { top: 5px; right: 184px; }
+      .touch-watch .tw-count[hidden], .touch-watch .tw-unread[hidden] { display: none; }
+      .touch-watch:not(.tw-faded) .tw-unread, .touch-watch.tw-wait .tw-unread, .touch-watch.tw-turning .tw-unread,
+      .touch-watch.tw-gfxing .tw-unread, .touch-watch.tw-logging .tw-unread { display: none; }
       /* Where the move stick is, while the buttons show in the free camera
          (Antonio, 2026-11-24: it only showed under a thumb, so it had to be found).
          A touch anywhere on the left still puts the stick under the thumb. */
@@ -457,7 +618,6 @@
       }
       .touch-watch .tw-turn .tw-turn-skip { border: 0; background: none; font-size: 13px; font-weight: 500; color: #bfe9ee; text-decoration: underline; padding: 4px 8px; }
       .touch-watch.tw-turning .tw-ui > :not(.tw-leave) { display: none; }
-      .touch-watch.tw-saying .tw-ui { display: none; }
       /* Graphics: how sharp the game draws (sharpness), over the top middle so
          the picture under it shows each step as it's picked. */
       .touch-watch .tw-gfx {
@@ -514,8 +674,6 @@
       .touch-watch.tw-wait .tw-ui > :not(.tw-leave) { display: none; }
       @media (max-width: 600px) {
         .touch-watch .tw-pill { max-width: calc(100% - 32px); }
-        .touch-watch .tw-say { flex-wrap: wrap; }
-        .touch-watch .tw-say .tw-say-name { flex: 1 1 100%; }
       }
       /* Over the top of the game in a tab that another tab's game took the
          saves from. It leaves the game playable underneath. */
@@ -3142,7 +3300,7 @@
           <button type="button" class="tw-b" data-tw="next" aria-label="Next player"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#e8f7f9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
         </div>
         <div class="tw-tr">
-          <button type="button" class="tw-b" data-tw="msg"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4.5 4v-4H4z" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linejoin="round"/></svg></i>Message</button>
+          <button type="button" class="tw-b" data-tw="msg"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4.5 4v-4H4z" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linejoin="round"/></svg></i>Messages<b class="tw-count" hidden></b></button>
           <button type="button" class="tw-b" data-tw="scores"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 01-10 0z" fill="none" stroke="#e8f7f9" stroke-width="2"/><path d="M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3M12 13v4M8 20h8" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linecap="round"/></svg></i>Scores</button>
           <button type="button" class="tw-b" data-tw="map"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="#e8f7f9" stroke-width="1.9" stroke-linejoin="round"/></svg></i>Map</button>
           <button type="button" class="tw-b" data-tw="gfx"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="#e8f7f9" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="7" r="2.4" fill="#ffcc66"/><circle cx="15" cy="12" r="2.4" fill="#ffcc66"/><circle cx="7" cy="17" r="2.4" fill="#ffcc66"/></svg></i>Graphics</button>
@@ -3171,12 +3329,20 @@
         <p class="tw-gfx-say"></p>
       </div>
       <p class="tw-note" role="status" hidden></p>
-      <form class="tw-say" hidden autocomplete="off">
-        <input type="text" class="tw-say-name" maxlength="16" enterkeyhint="next" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name, as the players see it">
-        <input type="text" class="tw-say-text" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Message the players" aria-label="Message the players">
-        <button type="submit">Send</button>
-        <button type="button" data-tw-say="cancel" aria-label="Cancel">&times;</button>
-      </form>
+      <b class="tw-unread" aria-hidden="true" hidden></b>
+      <section class="tw-log" role="dialog" aria-label="Messages" hidden>
+        <div class="tw-log-bar"><h2>Messages</h2><button type="button" class="tw-log-x" data-tw-log="close" aria-label="Close messages">&times;</button></div>
+        <div class="tw-log-frame">
+          <div class="tw-log-lines" role="log" aria-live="polite"></div>
+          <div class="tw-log-sb" aria-hidden="true"><span class="tw-sb-up"></span><span class="tw-sb-track"><span class="tw-sb-thumb" hidden></span></span><span class="tw-sb-dn"></span></div>
+        </div>
+        <form class="tw-say" autocomplete="off">
+          <button type="button" class="tw-say-who" data-tw-say="name" aria-label="Your name, as the players see it. Change it"></button>
+          <input type="text" class="tw-say-name" maxlength="16" enterkeyhint="next" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name, as the players see it" hidden>
+          <span class="tw-say-box"><input type="text" class="tw-say-text" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Type here to message the players" aria-label="Message the players"><span class="tw-say-count" aria-hidden="true">0/96</span></span>
+          <button type="submit" class="tw-say-send">Send</button>
+        </form>
+      </section>
     </div>
     <p class="saves-elsewhere" id="saves-elsewhere" role="status" hidden>The game was started in another tab, so this one no longer saves controls or games. Close this tab, or reload it to play and save here.</p>
 <div class="spinner" id='spinner'></div>
@@ -14503,7 +14669,7 @@
         if (live !== t.live) {
           t.live = live;
           t.root.classList.toggle('tw-wait', !live);
-          if (!live) touchWatchLetGo();
+          if (!live) touchWatchLetGo(true);
           touchWatchWake();
         }
         touchWatchTurn();
@@ -14574,7 +14740,7 @@
         clearTimeout(t.idleTimer);
         if (!t.shown || !t.live) return;
         t.idleTimer = setTimeout(function() {
-          if (t.saying || t.gfx || Object.keys(t.pointers).length) return touchWatchWake();
+          if (touchLog.typing || t.gfx || Object.keys(t.pointers).length) return touchWatchWake();
           t.root.classList.add('tw-faded');
           touchWatchHintOff();
         }, TOUCH_IDLE_MS);
@@ -14607,8 +14773,9 @@
         touchWatch.hint.hidden = true;
       }
 
-      // Lets go of everything held: the stick, Up and Down.
-      function touchWatchLetGo() {
+      // Lets go of everything held: the stick, Up and Down. keepLog: Messages
+      // stays open (the match catching up, or a new level coming).
+      function touchWatchLetGo(keepLog) {
         var t = touchWatch;
         Object.keys(t.pointers).forEach(function(id) {
           if (t.pointers[id].kind === 'stick') touchStickEnd(t.pointers[id]);
@@ -14618,7 +14785,7 @@
           b.classList.remove('tw-down');
           if (b.dataset.twHold) touchCall('Hold', TOUCH_FUNCS[b.dataset.twHold], 0);
         });
-        if (t.saying) touchSayClose();
+        if (t.saying && !keepLog) touchSayClose();
         if (t.gfx) touchGfxClose();
       }
 
@@ -14708,6 +14875,8 @@
       function touchWatchLeave() {
         if (!pickerWant || !pickerWant.watch || typeof Module.jkViewLeft !== 'function') return;
         touchWatchLetGo();
+        // Watched again, a new log.
+        touchLog.watch = null;
         touchWatch.leaving = true;
         touchWatchUpdate();
         if (document.fullscreenElement && document.exitFullscreen) {
@@ -14766,7 +14935,8 @@
         // keys in a click.
         b.addEventListener('click', function(ev) {
           ev.preventDefault();
-          if (b.dataset.tw === 'msg' && touchWatch.live && !touchWatch.saying) touchSayOpen();
+          if (b.dataset.tw === 'msg' && touchWatch.saying) touchSayClose();
+          else if (b.dataset.tw === 'msg' && touchWatch.live) touchSayOpen();
           if (b.dataset.tw === 'gfx' && touchWatch.live && !touchWatch.gfx) touchGfxOpen();
         });
       });
@@ -14876,7 +15046,7 @@
       // leaves the pointer events the controls go by; not on what goes by
       // its click (Message, the box for it, the turn card).
       touchWatch.root.addEventListener('touchstart', function(ev) {
-        if (ev.cancelable && !(ev.target.closest && ev.target.closest('[data-tw=msg], [data-tw=gfx], .tw-say, .tw-gfx, .tw-turn'))) ev.preventDefault();
+        if (ev.cancelable && !(ev.target.closest && ev.target.closest('[data-tw=msg], [data-tw=gfx], .tw-log, .tw-gfx, .tw-turn'))) ev.preventDefault();
       }, { passive: false });
       // Nothing of a touch on them reaches the game (its own touch and mouse
       // listeners), but typing a message.
@@ -14971,32 +15141,215 @@
         t.noteTimer = setTimeout(function() { t.note.hidden = true; }, 7000);
       }
 
-      // Message: the phone's keyboard, the line sent as the game's chat
-      // line sends one (the engine takes it from Module.jkTouchSay,
-      // jkHud_SayFromPage), and the game's own keys left out of it.
-      function touchSayOpen() {
-        var t = touchWatch;
-        t.saying = true;
-        t.root.classList.add('tw-saying');
-        t.form.hidden = false;
-        t.input.value = '';
+      // ---- Messages: every line the game shows while it watches, in a Zone
+      // window over the left half of the picture (Antonio, 2026-11-29: on a
+      // phone he missed messages, which the game shows for 5 seconds, 5 at
+      // most; he picked the mockups' B, spanning the screen while typing). The
+      // engine hands each line over as it shows it (Module.jkLogLine,
+      // jkdev_js_log in jkDev.c) with what it is: 0 the game's own (kills,
+      // joins, notes), 1 a player's chat, 2 chat with no player ("<name>
+      // (watching): <text>" from someone watching, or a server's), 3 this
+      // phone's own message. Kept from the start of watching until Leave, the
+      // last TOUCH_LOG_MAX lines. The players' chat comes with the picture
+      // (the feed's half a minute behind), as the game shows it.
+      var TOUCH_LOG_MAX = 300;
+      var touchLog = { watch: null, lines: [], unread: 0, firstUnread: -1, typing: false, kbdSeen: false, fitDpr: 0 };
+      touchWatch.log = touchWatch.root.querySelector('.tw-log');
+      touchWatch.lines = touchWatch.log.querySelector('.tw-log-lines');
+      touchWatch.who = touchWatch.form.querySelector('.tw-say-who');
+      touchWatch.count = touchWatch.form.querySelector('.tw-say-count');
+      touchWatch.badge = touchWatch.root.querySelector('.tw-count');
+      touchWatch.unreadEl = touchWatch.root.querySelector('.tw-unread');
+      function touchLogClock(d, ampm) {
+        var h = d.getHours(), m = d.getMinutes();
+        return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (ampm ? (h < 12 ? ' AM' : ' PM') : '');
+      }
+      function touchLogClean(text) {
+        return String(text || '').replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      // The name this phone's messages go out by (wsrelay_js_view_say): the one typed, else its player's.
+      function touchSayName() {
         var name = '';
         try { name = touchNameClean(localStorage.getItem(TOUCH_NAME_KEY)); } catch (e) {}
-        // A player of this game's own, else nothing yet: the box asks.
-        t.nameInput.value = name || touchNameClean(Module.jkViewProfileName);
-        touchWatchWake();
-        try { (t.nameInput.value ? t.input : t.nameInput).focus({ preventScroll: true }); } catch (e) {}
+        return name || touchNameClean(Module.jkViewProfileName);
       }
-      function touchSayClose() {
-        var t = touchWatch;
-        t.saying = false;
-        t.root.classList.remove('tw-saying');
-        t.form.hidden = true;
-        t.input.value = '';
-        try { t.input.blur(); t.nameInput.blur(); } catch (e) {}
-        touchWatchWake();
+      // A new log for each match watched: from its start, or from Leave.
+      function touchLogFor() {
+        var id = pickerWant && pickerWant.watch;
+        if (!id) return false;
+        if (touchLog.watch !== id) {
+          touchLog.watch = id;
+          touchLog.lines = [{ mark: 'You started watching at ' + touchLogClock(new Date(), true) }];
+          touchLog.unread = 0;
+          touchLog.firstUnread = -1;
+          touchLogBadge();
+          if (touchWatch.saying) touchLogShow();
+        }
+        return true;
       }
-      function touchSaySend() {
+      Module.jkLogLine = function(kind, line, name, text) {
+        if (watchEmbed || !touchLogFor()) return;
+        var at = touchLogClock(new Date()), entry = null, m;
+        if (kind === 1) entry = { at: at, who: touchLogClean(name) || 'Someone', text: touchLogClean(text), chat: true };
+        else if (kind === 2 && (m = /^(.{1,40}?) \(watching\): (.*)$/.exec(touchLogClean(text))))
+          entry = { at: at, who: m[1] + ' (watching)', text: m[2], chat: true };
+        else if (kind === 2) entry = { at: at, who: '', text: touchLogClean(text), chat: true };
+        else if (kind === 3) entry = { at: at, who: (touchSayName() || 'Someone') + ' (watching)', text: touchLogClean(text), chat: true, me: true };
+        else entry = { at: at, text: touchLogClean(line) };
+        if (!entry.text) return;
+        var log = touchLog;
+        log.lines.push(entry);
+        if (log.lines.length > TOUCH_LOG_MAX) {
+          var drop = log.lines.length - TOUCH_LOG_MAX;
+          log.lines.splice(0, drop);
+          if (log.firstUnread >= 0) log.firstUnread = Math.max(0, log.firstUnread - drop);
+          if (touchWatch.saying) for (var i = 0; i < drop && touchWatch.lines.firstChild; i++) touchWatch.lines.removeChild(touchWatch.lines.firstChild);
+        }
+        if (touchWatch.saying && !document.hidden) {
+          var box = touchWatch.lines, end = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+          box.appendChild(touchLogLine(entry));
+          if (end) box.scrollTop = box.scrollHeight;
+          touchLogBar();
+        } else if (entry.chat && !entry.me) {
+          if (log.firstUnread < 0) log.firstUnread = log.lines.length - 1;
+          log.unread++;
+          touchLogBadge();
+          if (touchWatch.saying) touchWatch.lines.appendChild(touchLogLine(entry));
+        } else if (touchWatch.saying) touchWatch.lines.appendChild(touchLogLine(entry));
+      };
+      function touchLogLine(entry) {
+        var p = document.createElement('p');
+        if (entry.mark) {
+          p.className = 'mark' + (entry.isNew ? ' new' : '');
+          p.textContent = entry.mark;
+          return p;
+        }
+        var time = document.createElement('time');
+        time.textContent = entry.at;
+        p.appendChild(time);
+        if (!entry.chat) p.className = 'ev';
+        if (entry.who) {
+          var who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = entry.who + '> ';
+          p.appendChild(who);
+        }
+        p.appendChild(document.createTextNode(entry.text));
+        return p;
+      }
+      function touchLogBadge() {
+        var n = touchLog.unread, text = n > 99 ? '99+' : String(n);
+        [touchWatch.badge, touchWatch.unreadEl].forEach(function(el) {
+          el.hidden = !n;
+          el.textContent = n ? text : '';
+        });
+        touchWatch.root.querySelector('[data-tw="msg"]').setAttribute('aria-label', n ? 'Messages, ' + n + ' new' : 'Messages');
+      }
+      // All of it, with a line where the new ones start (those that came in
+      // while it was closed), from there; else from the newest.
+      function touchLogShow() {
+        var t = touchWatch, log = touchLog, box = t.lines, frag = document.createDocumentFragment(), newLine = null;
+        box.textContent = '';
+        log.lines.forEach(function(entry, i) {
+          if (i === log.firstUnread && log.unread > 0) {
+            newLine = touchLogLine({ mark: log.unread + (log.unread === 1 ? ' new message' : ' new messages'), isNew: true });
+            frag.appendChild(newLine);
+          }
+          frag.appendChild(touchLogLine(entry));
+        });
+        box.appendChild(frag);
+        log.unread = 0;
+        log.firstUnread = -1;
+        touchLogBadge();
+        touchLogFit();
+        box.scrollTop = newLine ? Math.max(0, newLine.offsetTop - box.offsetTop - 4) : box.scrollHeight;
+        touchLogBar();
+      }
+      // As the room's chat looks (Chat's menu there): white or black, the 1997 text or smooth.
+      function touchLogLook() {
+        var black = false, smooth = false;
+        try {
+          black = localStorage.getItem(CHAT_WHITE_KEY) === 'black';
+          smooth = localStorage.getItem(CHAT_TEXT_KEY) === 'smooth';
+        } catch (e) {}
+        touchWatch.log.classList.toggle('black', black);
+        touchWatch.log.classList.toggle('smooth', smooth);
+      }
+      // The 1997 text's pixels a whole number of the screen's: the lines
+      // scaled to the nearest whole number of them (a phone of 2.625 or 2.75
+      // has them a little bigger). A phone of 2 or 3 needs nothing.
+      function touchLogFit() {
+        var box = touchWatch.lines, d = window.devicePixelRatio || 1;
+        var k = Math.max(1, Math.round(d)), z = touchWatch.log.classList.contains('smooth') ? 1 : k / d;
+        if (Math.abs(z - 1) < 0.01 || !('zoom' in box.style)) box.style.removeProperty('--tw-log-zoom');
+        else box.style.setProperty('--tw-log-zoom', String(z));
+      }
+      // The scroll bar: the thumb as the lines are scrolled; the arrows a few
+      // lines (held, on and on), the track a page, the thumb dragged.
+      function touchLogBar() {
+        var box = touchWatch.lines, track = touchWatch.log.querySelector('.tw-sb-track'), thumb = track.firstElementChild;
+        var over = box.scrollHeight - box.clientHeight, h = track.clientHeight;
+        if (over < 2 || h < 20) { thumb.hidden = true; return; }
+        var th = Math.max(16, Math.round(h * box.clientHeight / box.scrollHeight));
+        thumb.hidden = false;
+        thumb.style.height = th + 'px';
+        thumb.style.top = Math.round((h - th) * Math.min(1, box.scrollTop / over)) + 'px';
+      }
+      touchWatch.lines.addEventListener('scroll', touchLogBar, { passive: true });
+      (function() {
+        var sb = touchWatch.log.querySelector('.tw-log-sb'), box = touchWatch.lines, repeat = 0, drag = null;
+        function stop() {
+          clearTimeout(repeat);
+          clearInterval(repeat);
+          repeat = 0;
+          drag = null;
+        }
+        sb.addEventListener('pointerdown', function(ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          try { sb.setPointerCapture(ev.pointerId); } catch (e) {}
+          stop();
+          var el = ev.target, track = sb.querySelector('.tw-sb-track'), thumb = track.firstElementChild;
+          if (el === thumb) {
+            drag = { y: ev.clientY, top: box.scrollTop, k: (box.scrollHeight - box.clientHeight) / Math.max(1, track.clientHeight - thumb.offsetHeight) };
+            return;
+          }
+          var step;
+          if (el.classList.contains('tw-sb-up')) step = -48;
+          else if (el.classList.contains('tw-sb-dn')) step = 48;
+          else {
+            var r = thumb.getBoundingClientRect(), page = Math.max(16, box.clientHeight - 16);
+            step = thumb.hidden ? 0 : ev.clientY < r.top ? -page : page;
+          }
+          if (!step) return;
+          box.scrollTop += step;
+          repeat = setTimeout(function() { repeat = setInterval(function() { box.scrollTop += step; }, 80); }, 350);
+        });
+        sb.addEventListener('pointermove', function(ev) {
+          if (!drag) return;
+          ev.preventDefault();
+          box.scrollTop = drag.top + (ev.clientY - drag.y) * drag.k;
+        });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(type) { sb.addEventListener(type, stop); });
+      })();
+      // Who it says it is, before the box: tapped, a box to change it. With no
+      // name yet, the box is there, asking.
+      function touchSayWho(editing) {
+        var t = touchWatch, name = touchSayName();
+        editing = editing || !name;
+        t.who.hidden = editing;
+        t.nameInput.hidden = !editing;
+        if (editing) t.nameInput.value = name;
+        else {
+          t.who.textContent = '';
+          var u = document.createElement('u');
+          u.textContent = name;
+          t.who.appendChild(u);
+          t.who.appendChild(document.createTextNode('>'));
+        }
+      }
+      // Kept (and to who's watching at once), as the message goes out by it.
+      function touchNameSave() {
         var name = touchNameClean(touchWatch.nameInput.value);
         try {
           if (name) localStorage.setItem(TOUCH_NAME_KEY, name);
@@ -15006,13 +15359,113 @@
         else delete Module.jkWatchName;
         // The others see it in who's watching at once, a message or not.
         if (Module.jkView && typeof Module.jkView.sendName === 'function') Module.jkView.sendName();
+      }
+      function touchSayCount() {
+        touchWatch.count.textContent = touchWatch.input.value.length + '/' + TOUCH_SAY_MAX;
+      }
+      touchWatch.input.addEventListener('input', touchSayCount);
+
+      // Messages, opened: the log beside the match, no keyboard yet.
+      function touchSayOpen() {
+        var t = touchWatch;
+        if (t.gfx) touchGfxClose();
+        touchLogFor();
+        t.saying = true;
+        t.root.classList.add('tw-logging');
+        touchWatch.root.querySelector('[data-tw="msg"]').classList.add('tw-on');
+        touchLogLook();
+        t.log.hidden = false;
+        touchSayWho(false);
+        touchSayCount();
+        touchLogShow();
+        touchWatchHintOff();
+        touchWatchWake();
+      }
+      function touchSayClose() {
+        var t = touchWatch;
+        touchTypingEnd();
+        t.saying = false;
+        t.root.classList.remove('tw-logging');
+        touchWatch.root.querySelector('[data-tw="msg"]').classList.remove('tw-on');
+        t.log.hidden = true;
+        t.lines.textContent = '';
+        touchWatchWake();
+      }
+      // Typing: the window across the screen, on the phone's keyboard. A
+      // phone keeps the page its size under the keyboard and makes the part
+      // left to see smaller (Chrome on Android, Safari on an iPhone): that
+      // part is the visual viewport, so the window takes its place.
+      function touchLogPlace() {
+        var t = touchWatch, vv = window.visualViewport;
+        if (!touchLog.typing) {
+          t.log.style.top = t.log.style.height = '';
+          return;
+        }
+        var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : innerHeight;
+        t.log.style.top = Math.max(0, Math.round(top)) + 'px';
+        t.log.style.height = Math.round(Math.min(h, innerHeight)) + 'px';
+        // The keyboard put away with Back, the box still has the keys (Android):
+        // back beside the match, as a tap on the box brings the keyboard again.
+        if (vv && h < innerHeight * 0.85) touchLog.kbdSeen = true;
+        else if (vv && touchLog.kbdSeen) {
+          try { document.activeElement.blur(); } catch (e) {}
+        }
+        var box = t.lines;
+        box.scrollTop = box.scrollHeight;
+        touchLogBar();
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', touchLogPlace);
+        window.visualViewport.addEventListener('scroll', touchLogPlace);
+      }
+      function touchTypingStart() {
+        if (!touchWatch.saying) return;
+        touchLog.typing = true;
+        touchLog.kbdSeen = false;
+        touchWatch.root.classList.add('tw-typing');
+        touchLogPlace();
+        touchWatchWake();
+      }
+      function touchTypingEnd() {
+        var t = touchWatch;
+        if (document.activeElement === t.input || document.activeElement === t.nameInput) {
+          try { document.activeElement.blur(); } catch (e) {}
+        }
+        if (!touchLog.typing) return;
+        touchLog.typing = false;
+        t.root.classList.remove('tw-typing');
+        touchLogPlace();
+        touchWatchWake();
+      }
+      [touchWatch.input, touchWatch.nameInput].forEach(function(input) {
+        input.addEventListener('focus', touchTypingStart);
+        input.addEventListener('blur', function() {
+          // The name box left: kept, and its name shown in its place.
+          if (input === touchWatch.nameInput) {
+            touchNameSave();
+            if (touchWatch.saying) touchSayWho(false);
+          }
+          // On to the other box, still typing.
+          setTimeout(function() {
+            var a = document.activeElement;
+            if (a !== touchWatch.input && a !== touchWatch.nameInput) touchTypingEnd();
+          }, 0);
+        });
+      });
+      // The line sent as the game's chat line sends one (the engine takes it
+      // from Module.jkTouchSay, jkHud_SayFromPage, and shows it in the log),
+      // then the keyboard put away: back to watching beside the log.
+      function touchSaySend() {
+        if (!touchWatch.nameInput.hidden) touchNameSave();
         var text = touchWatch.input.value.replace(/[\ud800-\udbff][\udc00-\udfff]/g, '?').replace(/[^\x20-\x7e]/g, '?')
                                          .replace(/\s+/g, ' ').trim().substring(0, TOUCH_SAY_MAX).trim();
         if (text) {
           if (!Array.isArray(Module.jkTouchSay)) Module.jkTouchSay = [];
           if (Module.jkTouchSay.length < 4) Module.jkTouchSay.push(text);
         }
-        touchSayClose();
+        touchWatch.input.value = '';
+        touchSayCount();
+        touchTypingEnd();
       }
       touchWatch.form.addEventListener('submit', function(ev) {
         ev.preventDefault();
@@ -15024,11 +15477,28 @@
         touchSaySend();
       });
       touchWatch.form.addEventListener('click', function(ev) {
-        if (ev.target.closest('[data-tw-say="cancel"]')) touchSayClose();
-        else if (ev.target === touchWatch.input || ev.target === touchWatch.nameInput) {
+        if (ev.target.closest('[data-tw-say="name"]')) {
+          touchSayWho(true);
+          try { touchWatch.nameInput.focus({ preventScroll: true }); touchWatch.nameInput.select(); } catch (e) {}
+        } else if (ev.target === touchWatch.input || ev.target === touchWatch.nameInput) {
           try { ev.target.focus(); } catch (e) {}
         }
       });
+      touchWatch.log.querySelector('[data-tw-log="close"]').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        touchSayClose();
+      });
+      // Turning the phone, or the window's size changing: the scroll bar again.
+      window.addEventListener('resize', function() {
+        if (!touchWatch.saying) return;
+        touchLogFit();
+        touchLogBar();
+      });
+      // Nothing of a touch on the window reaches the picture under it.
+      ['pointerdown', 'pointerup'].forEach(function(type) {
+        touchWatch.log.addEventListener(type, function(ev) { ev.stopPropagation(); });
+      });
+
       // In the page, before the game's own listeners: the game takes keys
       // (and stops the browser typing them), so the message box's never
       // reach it. Another key, or a mouse, hides the touch controls until
