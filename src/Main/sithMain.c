@@ -478,7 +478,10 @@ int sithUpdate()
         // Added: Hit what you see: where this game's player ended the frame,
         // and the claims for what its attacks hit in it.
         if ( sithNet_isMulti )
+        {
             stdComm_WSRelay_HitsFrame();
+            stdComm_WSRelay_GameInfoFrame(); // Added: gameinfo's line, if the host never answered
+        }
 #endif
         sithGamesave_Process();
 

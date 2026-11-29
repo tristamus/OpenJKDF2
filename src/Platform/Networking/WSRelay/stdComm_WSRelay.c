@@ -6058,10 +6058,11 @@ static char16_t* wsrelay_matchTitle(char* pJklFname)
 }
 
 // ---- The console's gameinfo (sithCommand_Startup registers it): the match's
-// hit rules, its level's name, and the mod this game runs, in one line, so a
-// player who joined a game they don't know needn't leave it for the room
-// window to find out. A joiner also pings the host's game, and the answer
-// comes as a line of its own (stdComm_WSRelay_GameInfoPong).
+// latency (its hit rules), its level's name, the mod this game runs and, for
+// a joiner, its ping to the host's game, in one line, so a player who joined
+// a game they don't know needn't leave it for the room window to find out.
+// A joiner's line waits for the host's answer (stdComm_WSRelay_GameInfoPong),
+// or WSRELAY_GAMEINFO_WAIT_MS (stdComm_WSRelay_GameInfoFrame).
 
 // The lobby's name for what this tab runs (packaging/wasm/mods.js
 // runningName): the mod, "Remastered pack", or "<mod>, Remastered pack";
@@ -6070,8 +6071,11 @@ EM_JS(void, wsrelay_js_mod_running, (char* pOut, int maxLen), {
     stringToUTF8(Module.jkMods && Module.jkMods.runningName ? Module.jkMods.runningName() : "", pOut, maxLen);
 });
 
-static uint32_t wsrelay_gameInfoPingAt; // stdPlatform_GetTimeMsec when it pinged, 0 for no ping out
+#define WSRELAY_GAMEINFO_WAIT_MS (3000)
+
+static uint32_t wsrelay_gameInfoPingAt;    // stdPlatform_GetTimeMsec when it pinged, 0 for no ping out
 static uint32_t wsrelay_gameInfoPingStamp; // the game time the ping carries, which its answer carries back
+static char wsrelay_aGameInfoLine[320];    // the line that waits for the answer
 
 int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
 {
@@ -6081,18 +6085,19 @@ int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
         return 1;
     }
 
-    // Under Classic another player's game decides whether a hit on them
-    // counts; under Hit what you see the attacker's does, as far back as the
-    // reach. The words are the Join screen's (stdComm_WSRelay_DescribeHits).
+    // The latency: the match's hit rules. Under Classic another player's game
+    // decides whether a hit on them counts; under Hit what you see the
+    // attacker's does, as far back as the reach. The words are the Join
+    // screen's (stdComm_WSRelay_DescribeHits).
     char aRules[64];
     aRules[0] = 0;
     if (sithNet_isMulti)
     {
         int reachMs = 0;
         if (stdComm_WSRelay_GetHitRules(&reachMs) == STDCOMM_WSRELAY_HITS_HWYS)
-            snprintf(aRules, sizeof(aRules), "Hit rules: Hit what you see (%d ms), ", reachMs);
+            snprintf(aRules, sizeof(aRules), "Latency: Hit what you see (%d ms), ", reachMs);
         else
-            snprintf(aRules, sizeof(aRules), "Hit rules: Classic, ");
+            snprintf(aRules, sizeof(aRules), "Latency: Classic, ");
     }
 
     // The level's name as the lobby's room window shows it: the title the
@@ -6119,20 +6124,22 @@ int stdComm_WSRelay_CmdGameInfo(stdDebugConsoleCmd* pCmd, const char* pArgStr)
     aMod[0] = 0;
     wsrelay_js_mod_running(aMod, sizeof(aMod));
 
-    char aLine[320];
+    char aLine[sizeof(wsrelay_aGameInfoLine)];
     snprintf(aLine, sizeof(aLine), "%sMap Name: %s, Mod: %s", aRules, aMap, aMod[0] ? aMod : "None");
-    sithConsole_PrintString(aLine);
 
     // A joiner's round trip to the host's game, as the game's own messages
     // take it (sithMulti_Ping). The host has nobody to ask, and a viewer
-    // sends the match nothing.
+    // sends the match nothing: their line goes now.
     if (sithNet_isMulti && !sithNet_isServer && !stdComm_WSRelay_bViewer && sithNet_serverNetId)
     {
+        stdString_SafeStrCopy(wsrelay_aGameInfoLine, aLine, sizeof(wsrelay_aGameInfoLine));
         uint32_t now = stdPlatform_GetTimeMsec();
         wsrelay_gameInfoPingAt = now ? now : 1;
         wsrelay_gameInfoPingStamp = sithTime_g_msecGameTime; // what sithMulti_Ping sends
         sithMulti_Ping(sithNet_serverNetId);
+        return 1;
     }
+    sithConsole_PrintString(aLine);
     return 1;
 }
 
@@ -6140,11 +6147,29 @@ int stdComm_WSRelay_GameInfoPong(SithMessage* pMsg)
 {
     if (!wsrelay_gameInfoPingAt || pMsg->netMsg.idx != sithNet_serverNetId || pMsg->pktData[0] != wsrelay_gameInfoPingStamp)
         return 0;
-    char aLine[64];
-    snprintf(aLine, sizeof(aLine), "Ping to the host: %u ms", (unsigned)(stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt));
+    char aLine[sizeof(wsrelay_aGameInfoLine) + 32];
+    snprintf(aLine, sizeof(aLine), "%s, Ping: %u ms", wsrelay_aGameInfoLine, (unsigned)(stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt));
     wsrelay_gameInfoPingAt = 0;
     sithConsole_PrintString(aLine);
     return 1;
+}
+
+void stdComm_WSRelay_GameInfoFrame()
+{
+    if (!wsrelay_gameInfoPingAt)
+        return;
+    uint32_t waited = stdPlatform_GetTimeMsec() - wsrelay_gameInfoPingAt;
+    if (waited < WSRELAY_GAMEINFO_WAIT_MS)
+        return;
+    // No answer in time. A line from long ago (the game left the match and
+    // came back to another) isn't this match's: it goes unsaid.
+    if (waited < WSRELAY_GAMEINFO_WAIT_MS + 2000)
+    {
+        char aLine[sizeof(wsrelay_aGameInfoLine) + 32];
+        snprintf(aLine, sizeof(aLine), "%s, Ping: no answer", wsrelay_aGameInfoLine);
+        sithConsole_PrintString(aLine);
+    }
+    wsrelay_gameInfoPingAt = 0;
 }
 
 void stdComm_WSRelay_MatchStart(void)
