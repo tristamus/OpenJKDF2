@@ -496,6 +496,7 @@
         background: #fff;
         color: #000;
         font: 16px 'Zone Room Pixel 12', Verdana, Geneva, sans-serif;
+        text-overflow: ellipsis;  /* the hint on a narrow phone */
         user-select: text;
         -webkit-user-select: text;
         touch-action: manipulation;
@@ -3339,7 +3340,7 @@
         <form class="tw-say" autocomplete="off">
           <button type="button" class="tw-say-who" data-tw-say="name" aria-label="Your name, as the players see it. Change it"></button>
           <input type="text" class="tw-say-name" maxlength="16" enterkeyhint="next" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name, as the players see it" hidden>
-          <span class="tw-say-box"><input type="text" class="tw-say-text" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Type here to message the players" aria-label="Message the players"><span class="tw-say-count" aria-hidden="true">0/96</span></span>
+          <span class="tw-say-box"><input type="text" class="tw-say-text" maxlength="96" enterkeyhint="send" autocapitalize="sentences" spellcheck="false" placeholder="Talk to the players" aria-label="Message the players"><span class="tw-say-count" aria-hidden="true">0/96</span></span>
           <button type="submit" class="tw-say-send">Send</button>
         </form>
       </section>
