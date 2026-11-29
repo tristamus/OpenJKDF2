@@ -751,25 +751,41 @@
         Object.keys(net.peers).forEach(function(id) {
             var peer = net.peers[id];
             if (!peer.open || !peer.pc || !peer.pc.getStats) return;
-            peer.pc.getStats().then(function(report) {
-                var pair = null, cands = {};
-                report.forEach(function(s) {
-                    if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId) || pair;
-                    if (s.type === 'local-candidate' || s.type === 'remote-candidate') cands[s.id] = s;
-                });
-                if (!pair) report.forEach(function(s) {
-                    if (!pair && s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
-                });
-                if (!pair) return;
-                var local = cands[pair.localCandidateId], remote = cands[pair.remoteCandidateId];
+            routeOf(peer.pc).then(function(route) {
+                if (!route) return;
                 var p = player(Number(id));
-                p.route = {
-                    local: local ? local.candidateType : '?', remote: remote ? remote.candidateType : '?',
-                    rtt: typeof pair.currentRoundTripTime === 'number' ? pair.currentRoundTripTime * 1000 : null
-                };
+                p.route = route;
                 if (me.live && p.route.rtt !== null) p.rtts.add(p.route.rtt);
             }).catch(function() {});
         });
+    }
+
+    // The way a link's packets go, from the browser's stats for its
+    // RTCPeerConnection: each end's candidate type ('host', 'srflx', 'prflx',
+    // or 'relay' for a TURN server's) and the link's round trip in ms, or null
+    // before it has one. Also for the console's gameinfo (stdComm_WSRelay.c).
+    function routeOf(pc) {
+        return pc.getStats().then(function(report) {
+            var pair = null, cands = {};
+            report.forEach(function(s) {
+                if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId) || pair;
+                if (s.type === 'local-candidate' || s.type === 'remote-candidate') cands[s.id] = s;
+            });
+            if (!pair) report.forEach(function(s) {
+                if (!pair && s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
+            });
+            if (!pair) return null;
+            var local = cands[pair.localCandidateId], remote = cands[pair.remoteCandidateId];
+            return {
+                local: local ? local.candidateType : '?', remote: remote ? remote.candidateType : '?',
+                rtt: typeof pair.currentRoundTripTime === 'number' ? pair.currentRoundTripTime * 1000 : null
+            };
+        });
+    }
+
+    // Whether a route (routeOf) goes through a TURN server.
+    function viaTurn(route) {
+        return !!route && (route.local === 'relay' || route.remote === 'relay');
     }
 
     // ---- Numbers.
@@ -835,7 +851,7 @@
         var net = Module.jkNet;
         var peer = net && net.peers ? net.peers[p.id] : null;
         if (peer && peer.open)
-            return p.route && (p.route.local === 'relay' || p.route.remote === 'relay') ? 'TURN' : 'direct';
+            return viaTurn(p.route) ? 'TURN' : 'direct';
         if (me.isHost || p.id === 1) return 'lobby relay';
         return p.via === 'relay' ? 'lobby relay' : 'via host';
     }
@@ -1301,6 +1317,8 @@
             T_PING: T_PING, T_PONG: T_PONG, T_RECEIPT: T_RECEIPT
         },
         // stdComm_WSRelay.c's transport.
+        routeOf: routeOf,
+        viaTurn: viaTurn,
         inbound: inbound,
         outbound: outbound,
         take: take,
