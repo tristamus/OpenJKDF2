@@ -537,10 +537,10 @@
         .touch-watch .tw-log { top: 45%; right: max(6px, env(safe-area-inset-right)); width: auto; }
         .touch-watch.tw-logging .tw-pill { display: none; }
       }
-      /* How many messages came in since Messages was last open: on its button,
-         and in its place while the buttons are faded. */
+      /* How many messages came in since Messages was last open, on its button:
+         it comes and goes with the buttons (Antonio, 2026-11-29). */
       .touch-watch .tw-tr .tw-b { position: relative; }
-      .touch-watch .tw-count, .touch-watch .tw-unread {
+      .touch-watch .tw-count {
         position: absolute;
         min-width: 19px;
         height: 19px;
@@ -556,10 +556,7 @@
         pointer-events: none;
       }
       .touch-watch .tw-count { top: -3px; left: 31px; }
-      .touch-watch .tw-unread { top: 5px; right: 184px; }
-      .touch-watch .tw-count[hidden], .touch-watch .tw-unread[hidden] { display: none; }
-      .touch-watch:not(.tw-faded) .tw-unread, .touch-watch.tw-wait .tw-unread, .touch-watch.tw-turning .tw-unread,
-      .touch-watch.tw-gfxing .tw-unread, .touch-watch.tw-logging .tw-unread { display: none; }
+      .touch-watch .tw-count[hidden] { display: none; }
       /* Where the move stick is, while the buttons show in the free camera
          (Antonio, 2026-11-24: it only showed under a thumb, so it had to be found).
          A touch anywhere on the left still puts the stick under the thumb. */
@@ -3330,7 +3327,6 @@
         <p class="tw-gfx-say"></p>
       </div>
       <p class="tw-note" role="status" hidden></p>
-      <b class="tw-unread" aria-hidden="true" hidden></b>
       <section class="tw-log" role="dialog" aria-label="Messages" hidden>
         <div class="tw-log-bar"><h2>Messages</h2><button type="button" class="tw-log-x" data-tw-log="close" aria-label="Close messages">&times;</button></div>
         <div class="tw-log-frame">
@@ -15160,7 +15156,6 @@
       touchWatch.who = touchWatch.form.querySelector('.tw-say-who');
       touchWatch.count = touchWatch.form.querySelector('.tw-say-count');
       touchWatch.badge = touchWatch.root.querySelector('.tw-count');
-      touchWatch.unreadEl = touchWatch.root.querySelector('.tw-unread');
       function touchLogClock(d, ampm) {
         var h = d.getHours(), m = d.getMinutes();
         return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (ampm ? (h < 12 ? ' AM' : ' PM') : '');
@@ -15240,10 +15235,8 @@
       }
       function touchLogBadge() {
         var n = touchLog.unread, text = n > 99 ? '99+' : String(n);
-        [touchWatch.badge, touchWatch.unreadEl].forEach(function(el) {
-          el.hidden = !n;
-          el.textContent = n ? text : '';
-        });
+        touchWatch.badge.hidden = !n;
+        touchWatch.badge.textContent = n ? text : '';
         touchWatch.root.querySelector('[data-tw="msg"]').setAttribute('aria-label', n ? 'Messages, ' + n + ' new' : 'Messages');
       }
       // All of it, with a line where the new ones start (those that came in
@@ -15454,8 +15447,9 @@
         });
       });
       // The line sent as the game's chat line sends one (the engine takes it
-      // from Module.jkTouchSay, jkHud_SayFromPage, and shows it in the log),
-      // then the keyboard put away: back to watching beside the log.
+      // from Module.jkTouchSay, jkHud_SayFromPage, and shows it in the log).
+      // The keyboard stays up for the next line (Antonio, 2026-11-29): the
+      // box keeps the keys, from the name box too.
       function touchSaySend() {
         if (!touchWatch.nameInput.hidden) touchNameSave();
         var text = touchWatch.input.value.replace(/[\ud800-\udbff][\udc00-\udfff]/g, '?').replace(/[^\x20-\x7e]/g, '?')
@@ -15466,8 +15460,16 @@
         }
         touchWatch.input.value = '';
         touchSayCount();
-        touchTypingEnd();
+        if (touchLog.typing && document.activeElement !== touchWatch.input) {
+          try { touchWatch.input.focus({ preventScroll: true }); } catch (e) {}
+        }
       }
+      // A tap on Send would take the keys from the box, and the phone would
+      // put its keyboard away: Send takes no focus (its click still sends).
+      (function(send) {
+        send.addEventListener('pointerdown', function(ev) { if (touchLog.typing) ev.preventDefault(); });
+        send.addEventListener('mousedown', function(ev) { if (touchLog.typing) ev.preventDefault(); });
+      })(touchWatch.form.querySelector('.tw-say-send'));
       touchWatch.form.addEventListener('submit', function(ev) {
         ev.preventDefault();
         // Enter on the name goes on to the message.

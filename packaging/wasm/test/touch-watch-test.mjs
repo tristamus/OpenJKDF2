@@ -68,13 +68,17 @@ test('a message is cleaned as the feed takes it, and at most 4 wait', () => {
         const Module = { jkTouchSay: queue, jkWatchName: 'old' };
         const store = {};
         const localStorage = { setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
-        let ended = 0, counted = 0;
-        const touchWatch = { input: { value: text }, nameInput: { value: name || '', hidden: !nameShown } };
+        let ended = 0, counted = 0, focused = 0;
+        const touchWatch = { input: { value: text, focus: () => focused++ }, nameInput: { value: name || '', hidden: !nameShown } };
+        // Typing in the name box: Send leaves the keys with the message box.
+        const document = { activeElement: touchWatch.nameInput };
         new Function('Module', 'touchWatch', 'touchTypingEnd', 'touchSayCount', 'TOUCH_SAY_MAX', 'touchNameClean', 'TOUCH_NAME_KEY',
-                     'localStorage', code + '\ntouchSaySend();')(
-            Module, touchWatch, () => ended++, () => counted++, 96, nameClean, 'jkdf2mp-watch-name', localStorage);
-        // Sent, the box empty and the keyboard put away: back beside the match.
-        assert.equal(ended, 1);
+                     'localStorage', 'touchLog', 'document', code.replace(/\n      \/\/ A tap on Send[\s\S]*$/, '') + '\ntouchSaySend();')(
+            Module, touchWatch, () => ended++, () => counted++, 96, nameClean, 'jkdf2mp-watch-name', localStorage,
+            { typing: true }, document);
+        // Sent and the box empty, the keyboard still up for the next line (Antonio, 2026-11-29).
+        assert.equal(ended, 0);
+        assert.equal(focused, 1);
         assert.equal(counted, 1);
         assert.equal(touchWatch.input.value, '');
         return { Module, store };
