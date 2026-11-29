@@ -1142,6 +1142,66 @@ test('stdComm_WSRelay.c passes packets to netstats.js as this test does (transpo
         "Module['jkNetStats'].nextStep(UTF8ToString(pName), UTF8ToString(pSim));"));
 });
 
+// A browser's stats for a link (RTCPeerConnection.getStats), with its
+// candidate pair picked by the transport, or only nominated (older browsers).
+function fakePc(local, remote, { picked = true, rtt = 0.042 } = {}) {
+    const report = new Map([
+        ['T1', { id: 'T1', type: 'transport', selectedCandidatePairId: picked ? 'P1' : undefined }],
+        ['P0', { id: 'P0', type: 'candidate-pair', localCandidateId: 'L0', remoteCandidateId: 'R0', nominated: false, state: 'failed' }],
+        ['P1', { id: 'P1', type: 'candidate-pair', localCandidateId: 'L1', remoteCandidateId: 'R1', nominated: true, state: 'succeeded',
+                 currentRoundTripTime: rtt }],
+        ['L0', { id: 'L0', type: 'local-candidate', candidateType: 'relay' }],
+        ['R0', { id: 'R0', type: 'remote-candidate', candidateType: 'relay' }],
+        ['L1', { id: 'L1', type: 'local-candidate', candidateType: local }],
+        ['R1', { id: 'R1', type: 'remote-candidate', candidateType: remote }],
+    ]);
+    return { getStats: () => Promise.resolve(report) };
+}
+
+test('routeOf reads which way a link goes from the browser\'s stats, for netstats and the console\'s gameinfo', async () => {
+    const world = makeWorld();
+    const ns = makeGame(world, { id: 2 }).ns;
+    assert.deepEqual(await ns.routeOf(fakePc('srflx', 'host')), { local: 'srflx', remote: 'host', rtt: 42 });
+    assert.deepEqual(await ns.routeOf(fakePc('host', 'relay', { picked: false, rtt: null })), { local: 'host', remote: 'relay', rtt: null });
+    assert.equal(await ns.routeOf({ getStats: () => Promise.resolve(new Map()) }), null);
+    assert.equal(ns.viaTurn({ local: 'srflx', remote: 'prflx' }), false);
+    assert.equal(ns.viaTurn({ local: 'relay', remote: 'host' }), true);
+    assert.equal(ns.viaTurn({ local: 'host', remote: 'relay' }), true);
+    assert.equal(ns.viaTurn(null), false);
+
+    // gameinfo's JS (stdComm_WSRelay.c), run as the engine runs it: the way
+    // a joiner's packets go to the host (player 1) when it pings.
+    const body = name => {
+        const m = new RegExp('EM_JS\\(void, ' + name + ', \\([^)]*\\), \\{([\\s\\S]*?)\\n\\}\\);').exec(relayC);
+        assert.ok(m, name + ' in stdComm_WSRelay.c');
+        return m[1];
+    };
+    const start = new Function('Module', body('wsrelay_js_gameinfo_path_start'));
+    const pathNow = async (Module, peer) => {
+        Module.jkNet = { peers: peer ? { 1: peer } : {} };
+        start(Module);
+        await new Promise(r => setTimeout(r, 0));
+        return Module.jkGameInfoPath.name;
+    };
+    const game = makeGame(world, { id: 3 });
+    assert.equal(await pathNow(game.Module, { open: true, pc: fakePc('srflx', 'srflx') }), 'direct');
+    assert.equal(await pathNow(game.Module, { open: true, pc: fakePc('relay', 'srflx') }), 'TURN server');
+    assert.equal(await pathNow(game.Module, { open: true, pc: fakePc('host', 'relay', { picked: false }) }), 'TURN server');
+    assert.equal(await pathNow(game.Module, { open: false, pc: fakePc('relay', 'relay') }), 'relay');
+    assert.equal(await pathNow(game.Module, null), 'relay');
+    // Stats that come back after the next gameinfo don't touch its answer.
+    let answer;
+    game.Module.jkNet = { peers: { 1: { open: true, pc: { getStats: () => new Promise(r => { answer = r; }) } } } };
+    start(game.Module);
+    const first = game.Module.jkGameInfoPath;
+    game.Module.jkNet = { peers: {} };
+    start(game.Module);
+    answer((await fakePc('relay', 'relay').getStats()));
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(first.name, 'direct');
+    assert.equal(game.Module.jkGameInfoPath.name, 'relay');
+});
+
 let failed = 0;
 for (const t of tests) {
     try {
