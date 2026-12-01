@@ -21,7 +21,7 @@ static int32_t slider_images[2] = {JKGUI_BM_SLIDER_BACK_200, JKGUI_BM_SLIDER_THU
 
 void jkGuiGameplay_ScaleDraw(jkGuiElement *element, jkGuiMenu *menu, tVBuffer *vbuf, int redraw);
 
-static jkGuiElement jkGuiGameplay_buttons[45] = {
+static jkGuiElement jkGuiGameplay_buttons[46] = {
     {ELEMENT_TEXT, 0, 0, 0, 3, {0, 410, 640, 20}, 1, 0, 0, 0, 0, 0, {0}, 0},
     {ELEMENT_TEXT, 0, 6, "GUI_SETUP", 3, {20, 20, 600, 40}, 1, 0, 0, 0, 0, 0, {0}, 0},
     {ELEMENT_TEXTBUTTON, 100, 2, "GUI_GENERAL", 3, {20, 80, 120, 40},  1, 0, "GUI_GENERAL_HINT", 0, 0, 0, {0}, 0},
@@ -32,7 +32,7 @@ static jkGuiElement jkGuiGameplay_buttons[45] = {
 #ifdef QOL_IMPROVEMENTS
     {ELEMENT_CHECKBOX, 0, 0, "GUI_AUTOAIM", 0, {30, 170, 270, 20}, 1, 0, "GUI_AUTOAIM_HINT", 0, 0, 0, {0}, 0},
     {ELEMENT_CHECKBOX, 0, 0, "GUI_CROSSHAIR", 0, {30, 190, 270, 20}, 1, 0, "GUI_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
-    {ELEMENT_CHECKBOX, 0, 0, "GUI_SABERCAM", 0, {30, 210, 270, 20}, 1, 0, "GUI_SABERCAM_HINT", 0, 0, 0, {0}, 0},
+    {ELEMENT_CHECKBOX, 0, 0, "GUI_SABERCAM", 0, {30, 230, 270, 20}, 1, 0, "GUI_SABERCAM_HINT", 0, 0, 0, {0}, 0},
 #else
     {ELEMENT_CHECKBOX, 0, 0, "GUI_AUTOAIM", 0, {30, 170, 270, 20}, 1, 0, "GUI_AUTOAIM_HINT", 0, 0, 0, {0}, 0},
     {ELEMENT_CHECKBOX, 0, 0, "GUI_CROSSHAIR", 0, {30, 200, 270, 20}, 1, 0, "GUI_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
@@ -69,14 +69,17 @@ static jkGuiElement jkGuiGameplay_buttons[45] = {
     {ELEMENT_TEXTBUTTON, -1, 2, "GUI_CANCEL", 3, {0, 430, 200, 40}, 1, 0, 0, 0, 0, 0, {0}, 0},
 
 #ifdef QOL_IMPROVEMENTS
-    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_SHOW_SABER_CROSSHAIR", 0, {30, 230, 270, 20}, 1, 0, "GUIEXT_SHOW_SABER_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
-    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_SHOW_FIST_CROSSHAIR", 0, {30, 250, 270, 20}, 1, 0, "GUIEXT_SHOW_FIST_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
-    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_DISABLE_WAGGLE", 0, {30, 270, 270, 20}, 1, 0, "GUIEXT_DISABLE_WAGGLE_HINT", 0, 0, 0, {0}, 0},
+    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_SHOW_SABER_CROSSHAIR", 0, {30, 250, 270, 20}, 1, 0, "GUIEXT_SHOW_SABER_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
+    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_SHOW_FIST_CROSSHAIR", 0, {30, 270, 270, 20}, 1, 0, "GUIEXT_SHOW_FIST_CROSSHAIR_HINT", 0, 0, 0, {0}, 0},
+    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_DISABLE_WAGGLE", 0, {30, 290, 270, 20}, 1, 0, "GUIEXT_DISABLE_WAGGLE_HINT", 0, 0, 0, {0}, 0},
 
     // 41
     {ELEMENT_SLIDER, 0, 0, (const char*)10, 50, { 30, 345, 235, 30 }, 1, 0, "GUIEXT_CROSSHAIR_SCALE_HINT", jkGuiGameplay_ScaleDraw, 0, slider_images, {0}, 0},
     {ELEMENT_TEXT,         0,            0, "GUIEXT_CROSSHAIR_SCALE",                 3, {30, 345-25, 235, 20}, 1,  0, 0, 0, 0, 0, {0}, 0},
     {ELEMENT_TEXT,         0,            0, slider_val_text,        3, {30, 345+30, 235, 20}, 1,  0, 0, 0, 0, 0, {0}, 0},
+
+    // 44: Added: right under "Enable aiming crosshair"
+    {ELEMENT_CHECKBOX, 0, 0, "GUIEXT_CROSSHAIR_THIRD_PERSON", 0, {30, 210, 270, 20}, 1, 0, "GUIEXT_CROSSHAIR_THIRD_PERSON_HINT", 0, 0, 0, {0}, 0},
 #endif /* QOL_IMPROVEMENTS */
  
     {ELEMENT_END, 0, 0, 0, 0, {0}, 0, 0, 0, 0, 0, 0, {0}, 0},
@@ -100,11 +103,13 @@ void jkGuiGameplay_ScaleDraw(jkGuiElement *element, jkGuiMenu *menu, tVBuffer *v
     flex_t tmp = ((flex_t)jkGuiGameplay_buttons[41].selectedTextEntry)*0.2f; // FLEXTODO
     
     jk_snwprintf(slider_val_text, 5, u"%f", tmp);
-    jkGuiGameplay_buttons[42].wstr = slider_val_text;
+    // Fixed: the value goes in the text under the slider (43), not in its
+    // "Crosshair Scale" title (42), which showed the value too.
+    jkGuiGameplay_buttons[43].wstr = slider_val_text;
     
     jkGuiRend_SliderDraw(element, menu, vbuf, redraw);
     
-    jkGuiRend_UpdateAndDrawClickable(&jkGuiGameplay_buttons[42], menu, 1);
+    jkGuiRend_UpdateAndDrawClickable(&jkGuiGameplay_buttons[43], menu, 1);
 }
 #endif // QOL_IMPROVEMENTS
 
@@ -138,6 +143,7 @@ int jkGuiGameplay_Show()
     jkGuiGameplay_buttons[39].selectedTextEntry = jkPlayer_setCrosshairOnFist;
     jkGuiGameplay_buttons[40].selectedTextEntry = jkPlayer_bDisableWeaponWaggle;
     jkGuiGameplay_buttons[41].selectedTextEntry = jkPlayer_crosshairScale * 5;
+    jkGuiGameplay_buttons[44].selectedTextEntry = jkPlayer_setCrosshairThirdPerson;
 #endif /* QOL_IMPROVEMENTS */
     
 
@@ -182,6 +188,7 @@ int jkGuiGameplay_Show()
         jkPlayer_setCrosshairOnFist = jkGuiGameplay_buttons[39].selectedTextEntry;
         jkPlayer_bDisableWeaponWaggle = jkGuiGameplay_buttons[40].selectedTextEntry;
         jkPlayer_crosshairScale = ((flex_t)jkGuiGameplay_buttons[41].selectedTextEntry)*0.2f; // FLEXTODO
+        jkPlayer_setCrosshairThirdPerson = jkGuiGameplay_buttons[44].selectedTextEntry;
 #endif /* QOL_IMPROVEMENTS */
     
         jkPlayer_WriteConf(jkPlayer_playerShortName);

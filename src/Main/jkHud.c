@@ -1,6 +1,7 @@
 #include "jkHud.h"
 #ifdef PLATFORM_WSRELAY
 #include "Gameplay/sithDuel.h"
+#include "Gameplay/sithDuelCombat.h" // Added: the third-person crosshair passes duel outsiders
 #endif
 
 #ifdef TARGET_DREAMCAST
@@ -33,6 +34,7 @@
 #include "types_enums.h"
 #include "Engine/sithInterp.h"
 #include "Engine/sithCamera.h"
+#include "Engine/sithCollision.h" // Added: the third-person crosshair's aim trace
 #include "Devices/sithControl.h" // Added: sithControl_SpectatorFollowing
 #include "Platform/Networking/WSRelay/stdComm_WSRelay.h" // Added: stdComm_WSRelay_PovHud
 
@@ -1034,6 +1036,98 @@ static void jkHud_DrawWatchers(int y)
 }
 #endif
 
+#ifdef QOL_IMPROVEMENTS
+// Added: the crosshair in third person. The chase camera sits behind and
+// above the player's eye and looks at a point just ahead of it, so the screen
+// centre isn't where the player's shots go. Follow the player's aim (the line
+// the first-person crosshair shows) until it meets a wall or someone, and put
+// the crosshair where that point is drawn.
+#define JKHUD_AIM_TRACE_DIST (30.0)
+static int jkHud_GetThirdPersonAimPoint(int* pX, int* pY)
+{
+    SithThing* pPlayer = sithPlayer_g_pLocalPlayerThing;
+    SithCamera* pCam = sithCamera_g_pCurCamera;
+    if (!pPlayer || !pCam || pCam->pPrimaryFocusThing != pPlayer || !pPlayer->sector)
+        return 0;
+
+    rdMatrix34 aim;
+    rdMatrix_Copy34(&aim, &pPlayer->orient);
+    rdVector_Zero3(&aim.scale);
+    rdMatrix_PreRotate34(&aim, &pPlayer->actorParams.headPYR);
+    rdVector3 dir = aim.lvec;
+    rdVector_Normalize3Acc(&dir);
+
+    rdVector3 eye;
+    rdMatrix_TransformVector34(&eye, &pPlayer->actorParams.eyeOffset, &aim);
+    rdVector_Add3Acc(&eye, &pPlayer->position);
+    SithSector* pSector = sithCollision_FindSectorInRadius(pPlayer->sector, &pPlayer->position, &eye, 0.0);
+    if (!pSector)
+        return 0;
+
+    flex_t hitDist = JKHUD_AIM_TRACE_DIST;
+    sithCollision_SearchForCollisions(pSector, NULL, &eye, &dir, JKHUD_AIM_TRACE_DIST, 0.0, 0);
+    int stackIdx = sithCollision_searchStackIdx;
+    while (1)
+    {
+        SithCollision* pBest = NULL;
+        flex_t best = 3.4e38;
+        SithCollision* pIter = sithCollision_aCollisions[stackIdx].collisions;
+        for (int i = 0; i < sithCollision_aNumStackCollisions[stackIdx]; i++, pIter++)
+        {
+            if (!pIter->bEnumerated && pIter->distance < best)
+            {
+                best = pIter->distance;
+                pBest = pIter;
+            }
+        }
+        if (!pBest)
+            break;
+        pBest->bEnumerated = 1;
+        if (pBest->type & SITHCOLLISION_THING)
+        {
+            SithThing* pHit = pBest->pThingCollided;
+            if (!pHit || pHit == pPlayer)
+                continue;
+            if (pHit->type != SITH_THING_ACTOR && pHit->type != SITH_THING_PLAYER && pHit->type != SITH_THING_COG)
+                continue;
+#ifdef PLATFORM_WSRELAY
+            // In a private duel, shots pass through the players outside it.
+            if (!sithDuelCombat_AllowsCollision(pPlayer, pHit))
+                continue;
+#endif
+        }
+        else if (!(pBest->type & SITHCOLLISION_WORLD))
+        {
+            continue;
+        }
+        hitDist = pBest->distance;
+        break;
+    }
+    sithCollision_aNumStackCollisions[stackIdx] = 0;
+    sithCollision_aNumSearchedSectors[stackIdx] = 0;
+    sithCollision_searchStackIdx = stackIdx - 1;
+
+    rdVector3 hit;
+    rdVector_Copy3(&hit, &eye);
+    rdVector_ScaleAdd3Acc(&hit, &dir, hitDist);
+
+    // Where it's drawn: the view may be drawn turned or moved from the
+    // camera (sithCamera_BuildRenderView), and the aim with it.
+    rdMatrix34 invCam, toDrawn;
+    rdMatrix_InvertOrtho34(&invCam, &pCam->orient);
+    rdMatrix_Multiply34(&toDrawn, &sithCamera_g_renderView.orient, &invCam);
+    rdVector3 drawn;
+    rdMatrix_TransformPoint34(&drawn, &hit, &toDrawn);
+
+    rdScreenPoint pt;
+    if (!rdPrimit3_GetScreenCoord(&drawn, &pt))
+        return 0;
+    *pX = pt.x;
+    *pY = pt.y;
+    return 1;
+}
+#endif // QOL_IMPROVEMENTS
+
 // MOTS altered
 void jkHud_DrawGPU()
 {
@@ -1340,9 +1434,16 @@ void jkHud_DrawGPU()
 
     // MoTS altered: Scope hud
     // Added: a spectator's is the player it follows', as they set it.
+    // Added: in third person too, when the player asked for it (Setup > Gameplay).
+    int bThirdPersonAim = 0;
+#ifdef QOL_IMPROVEMENTS
+    bThirdPersonAim = !bSpectatorHud && jkPlayer_setCrosshairThirdPerson
+                      && sithCamera_g_pCurCamera->type == 4
+                      && sithCamera_g_pCurCamera->pPrimaryFocusThing == sithPlayer_g_pLocalPlayerThing;
+#endif
     if ( bSpectatorHud ? ((hud.flags & JKHUD_VALUES_CROSSHAIR) && sithCamera_g_pCurCamera->type == 1) : (
         jkPlayer_setCrosshair
-        && sithCamera_g_pCurCamera->type == 1 
+        && (sithCamera_g_pCurCamera->type == 1 || bThirdPersonAim)
         && !(sithPlayer_g_pLocalPlayerThing->flags & SITH_TF_DEAD) 
         && MOTS_ONLY_COND(!(sithPlayer_g_pLocalPlayerThing->actorParams.flags & SITH_AF_SCOPEHUD))
 #ifdef QOL_IMPROVEMENTS
@@ -1369,6 +1470,17 @@ void jkHud_DrawGPU()
             tmpInt = stdColor_Indexed8ToRGB16(0x30u, (rdColor24 *)Video_aPalette, &Video_format.format);
         v24 = (int32_t)(v20 * 18.0 * jkPlayer_crosshairScale - -0.5);
         v25 = (int32_t)(v20 * 6.0 * jkPlayer_crosshairScale - -0.5);
+
+        int bDrawCrosshair = 1;
+#ifdef QOL_IMPROVEMENTS
+        if (bThirdPersonAim)
+        {
+            int aimX, aimY;
+            bDrawCrosshair = jkHud_GetThirdPersonAimPoint(&aimX, &aimY);
+            v22 = aimX;
+            v23 = aimY;
+        }
+#endif
         
         //rdPrimit2_DrawClippedLine(Video_pCanvas, v22 - v24, v23,       v22 - v25, v23,       tmpInt, -1);
         //rdPrimit2_DrawClippedLine(Video_pCanvas, v22 + v25, v23,       v22 + v24, v23,       tmpInt, -1);
@@ -1386,10 +1498,13 @@ void jkHud_DrawGPU()
         rdRect rect3 = {(int)(v22-(line_width/2)), (int)(v23 - v24), (int)(line_width), (int)(line_len)}; // up
         rdRect rect4 = {(int)(v22-(line_width/2)), (int)(v23 + v25), (int)(line_width), (int)(line_len)}; // down
 
-        std3D_DrawUIClearedRect(tmpInt, &rect1);
-        std3D_DrawUIClearedRect(tmpInt, &rect2);
-        std3D_DrawUIClearedRect(tmpInt, &rect3);
-        std3D_DrawUIClearedRect(tmpInt, &rect4);
+        if (bDrawCrosshair)
+        {
+            std3D_DrawUIClearedRect(tmpInt, &rect1);
+            std3D_DrawUIClearedRect(tmpInt, &rect2);
+            std3D_DrawUIClearedRect(tmpInt, &rect3);
+            std3D_DrawUIClearedRect(tmpInt, &rect4);
+        }
 
         //rdRect rect1a = {(flex_d_t)Video_format.width/2, (flex_d_t)Video_format.height/2, 20, 20};
         //std3D_DrawUIClearedRect(tmpInt, &rect1a);

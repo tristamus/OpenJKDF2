@@ -80,6 +80,7 @@ flex_t jkPlayer_canonicalPhysTickrate = 1.0 / 25.0;
 
 int jkPlayer_setCrosshairOnLightsaber = 1;
 int jkPlayer_setCrosshairOnFist = 1;
+int jkPlayer_setCrosshairThirdPerson = 0; // Added: the crosshair in third person too
 int jkPlayer_bDisableWeaponWaggle = 0;
 int jkPlayer_bHasLoadedSettingsOnce = 0;
 int jkPlayer_bEnableEmissiveTextures = 1;
@@ -208,6 +209,7 @@ void jkPlayer_StartupVars()
     sithCvar_RegisterFlex("hud_crosshairScale",         1.0,                        &jkPlayer_crosshairScale,           CVARFLAG_LOCAL|CVARFLAG_RESETHUD);
     sithCvar_RegisterBool("hud_setCrosshairOnLightsaber", 1,                        &jkPlayer_setCrosshairOnLightsaber, CVARFLAG_LOCAL);
     sithCvar_RegisterBool("hud_setCrosshairOnFist",     1,                          &jkPlayer_setCrosshairOnFist,       CVARFLAG_LOCAL);
+    sithCvar_RegisterBool("hud_setCrosshairThirdPerson", 0,                         &jkPlayer_setCrosshairThirdPerson,  CVARFLAG_LOCAL);
     sithCvar_RegisterBool("hud_disableWeaponWaggle",    0,                          &jkPlayer_bDisableWeaponWaggle,     CVARFLAG_LOCAL);
     sithCvar_RegisterFlex("g_canonicalCogTickrate",     CANONICAL_COG_TICKRATE,     &jkPlayer_canonicalCogTickrate,     CVARFLAG_LOCAL);
     sithCvar_RegisterFlex("g_canonicalPhysTickrate",    CANONICAL_PHYS_TICKRATE,    &jkPlayer_canonicalPhysTickrate,    CVARFLAG_LOCAL);
@@ -263,6 +265,7 @@ void jkPlayer_ResetVars()
 
     jkPlayer_setCrosshairOnLightsaber = 1;
     jkPlayer_setCrosshairOnFist = 1;
+    jkPlayer_setCrosshairThirdPerson = 0;
     jkPlayer_bDisableWeaponWaggle = 0;
 
     jkPlayer_bHasLoadedSettingsOnce = 0;
@@ -615,6 +618,7 @@ void jkPlayer_WriteConf(char16_t *name)
 
         stdJSON_SaveBool(ext_fpath, "setCrosshairOnLightsaber", jkPlayer_setCrosshairOnLightsaber);
         stdJSON_SaveBool(ext_fpath, "setCrosshairOnFist", jkPlayer_setCrosshairOnFist);
+        stdJSON_SaveBool(ext_fpath, "setCrosshairThirdPerson", jkPlayer_setCrosshairThirdPerson);
         stdJSON_SaveBool(ext_fpath, "bDisableWeaponWaggle", jkPlayer_bDisableWeaponWaggle);
 #endif
 #ifdef FIXED_TIMESTEP_PHYS
@@ -830,6 +834,7 @@ int jkPlayer_ReadConf(char16_t *name)
 
         jkPlayer_setCrosshairOnLightsaber = stdJSON_GetBool(ext_fpath, "setCrosshairOnLightsaber", jkPlayer_setCrosshairOnLightsaber);
         jkPlayer_setCrosshairOnFist = stdJSON_GetBool(ext_fpath, "setCrosshairOnFist", jkPlayer_setCrosshairOnFist);
+        jkPlayer_setCrosshairThirdPerson = stdJSON_GetBool(ext_fpath, "setCrosshairThirdPerson", jkPlayer_setCrosshairThirdPerson);
         jkPlayer_bDisableWeaponWaggle = stdJSON_GetBool(ext_fpath, "bDisableWeaponWaggle", jkPlayer_bDisableWeaponWaggle);
 #endif
 #ifdef FIXED_TIMESTEP_PHYS
