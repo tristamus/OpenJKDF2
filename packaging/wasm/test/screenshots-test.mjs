@@ -928,7 +928,7 @@ test('the page has what the sharing fills in, and the box is in the prompt a gam
 
 test('Your Screenshots is right under the Leaderboard, and both section lists say so', () => {
     const at = id => html.indexOf(`<section id="${id}"`);
-    const order = ['rooms', 'leaderboard', 'screenshots', 'features', 'start', 'files', 'help', 'support'];
+    const order = ['rooms', 'leaderboard', 'screenshots', 'features', 'community', 'start', 'files', 'help', 'support'];
     assert.ok(order.every((id, i) => at(id) > 0 && (!i || at(id) > at(order[i - 1]))), 'sections in that order');
     const board = at('leaderboard');
     assert.ok(!html.substring(html.indexOf('</section>', board) + 10, at('screenshots')).trim(), 'nothing between them');
@@ -936,8 +936,24 @@ test('Your Screenshots is right under the Leaderboard, and both section lists sa
     for (const list of [html.substring(html.indexOf('<nav class="goldnav"'), html.indexOf('</nav>', html.indexOf('<nav class="goldnav"'))),
                         html.substring(html.indexOf('<aside class="sidebar">'), html.indexOf('</ul>', html.indexOf('<aside class="sidebar">')))]) {
         const links = [...list.matchAll(/href="#([a-z]+)"/g)].map(m => m[1]);
-        assert.deepEqual(links, ['rooms', 'leaderboard', 'screenshots', 'features', 'start', 'files', 'help']);
+        assert.deepEqual(links, ['rooms', 'leaderboard', 'screenshots', 'features', 'community', 'start', 'files', 'help']);
     }
+});
+
+test('Community lists the seven sites, each opening in a new tab', () => {
+    const at = html.indexOf('<section id="community"');
+    const section = html.substring(at, html.indexOf('</section>', at));
+    const links = [...section.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
+    assert.deepEqual(links, [
+        ['https://discord.gg/UybGA8r839', 'Jedi Knight Dark Forces II Discord'],
+        ['https://discord.gg/3UunfcrgJv', 'DF-21 Discord'],
+        ['https://www.reddit.com/r/JKDF2MOTS/', 'JK/MotS Reddit'],
+        ['https://www.facebook.com/jkdf2', 'JKDF2 Facebook Page'],
+        ['https://x.com/jkdf2net', 'JKDF2 X Page'],
+        ['https://www.massassi.net/', 'Massassi'],
+        ['https://www.jkdf2.net/', 'jkdf2.net'],
+    ]);
+    assert.equal([...section.matchAll(/<a /g)].length, 7, 'no other links');
 });
 
 test('the page tells the sharer which level is being played, lets one tab send at a time, and asks again when it gets the list', async () => {

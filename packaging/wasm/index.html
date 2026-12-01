@@ -1098,6 +1098,15 @@
       .feature li::marker { color: var(--gold); }
       .main .features-also { margin: 10px 0 0; }
 
+      /* Community: the sites and pages of the wider Jedi Knight community,
+         in two of the Features windows. Links open in a new tab, so the
+         lobby stays open. Massassi and jkdf2.net gave permission for the
+         Level and Mod Libraries, which the note under them says. */
+      .community .feature li { font-size: 14px; }
+      #zone .community .feature li a { font-weight: bold; }
+      .community .feature .what { display: block; color: var(--muted); font-size: 13px; }
+      .main .community .fine { margin: 0 10px 8px; color: var(--muted); font-size: 12px; }
+
       .zone-button {
         padding: 4px 12px;
         border: 2px outset #9cc;
@@ -2829,7 +2838,9 @@
 
       .style-2001 .goldnav { border: 0; background-color: var(--teal-light); font: bold 14px Verdana, Geneva, sans-serif; }
       .style-2001 #zone .goldnav a {
-        padding: 2px 16px;
+        /* 12px a side keeps all eight tabs on one line at the page's full
+           width (16px put Help on a second line once Community came). */
+        padding: 2px 12px;
         border-right: 2px solid var(--teal);
         background-color: var(--tab);
         color: #fff;
@@ -2948,6 +2959,9 @@
       .style-2001 .feature ul { margin: 6px 0 4px; padding: 0 0 0 16px; }
       .style-2001 .feature li { font-size: 12px; }
       .style-2001 .feature li::marker { color: var(--frame); }
+      .style-2001 .community .feature li { font-size: 13px; }
+      .style-2001 .community .feature .what { color: var(--navy-muted); font-size: 12px; }
+      .style-2001 .main .community .fine { margin: 0 0 6px; color: var(--navy-muted); font-size: 11px; }
 
       .style-2001 .zone-button {
         padding: 3px 12px;
@@ -3393,6 +3407,7 @@
           <a href="#leaderboard" data-matches hidden>Leaderboard</a>
           <a href="#screenshots">Screenshots</a>
           <a href="#features">Features</a>
+          <a href="#community">Community</a>
           <a href="#start">Getting Started</a>
           <a href="#files">Your Files</a>
           <a href="#help">Help</a>
@@ -3818,6 +3833,7 @@
               <li data-matches hidden><a href="#leaderboard">Leaderboard</a></li>
               <li><a href="#screenshots">Your Screenshots</a></li>
               <li><a href="#features">Features</a></li>
+              <li><a href="#community">Community</a></li>
               <li><a href="#start">Getting Started</a></li>
               <li><a href="#files">Your Files</a></li>
               <li><a href="#help">Game Help</a></li>
@@ -4007,6 +4023,31 @@
               </div>
               <p class="note features-also">Hosts can also allow private saber duels in a free-for-all: aim at a
                 player and press <b>K</b> to challenge them.</p>
+            </section>
+
+            <section id="community" aria-labelledby="community-title">
+              <h2 class="ruled" id="community-title">Community <small>Friends of jediknight.zone</small></h2>
+              <p class="note">More places to find Jedi Knight players, levels and mods.</p>
+              <div class="features community">
+                <div class="feature">
+                  <h3>Chat and news</h3>
+                  <ul>
+                    <li><a href="https://discord.gg/UybGA8r839" target="_blank" rel="noopener">Jedi Knight Dark Forces II Discord</a></li>
+                    <li><a href="https://discord.gg/3UunfcrgJv" target="_blank" rel="noopener">DF-21 Discord</a></li>
+                    <li><a href="https://www.reddit.com/r/JKDF2MOTS/" target="_blank" rel="noopener">JK/MotS Reddit</a></li>
+                    <li><a href="https://www.facebook.com/jkdf2" target="_blank" rel="noopener">JKDF2 Facebook Page</a></li>
+                    <li><a href="https://x.com/jkdf2net" target="_blank" rel="noopener">JKDF2 X Page</a></li>
+                  </ul>
+                </div>
+                <div class="feature">
+                  <h3>Levels and mods</h3>
+                  <ul>
+                    <li><a href="https://www.massassi.net/" target="_blank" rel="noopener">Massassi</a><span class="what">Long running levels and mods community</span></li>
+                    <li><a href="https://www.jkdf2.net/" target="_blank" rel="noopener">jkdf2.net</a><span class="what">Custom maps and the JK archive</span></li>
+                  </ul>
+                  <p class="fine">Our Level and Mod Libraries come from these two sites, with their permission.</p>
+                </div>
+              </div>
             </section>
 
             <section id="start" aria-labelledby="start-title">
