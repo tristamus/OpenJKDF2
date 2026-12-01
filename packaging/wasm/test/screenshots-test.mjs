@@ -945,8 +945,8 @@ test('Community lists the seven sites, each opening in a new tab', () => {
     const section = html.substring(at, html.indexOf('</section>', at));
     const links = [...section.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
     assert.deepEqual(links, [
-        ['https://discord.gg/UybGA8r839', 'Jedi Knight Dark Forces II Discord'],
-        ['https://discord.gg/3UunfcrgJv', 'DF-21 Discord'],
+        ['https://discord.gg/gdjhdcHgyX', 'Jedi Knight Dark Forces II Discord'],
+        ['https://discord.gg/tBFBfQ7ABf', 'DF-21 Discord'],
         ['https://www.reddit.com/r/JKDF2MOTS/', 'JK/MotS Reddit'],
         ['https://www.facebook.com/jkdf2', 'JKDF2 Facebook Page'],
         ['https://x.com/jkdf2net', 'JKDF2 X Page'],
