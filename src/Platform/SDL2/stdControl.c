@@ -1198,6 +1198,10 @@ void stdControl_ReadMouse()
     stdControl_aAxes[AXIS_MOUSE_Y].dwXoffs = (2 * stdControl_aAxes[AXIS_MOUSE_Y].uMaxVal + 1) / 2 - stdControl_aAxes[AXIS_MOUSE_Y].uMaxVal;
     stdControl_aAxes[AXIS_MOUSE_Y].fRangeConversion = 1.0 / (flex_d_t)(stdControl_aAxes[AXIS_MOUSE_Y].uMaxVal - stdControl_aAxes[AXIS_MOUSE_Y].dwXoffs);
 
+#ifdef ARCH_WASM
+    // Added (kit 249): leave out a sudden jump in the mouse's movement
+    Window_WasmFilterMouseSpikes(&Window_lastXRel, &Window_lastYRel, stdControl_curReadTime, stdControl_readDeltaTime);
+#endif
     stdControl_aAxisStates[AXIS_MOUSE_Z] = Window_mouseWheelY; // TODO
     stdControl_aAxisStates[AXIS_MOUSE_X] = Window_lastXRel; // TODO
     stdControl_aAxisStates[AXIS_MOUSE_Y] = Window_lastYRel; // TODO

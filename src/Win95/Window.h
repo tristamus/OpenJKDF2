@@ -45,6 +45,9 @@ void Window_KeepMinimumSize(void); // Added
 // Added: Enable HiDPI in the browser is the page's Sharpness (index.html).
 int Window_WasmSharpIsUp(void);
 void Window_WasmSetSharp(int bUp);
+// Added (kit 249): one frame's sudden mouse jump (Window.c)
+void Window_WasmFilterMouseSpikes(int* pXRel, int* pYRel, uint32_t nowMs, int dtMs);
+void Window_WasmResetMouseSpikes(void);
 #endif
 void Window_SetFullscreen(int val);
 

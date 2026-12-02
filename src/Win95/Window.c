@@ -23,6 +23,7 @@
 
 #ifdef ARCH_WASM
 #include <emscripten.h>
+#include "Platform/SDL2/stdMouseSpikes.h" // Added (kit 249)
 #include "Devices/sithControl.h" // Added: sithControl_WebTouchIsOn
 #endif
 
@@ -1039,6 +1040,52 @@ static void Window_WasmFilterMouseJumps(int* pXRel, int* pYRel, Uint64 timestamp
     Window_wasmLastRelMs = ms;
 }
 
+// Added (kit 249): one frame's sudden jump in the mouse's movement, with any
+// lock, raw or not (Platform/SDL2/stdMouseSpikes.c says why and how). Called
+// by stdControl_ReadMouse with the frame's movement; logs what it leaves out,
+// and the first few real quick turns it held back a frame.
+#define WINDOW_WASM_SPIKE_LOG_KEPT (20)
+static stdMouseSpikes Window_wasmSpikes;
+static int Window_wasmSpikeKeptLogged = 0;
+
+// 2: the lock is raw, 1: plain, 0: none.
+EM_JS(int, Window_wasmMouseLockKind, (), {
+  if (document.pointerLockElement !== Module.canvas) return 0;
+  return Module.jkRawMouse && Module.jkRawMouse.active ? 2 : 1;
+});
+
+void Window_WasmResetMouseSpikes(void)
+{
+    stdMouseSpikes_Reset(&Window_wasmSpikes);
+}
+
+void Window_WasmFilterMouseSpikes(int* pXRel, int* pYRel, uint32_t nowMs, int dtMs)
+{
+    stdMouseSpikesReport report;
+    int kind = Window_wasmMouseLockKind();
+    int result;
+
+    if (!kind)
+    {
+        stdMouseSpikes_Reset(&Window_wasmSpikes);
+        return;
+    }
+    result = stdMouseSpikes_Filter(&Window_wasmSpikes, pXRel, pYRel, nowMs, dtMs, Window_screenYSize, &report);
+    if (result == STDMOUSESPIKES_LEFT_OUT)
+    {
+        stdPlatform_Printf("Mouse: left out a sudden jump of %d,%d in %d ms (hand %.1f px/ms before, %.1f after; %s lock; page %dx%d)\n",
+                           report.x, report.y, report.dtMs, report.speedBefore, report.speedAfter,
+                           kind == 2 ? "raw" : "plain", Window_screenXSize, Window_screenYSize);
+    }
+    else if (result == STDMOUSESPIKES_KEPT && Window_wasmSpikeKeptLogged < WINDOW_WASM_SPIKE_LOG_KEPT)
+    {
+        Window_wasmSpikeKeptLogged++;
+        stdPlatform_Printf("Mouse: kept a sudden quick turn of %d,%d in %d ms (hand %.1f px/ms before, %.1f after; %s lock)\n",
+                           report.x, report.y, report.dtMs, report.speedBefore, report.speedAfter,
+                           kind == 2 ? "raw" : "plain");
+    }
+}
+
 // Every frame the game wants the mouse locked.
 static void Window_WasmKeepPointerLock()
 {
@@ -1082,6 +1129,7 @@ static void Window_WasmKeepPointerLock()
     if (!bLocked) {
         Window_wasmLastRelMs = 0; // Added
         Window_wasmHeldAxes = 0; // Added
+        Window_WasmResetMouseSpikes(); // Added
     }
 
     Window_bWasmHadPointerLock = bLocked;
@@ -1107,6 +1155,7 @@ static void Window_WasmPointerLockReleased()
     Window_WasmSeeLock(0, 0); // Added
     Window_wasmLastRelMs = 0; // Added
     Window_wasmHeldAxes = 0; // Added
+    Window_WasmResetMouseSpikes(); // Added
 }
 #endif
 

@@ -4865,7 +4865,14 @@
         var canvas = Module.canvas, lock = canvas.requestPointerLock;
         if (!lock || rawMouse.supported === false) return;
         canvas.requestPointerLock = function(options) {
-          if (!rawMouse.want || rawMouse.supported === false || !rawMouseFits()) return lock.call(canvas, options);
+          if (!rawMouse.want || rawMouse.supported === false || !rawMouseFits()) {
+            rawMouse.plainWhy = !rawMouse.want ? 'Raw mouse input is unticked' :
+                                rawMouse.supported === false ? 'this browser turned raw input down' :
+                                typeof screen !== 'undefined' && screen.isExtended ? 'there is a second screen' :
+                                'the game is in a window';
+            return lock.call(canvas, options);
+          }
+          rawMouse.plainWhy = 'the browser turned raw input down';
           var request;
           try {
             request = lock.call(canvas, { unadjustedMovement: true });
@@ -4941,6 +4948,22 @@
           document.exitPointerLock();
         });
       })();
+      // Added (kit 249): each lock says in the log whether it's raw, and why
+      // not, with the page's and the screen's sizes, so a player's log shows
+      // what the mouse was going through when the view jumped (Window.c,
+      // Window_WasmFilterMouseSpikes). Late enough for the raw request's answer.
+      document.addEventListener('pointerlockchange', function() {
+        if (document.pointerLockElement !== Module.canvas) return;
+        setTimeout(function() {
+          if (document.pointerLockElement !== Module.canvas) return;
+          var c = Module.canvas, sc = typeof screen !== 'undefined' ? screen : {};
+          Module.print('Mouse: locked, ' + (rawMouse.active ? 'raw' :
+                       'plain (' + (rawMouse.plainWhy || (rawMouse.supported === false ? 'no raw input here' : 'not raw')) + ')') +
+                       '; page ' + c.clientWidth + 'x' + c.clientHeight + ', canvas ' + c.width + 'x' + c.height +
+                       ', screen ' + sc.width + 'x' + sc.height + (sc.isExtended ? ' (more than one)' : '') +
+                       ', scale ' + (window.devicePixelRatio || 1) + (document.fullscreenElement ? ', fullscreen' : ''));
+        }, 250);
+      });
 
       // Opera, with its mouse gestures turned on, keeps the right button's
       // release from the page while the mouse is locked, and the game went on
