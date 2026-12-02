@@ -950,8 +950,8 @@ test('Community lists the seven sites, each opening in a new tab', () => {
         ['https://www.reddit.com/r/JKDF2MOTS/', 'JK/MotS Reddit'],
         ['https://www.facebook.com/jkdf2', 'JKDF2 Facebook Page'],
         ['https://x.com/jkdf2net', 'JKDF2 X Page'],
-        ['https://www.massassi.net/', 'Massassi'],
         ['https://www.jkdf2.net/', 'jkdf2.net'],
+        ['https://www.massassi.net/', 'Massassi'],
     ]);
     assert.equal([...section.matchAll(/<a /g)].length, 7, 'no other links');
 });
