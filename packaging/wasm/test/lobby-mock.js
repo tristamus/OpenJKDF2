@@ -233,6 +233,7 @@ window.jkLobbyMock = (function() {
     var showChat = null;
     var chatIn = null;    // {room, name, mod}
     var chatId = 1;
+    var chatSt = '';      // the page's text style (chat style), for its lines
     function chatSample(room) {
         var now = Date.now(), H = 3600 * 1000;
         var talk = {
@@ -270,20 +271,24 @@ window.jkLobbyMock = (function() {
         };
         if (a[1] === 'in') {
             var was = chatIn;
-            chatIn = { room: a[2], name: a[4] ? text(a[4]).substring(0, 15) : '', mod: !!(was && was.mod) };
+            chatIn = { room: a[2], name: a[4] ? text(a[4]).substring(0, 15) : '', mod: !!(was && was.mod), st: chatSt };
             if (!was || was.room !== chatIn.room)
                 chatSend('log', { room: chatIn.room, lines: chatSample(chatIn.room), slow: false, paused: false, who: chatWho(), you: chatYou() });
             else chatSend('you', chatYou());
             chatSend('who', chatWho());
         } else if (a[1] === 'out') {
             chatIn = null;
+        } else if (a[1] === 'style' && !chatIn) {
+            chatSt = /^(s|l|r|sr|lr)$/.test(a[2]) ? a[2] : '';
         } else if (!chatIn) {
             return;
+        } else if (a[1] === 'style') {
+            chatIn.st = chatSt = /^(s|l|r|sr|lr)$/.test(a[2]) ? a[2] : '';
         } else if (a[1] === 'say') {
             var t = text(a[2]).trim();
             if (/\.(com|net|org|gg)\b|https?:|www\./i.test(t)) return chatSend('no link');
             chatSend('ok');
-            chatSend('line', { id: chatId++, at: Date.now(), name: chatIn.name, text: t, mod: chatIn.mod ? 1 : undefined });
+            chatSend('line', { id: chatId++, at: Date.now(), name: chatIn.name, text: t, mod: chatIn.mod ? 1 : undefined, st: chatIn.st || undefined });
         } else if (a[1] === 'report') {
             if (showChat) setTimeout(function() { showChat('chat reported ' + a[2]); }, 30);
         } else if (a[1] === 'mod') {

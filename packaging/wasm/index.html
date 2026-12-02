@@ -1931,6 +1931,18 @@
       .chat-log time { margin-right: 6px; color: #808080; font-style: normal; font-variant-numeric: tabular-nums; }
       /* Show times off (Chat's menu): no times on the lines; a line's own tooltip still has it. */
       .chat-log.no-times p > time { display: none; }
+      /* Players' text styles (Chat's menu; everyone sees them, Antonio 2026-12-02): a line one
+         step smaller or larger than the Zone's 13 px, or Regular. In Classic each size has its
+         own pixel font (fonts/zone-chat-pixel, build.py chat), fetched only when a line uses it. */
+      @font-face { font-family: 'Zone Chat Pixel 11'; font-weight: 400; src: url(rooms/zone-chat-pixel-11-400.4598d2c3.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Chat Pixel 11'; font-weight: 700; src: url(rooms/zone-chat-pixel-11-700.45298288.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Chat Pixel 15'; font-weight: 400; src: url(rooms/zone-chat-pixel-15-400.4ebf3cbc.woff2) format('woff2'); }
+      @font-face { font-family: 'Zone Chat Pixel 15'; font-weight: 700; src: url(rooms/zone-chat-pixel-15-700.02fd41fb.woff2) format('woff2'); }
+      .chat-log p.st-s { font-size: 11px; line-height: 14px; }
+      .chat-log p.st-l { font-size: 15px; line-height: 18px; }
+      .room-chat:not(.smooth) .chat-log p.st-s { font-family: 'Zone Chat Pixel 11', Arial, Helvetica, sans-serif; }
+      .room-chat:not(.smooth) .chat-log p.st-l { font-family: 'Zone Chat Pixel 15', Arial, Helvetica, sans-serif; }
+      .chat-log p.st-r { font-weight: normal; }
       .chat-log .mark {
         display: flex;
         align-items: center;
@@ -2037,6 +2049,7 @@
       .chat-menu button:hover, .chat-menu button:focus { background: var(--teal); color: #fff; outline: none; }
       .chat-menu button:disabled { color: #808080; background: none; cursor: default; }
       .chat-menu .head { padding: 2px 14px; color: #555; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+      .chat-menu .head small { font-size: inherit; text-transform: none; letter-spacing: 0; }
       /* Chat's own menu (the room toolbar): a check by Show chat, a dot by
          the background in use. */
       .chat-menu.view button { position: relative; padding-left: 24px; }
@@ -2760,6 +2773,8 @@
         .chat-say > .zone-button { padding: 0 14px; }
         .chat-name input { font-size: 16px; }
         .chat-log { font-size: 13px; line-height: 18px; }
+        .chat-log p.st-s { line-height: 16px; }
+        .chat-log p.st-l { line-height: 20px; }
         .chat-menu button { padding: 8px 14px; font-size: 14px; }
         #room.classic .chat-menu button, #room.classic .chat-say .zone-button, #room.classic .chat-name .zone-button { font-family: 'Zone Room Pixel 14', Verdana, Geneva, sans-serif; }
         #room.classic .chat-say textarea, #room.classic .chat-name input { font-family: Verdana, Geneva, sans-serif; }
@@ -13471,6 +13486,12 @@
       var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'black': the chat's background black; white (as the Zone's was) to start with
       var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the room's text smoothed, not as 1997 drew it
       var CHAT_TIMES_KEY = 'jkdf2mp-chat-times';    // 'off': no times on the chat's lines (Show times in Chat's menu)
+      var CHAT_STYLE_KEY = 'jkdf2mp-chat-style';    // this player's text style, one of CHAT_STYLES (none: the Zone's)
+      var CHAT_OTHERS_KEY = 'jkdf2mp-chat-others';  // 'off': everyone else's lines in the Zone's style
+      // The text styles a line may have (Antonio, 2026-12-02: players' text size and weight
+      // "within reason", seen by everyone): Small or Large, and Regular; the lobby takes no
+      // others (jkdf2mp-bb-server's src/chat.js STYLES).
+      var CHAT_STYLES = ['s', 'l', 'r', 'sr', 'lr'];
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
       var chatLog = document.getElementById('chat-log');
@@ -13495,9 +13516,11 @@
       // here (this page only). modKey: a moderator's key. white: the white background.
       // smooth: the text smoothed (Chat text in Chat's menu), not the Zone's pixels.
       // times: each line shows when it was said (Show times in Chat's menu).
+      // style: this player's text style (CHAT_STYLES, '' for the Zone's), which the lobby
+      // gives their lines; others: everyone else's lines in theirs.
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
-                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, times: true, ignore: [], mine: 0,
+                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, times: true, style: '', others: true, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
                        reported: {} };
       try {
@@ -13505,6 +13528,9 @@
         chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) !== 'black';
         chatLive.smooth = localStorage.getItem(CHAT_TEXT_KEY) === 'smooth';
         chatLive.times = localStorage.getItem(CHAT_TIMES_KEY) !== 'off';
+        var chatStyle0 = localStorage.getItem(CHAT_STYLE_KEY) || '';
+        chatLive.style = CHAT_STYLES.indexOf(chatStyle0) >= 0 ? chatStyle0 : '';
+        chatLive.others = localStorage.getItem(CHAT_OTHERS_KEY) !== 'off';
         var chatIgnored0 = JSON.parse(localStorage.getItem(CHAT_IGNORE_KEY) || '[]');
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
         chatLive.modKey = localStorage.getItem(CHAT_MOD_KEY) || '';
@@ -13553,6 +13579,9 @@
         var name = key ? chatName(key) : '';
         var line = key ? 'chat in ' + key + ' ' + chatBid() + (name ? ' ' + name : '') : 'chat out';
         if (line === chatLive.sent || (!key && !/^chat in /.test(chatLive.sent))) return;
+        // The style the lines go out in, first, unless it's the Zone's (the lobby keeps it with
+        // this connection, which starts with the Zone's).
+        if (key && chatLive.style) lobbySay('chat style ' + chatLive.style);
         if (!lobbySay(line)) return;
         chatLive.sent = line;
         if (!key || key !== chatLive.room) {
@@ -13807,6 +13836,10 @@
         } else {
           var mine = chatSame(l.name, chatLive.you.name);
           p.className = (l.old ? 'old' : '') + (mine ? ' me' : '');
+          var st = CHAT_STYLES.indexOf(l.st) >= 0 && (mine || chatLive.others) ? l.st : '';
+          if (/s/.test(st)) p.classList.add('st-s');
+          else if (/l/.test(st)) p.classList.add('st-l');
+          if (/r/.test(st)) p.classList.add('st-r');
           if (l.at) p.append(chatTime(l));
           if (l.mod) p.append(el('span', 'chat-tag', 'MOD'));
           p.append(chatWho(l, true), ' ', String(l.text || ''));
@@ -13977,7 +14010,8 @@
         setTimeout(function() { if (!chatForm.hidden && !chatText.disabled) chatText.focus(); }, 300);
       });
       // Chat in the toolbar opens its menu: Show chat, Show times, the
-      // background (black, or white as the Zone's was) and the room's text.
+      // background (black, or white as the Zone's was), the room's text, the
+      // player's own text style and whether others' show.
       chatToggle.addEventListener('click', function() {
         if (chatLive.menu && chatLive.menu.btn === chatToggle) chatMenuClose();
         else chatViewMenuOpen();
@@ -14003,6 +14037,19 @@
         menu.append(el('hr'), el('div', 'head', 'Room text'));
         item('classic', 'menuitemradio', 'Classic (as in 1997)', !chatLive.smooth);
         item('smooth', 'menuitemradio', 'Smooth', !!chatLive.smooth);
+        // The player's own text style: everyone sees it.
+        var st = chatLive.style;
+        menu.append(el('hr'), el('div', 'head', 'Your text size '));
+        menu.lastChild.append(el('small', null, '(everyone sees it)'));
+        item('size-s', 'menuitemradio', 'Small', /s/.test(st));
+        item('size-m', 'menuitemradio', 'Normal', !/[sl]/.test(st));
+        item('size-l', 'menuitemradio', 'Large', /l/.test(st));
+        menu.append(el('hr'), el('div', 'head', 'Your text '));
+        menu.lastChild.append(el('small', null, '(everyone sees it)'));
+        item('weight-b', 'menuitemradio', 'Bold (like the Zone)', !/r/.test(st));
+        item('weight-r', 'menuitemradio', 'Regular', /r/.test(st));
+        menu.append(el('hr'));
+        item('others', 'menuitemcheckbox', 'Show others\' text styles', chatLive.others);
         chatLive.menu = { el: menu, btn: chatToggle, p: null };
         chatToggle.setAttribute('aria-expanded', 'true');
         menu.addEventListener('click', function(ev) {
@@ -14011,7 +14058,9 @@
           chatMenuClose(true);
           if (b.dataset.view === 'chat') chatShow(!chatLive.on);
           else if (b.dataset.view === 'times') chatSetTimes(!chatLive.times);
-          else if (b.dataset.view === 'classic' || b.dataset.view === 'smooth') chatSetSmooth(b.dataset.view === 'smooth');
+          else if (b.dataset.view === 'others') chatSetOthers(!chatLive.others);
+          else if (/^size-/.test(b.dataset.view)) chatSetStyle(b.dataset.view.slice(5), /r/.test(chatLive.style) ? 'r' : 'b');
+          else if (/^weight-/.test(b.dataset.view)) chatSetStyle((chatLive.style.match(/[sl]/) || ['m'])[0], b.dataset.view.slice(7));          else if (b.dataset.view === 'classic' || b.dataset.view === 'smooth') chatSetSmooth(b.dataset.view === 'smooth');
           else chatSetWhite(b.dataset.view === 'white');
         });
         menu.addEventListener('keydown', function(ev) {
@@ -14117,6 +14166,32 @@
           else localStorage.setItem(CHAT_TIMES_KEY, 'off');
         } catch (e) {}
         chatRenderBox();
+      }
+      // The player's text style (size s, m or l; weight b or r): the lobby gives it to the
+      // lines they say from now on, and everyone sees it; a note here says so.
+      function chatSetStyle(size, weight) {
+        var st = (size === 'm' ? '' : size) + (weight === 'r' ? 'r' : '');
+        if (CHAT_STYLES.indexOf(st) < 0) st = '';
+        if (st === chatLive.style) return;
+        chatLive.style = st;
+        try {
+          if (st) localStorage.setItem(CHAT_STYLE_KEY, st);
+          else localStorage.removeItem(CHAT_STYLE_KEY);
+        } catch (e) {}
+        if (chatLive.can && /^chat in /.test(chatLive.sent)) lobbySay('chat style ' + (st || '-'));
+        if (chatLive.room) {
+          chatNote('From now on everyone sees your lines ' + ({ s: 'Small', l: 'Large' }[size] || 'Normal') + ' and ' +
+                   (weight === 'r' ? 'Regular' : 'Bold') + '.');
+        }
+      }
+      // Show others' text styles: off draws everyone else's lines in the Zone's.
+      function chatSetOthers(on) {
+        chatLive.others = on;
+        try {
+          if (on) localStorage.removeItem(CHAT_OTHERS_KEY);
+          else localStorage.setItem(CHAT_OTHERS_KEY, 'off');
+        } catch (e) {}
+        chatRenderLog();
       }
       // Room text: Classic, the whole room window as 1997 drew it (#room.classic
       // in the CSS, the chat's Zone Chat Pixel), or Smooth.

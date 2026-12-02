@@ -4,6 +4,8 @@
 #   two .woff2 files in index.html's @font-face rules as base64.
 #   python3 build.py room   the room window's Classic fonts, into ../../rooms/
 #   (then their names in index.html's Classic @font-face rules).
+#   python3 build.py chat   the chat's other sizes (players' text styles), the
+#   same way.
 # The Zone's chat, measured from a 2004 screenshot: names in Arial 13 px and
 # what was said in Verdana Bold 13 px, both drawn 1-bit (no smoothing) with
 # their TrueType hinting. Each glyph here is that kind of bitmap, from a free
@@ -129,10 +131,37 @@ def room():
         open('../../rooms/%s.%s.woff2' % (out, hashlib.sha256(data).hexdigest()[:8]), 'wb').write(data)
         os.remove(out + '.woff2'); os.remove(out + '.ttf')
 
+# Players' text styles in the room chat (Chat's menu, everyone sees them;
+# Antonio, 2026-12-02): one step smaller or larger than the Zone's 13 px, each
+# its own family, Zone Chat Pixel <N>. Regular is Liberation Sans at the size;
+# Bold is DejaVu Sans Bold a pixel under it, as 13's is 12, so the steps match.
+# Lines are 14 and 18 px (13's is 16), the baseline 4 px up as on 13.
+CHAT = [  # (css px, regular raster px, bold raster px, ascent, line)
+    (11, 11, 10, 10, 14),
+    (15, 15, 14, 14, 18),
+]
+def chat():
+    import hashlib, glob
+    for size, rp, bp, asc, line in CHAT:
+        for w, src, px, notice in ((400, L + 'LiberationSans-Regular.ttf', rp, LS),
+                                   (700, D + 'DejaVuSans-Bold.ttf', bp, DV.replace('DejaVu Sans 2.37', 'DejaVu Sans Bold 2.37'))):
+            out = 'zone-chat-pixel-%d-%d' % (size, w)
+            build(src, px, 'Zone Chat Pixel %d' % size, 'Bold' if w >= 700 else 'Regular', w, out, notice,
+                  size=size, asc=asc, desc=line - asc)
+            # Beside the room pictures, named by their content (kept a year).
+            data = open(out + '.woff2', 'rb').read()
+            for old in glob.glob('../../rooms/' + out + '.*.woff2'):
+                os.remove(old)
+            open('../../rooms/%s.%s.woff2' % (out, hashlib.sha256(data).hexdigest()[:8]), 'wb').write(data)
+            os.remove(out + '.woff2'); os.remove(out + '.ttf')
+
 if __name__ == '__main__' and sys.argv[1:] == ['room']:
     room()
 
-if __name__ == '__main__' and sys.argv[1:] != ['room']:
+if __name__ == '__main__' and sys.argv[1:] == ['chat']:
+    chat()
+
+if __name__ == '__main__' and sys.argv[1:] not in (['room'], ['chat']):
   build('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 13, 'Zone Chat Pixel', 'Regular', 400, 'zone-chat-pixel-regular',
       'Pixel rendering of Liberation Sans 2.1.5: Digitized data copyright (c) 2010 Google Corporation. Copyright (c) 2012 Red Hat, Inc. '
       'Licensed under the SIL Open Font License, Version 1.1 (OFL.txt). Not Liberation Sans.')
