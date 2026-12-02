@@ -54,9 +54,9 @@
     var L = {
         state: STATE_CLOSED, result: '', done: false, game: 'jk1',
         avail: {}, checkedAt: {},
-        index: {}, details: {}, saved: {},
+        index: {}, details: {}, saved: {}, metas: {}, hosts: {},
         rows: [], sel: null, q: '', filters: { mp: true, ctf: true, sp: false, mine: false }, sort: 0, shot: 1, pvMap: 0,
-        job: null, msg: '', error: '', loadFailed: false, changed: 0
+        job: null, msg: '', error: '', loadFailed: false, changed: 0, removed: 0
     };
 
     function core() { return Module.jkMaps && Module.jkMaps.core; }
@@ -223,7 +223,8 @@
     }
 
     // The levels saved in this browser, by each GOB's SHA-256: the name it
-    // was saved under.
+    // was saved under. And their records (Remove takes them out), and the
+    // levels from hosts' games the list doesn't have (hostLevels).
     async function loadSaved(game) {
         var c = core();
         var metas = [];
@@ -233,6 +234,82 @@
         for (var m of metas)
             saved[m.sha256] = m.name;
         L.saved[game] = saved;
+        L.metas[game] = metas;
+        L.hosts[game] = hostLevels(game, metas);
+    }
+
+    // Maps saved from hosts' games that the Level Library doesn't have: no
+    // level in its list has their GOB, and the library didn't save them (a
+    // Mod Library mod's episodes carry its id, and are its). My levels lists
+    // them too, one row for each name (the next start writes the newest of a
+    // name into episode/), marked Host, so they can be used and removed here.
+    function hostLevels(game, metas) {
+        var data = L.index[game] && L.index[game].data, c = core();
+        if (!data || !c)
+            return [];
+        var known = {};
+        for (var l of data.levels) {
+            for (var g of l.g || []) {
+                if (g.h)
+                    known[g.h] = true;
+            }
+        }
+        var byName = {}, out = [];
+        for (var m of metas) {
+            if (m.lib != null || known[m.sha256] || m.ext !== EXT[game] || !c.validEpisodeName(m.name))
+                continue;
+            var lower = m.name.toLowerCase();
+            var h = byName[lower];
+            if (!h) {
+                h = byName[lower] = { id: 'host:' + lower, host: true, name: m.name, ext: m.ext, t: m.name, k: 'mp',
+                                      ty: 0, sz: 0, keys: [], used: -1, newest: m };
+                out.push(h);
+            }
+            h.keys.push(m.key);
+            h.sz += m.size || 0;
+            if (m.used > h.used) {
+                h.used = m.used;
+                h.newest = m;
+            }
+        }
+        for (var h of out)
+            describeHost(h, game);
+        return out;
+    }
+
+    // A host's level's title and kind, from the episode.jk in its GOB in
+    // episode/ (written there as the engine started): its first line is the
+    // title in quotes, then TYPE and the episode's flags (jkEpisode_Load).
+    function describeHost(h, game) {
+        var c = core();
+        try {
+            var path = c.findPath(c.gameRoot(), 'episode/' + h.name + '.' + h.ext);
+            if (!path || !c.isFile(path))
+                return;
+            // Read in pieces: the GOB can be the player's own, a big one.
+            var read = c.fileReader(path);
+            var dir = Module.jkMaps.lib.parseGob(read, Module.FS.stat(path).size);
+            var e = dir && dir.entries.find(function(x) { return /(^|[\\\/])episode\.jk$/i.test(x.name); });
+            if (!e || e.size > 65536)
+                return;
+            var text = '';
+            var raw = read(e.offset, e.size);
+            for (var i = 0; i < raw.length; i++)
+                text += String.fromCharCode(raw[i]);
+            var lines = text.split(/\r?\n/).map(function(x) { return x.replace(/#.*$/, '').trim(); })
+                            .filter(function(x) { return x; });
+            var title = /^"([^"]*)"/.exec(lines[0] || '');
+            if (title && title[1].trim())
+                h.t = title[1].trim();
+            var type = null;
+            for (var line of lines) {
+                if ((type = /^TYPE\s+(\d+)/i.exec(line)))
+                    break;
+            }
+            var ty = type ? Number(type[1]) : 0;
+            h.ty = ty;
+            h.k = ty & 8 ? (game === 'mots' ? 'kfy' : 'ctf') : ty & (2 | 4 | 0x10) ? 'mp' : ty & 1 ? 'sp' : 'mp';
+        } catch (e) {}
     }
 
     // The GOBs of a level the game can list: an episode.jk in it, and this
@@ -257,7 +334,7 @@
     }
 
     function byId(id) {
-        var all = levels();
+        var all = levels().concat(L.hosts[L.game] || []);
         for (var i = 0; i < all.length; i++) {
             if (all[i].id === id)
                 return all[i];
@@ -265,15 +342,21 @@
         return null;
     }
 
+    // Saved in this browser: a library level with a GOB saved here, or a
+    // host's level.
+    function isSavedHere(l) {
+        return !!l && (!!l.host || !!savedName(l, L.game));
+    }
+
     function visible() {
         var q = L.q.trim().toLowerCase(), f = L.filters;
-        var list = levels().filter(function(l) {
+        var list = levels().concat(f.mine ? L.hosts[L.game] || [] : []).filter(function(l) {
             var kind = l.k === 'kfy' ? 'ctf' : l.k;
             if (!f[kind])
                 return false;
-            if (f.mine && !savedName(l, L.game))
+            if (f.mine && !isSavedHere(l))
                 return false;
-            return !q || ((l.t || '') + ' ' + (l.a || '')).toLowerCase().indexOf(q) >= 0;
+            return !q || ((l.t || '') + ' ' + (l.a || '') + (l.host ? ' ' + l.name : '')).toLowerCase().indexOf(q) >= 0;
         });
         var name = function(x, y) { return String(x.t).localeCompare(String(y.t), 'en', { sensitivity: 'base' }); };
         var by = {
@@ -307,6 +390,8 @@
         var data = have.data, n = data.levels.length;
         if (L.filters.mine && !L.rows.length)
             return L.q.trim() ? 'None of the levels saved in this browser match.' : 'No levels saved in this browser yet.';
+        if (L.filters.mine)
+            return savedTotalText();
         var other = data.from && data.from['jkdf2.net'] > 0;
         return n.toLocaleString('en-US') + (n === 1 ? ' level' : ' levels') + ' from Massassi.net' + (other ? ' and jkdf2.net' : '') +
             (data.left ? ' so far, ' + data.left.toLocaleString('en-US') + ' more coming' : '');
@@ -324,12 +409,32 @@
             .replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
     }
 
+    // My levels' line under the title: how many levels are saved here, of
+    // every kind, and how much they take.
+    function savedTotalText() {
+        var game = L.game, n = 0, bytes = 0;
+        for (var l of levels()) {
+            if (savedName(l, game)) {
+                n++;
+                bytes += savedBytesOf(l, game);
+            }
+        }
+        for (var h of L.hosts[game] || []) {
+            n++;
+            bytes += h.sz;
+        }
+        return n.toLocaleString('en-US') + (n === 1 ? ' level' : ' levels') + ' saved in this browser, ' + size(bytes);
+    }
+
     // A row: the title, a tab, the year and the size, then for a level that
     // isn't plain multiplayer a tab and its kind. The menu cuts the title to
     // fit, puts the kind at the end of the title's column, just before the
     // year, and the year and size in their own column, which has room for
     // "2000 12 MB" (whole MB from 10 MB) but not for the kind as well.
     function rowText(l) {
+        // A host's level: no year, and Host for its kind.
+        if (l.host)
+            return plain('* ' + l.t).replace(/[\n\t]/g, ' ') + '\t' + size(l.sz) + '\tHost';
         var mark = savedName(l, L.game) ? '* ' : '';
         var kind = l.k === 'ctf' ? 'CTF' : l.k === 'kfy' ? 'KFY' : l.k === 'sp' ? 'SP' : '';
         var mb = (l.sz || 0) / (1024 * 1024);
@@ -346,6 +451,8 @@
     // Lines for the Overview, Readme and Files tabs, '\n' between them. A
     // line with a tab has a label before it; the menu wraps what's after it.
     function overviewText(l, d) {
+        if (l.host)
+            return hostOverview(l);
         var out = [];
         var fact = function(label, value) { out.push(label + ':\t' + plain(value).replace(/\n/g, ' ')); };
         var src = sourceText(l);
@@ -387,6 +494,17 @@
         return out.join('\n');
     }
 
+    function hostOverview(l) {
+        var out = [];
+        var fact = function(label, value) { out.push(label + ':\t' + plain(value).replace(/\n/g, ' ')); };
+        fact('Episode', l.t);
+        fact('Size', size(l.sz) + ' saved in this browser');
+        fact('Type', KINDS[l.k] || l.k);
+        fact('From', 'A host\'s game. The Level Library doesn\'t have it.');
+        out.push('', plain('Saved in this browser as ' + l.name + '. If you remove it, joining a game with it gets it again.'));
+        return out.join('\n');
+    }
+
     // A readme's text. The site reads a Word .doc as plain text, which
     // leaves a line of Word's own bytes (like "bjbjU") before the words:
     // that line is dropped.
@@ -400,6 +518,8 @@
     function readmeText(d) {
         if (!d)
             return 'Getting the readme...';
+        if (d.host)
+            return 'A level saved from a host\'s game comes without its readme.';
         if (d.failed)
             return 'The readme can\'t be shown right now.';
         if (!d.texts || !d.texts.length)
@@ -430,6 +550,8 @@
     }
 
     function filesText(l, d) {
+        if (l.host)
+            return size(l.sz) + '\t' + plain(l.name + '.' + l.ext + '  (episode: ' + l.t + ')');
         if (!d)
             return 'Getting the file list...';
         if (d.failed || !d.files)
@@ -445,7 +567,10 @@
     }
 
     // One level's description, readmes and files, the first time it's picked.
+    // A host's level has none on the site.
     function detail(l) {
+        if (l.host)
+            return { host: true };
         var d = L.details[l.id];
         if (d)
             return d.data;
@@ -474,7 +599,7 @@
 
     function canUse() {
         var l = selected();
-        return !L.job && !!l && episodeGobs(l, L.game).length > 0;
+        return !L.job && !!l && (!!l.host || episodeGobs(l, L.game).length > 0);
     }
 
     function setQuery(q, mask, sort) {
@@ -534,6 +659,7 @@
         L.shot = 1;
         L.pvMap = 0;
         L.error = '';
+        L.msg = '';
         var l = selected();
         if (l)
             detail(l);
@@ -710,7 +836,7 @@
         if (!l)
             return '';
         switch (previewState()) {
-        case 0: return 'No 3D view for this level yet';
+        case 0: return l.host ? 'No 3D view for a level from a host' : 'No 3D view for this level yet';
         case 1: return 'Loading the 3D view...';
         case 3: return P() ? P().error() || 'The 3D view didn\'t load.' : 'No 3D view here.';
         }
@@ -776,10 +902,122 @@
 
     function use() {
         var l = selected();
-        if (!l || L.job || !episodeGobs(l, L.game).length || L.done)
+        if (!l || L.job || L.done)
+            return false;
+        if (l.host) {
+            useHost(l);
+            return true;
+        }
+        if (!episodeGobs(l, L.game).length)
             return false;
         run(l);
         return true;
+    }
+
+    // A host's level is in episode/ already (the engine's start wrote it);
+    // written again if something took it out.
+    async function useHost(l) {
+        var job = L.job = { l: l, game: L.game, abort: new AbortController() };
+        L.error = '';
+        touch(CH_USE);
+        try {
+            var c = core(), root = c.gameRoot();
+            if (!c.findPath(root, 'episode/' + l.name + '.' + l.ext)) {
+                var data = await c.store.read(l.newest.key);
+                if (!data)
+                    throw fail('This level isn\'t saved in this browser any more.');
+                c.install(root, l.name, l.ext, new Uint8Array(data));
+            }
+        } catch (e) {
+            L.job = null;
+            L.error = plain(e && e.shown ? e.message : 'The level could not be used: ' + (e && e.message || e));
+            touch(CH_MSG | CH_USE);
+            return;
+        }
+        if (L.job === job)
+            L.job = null;
+        L.result = l.name;
+        L.done = true;
+        touch(CH_MSG | CH_USE);
+    }
+
+    // ---- Remove: takes a saved level out of this browser (the menu asks
+    // first, in the game's Yes / No box, with removeTitle and removeAsk).
+
+    // The records of what a level has saved here: every copy of its GOBs,
+    // the Level Library's and any a host sent, but not a Mod Library mod's
+    // (its id is the mod's), which Remove in the Mod Library takes.
+    function savedKeysOf(l, game) {
+        if (l.host)
+            return l.keys.slice();
+        var shas = {};
+        for (var g of l.g || []) {
+            if (g.h)
+                shas[g.h] = true;
+        }
+        return (L.metas[game] || []).filter(function(m) {
+            return shas[m.sha256] && (m.lib == null || String(m.lib) === String(l.id));
+        }).map(function(m) { return m.key; });
+    }
+
+    function savedBytesOf(l, game) {
+        if (l.host)
+            return l.sz;
+        var keys = savedKeysOf(l, game);
+        return (L.metas[game] || []).reduce(function(n, m) { return n + (keys.indexOf(m.key) >= 0 ? m.size || 0 : 0); }, 0);
+    }
+
+    function canRemove() {
+        var l = selected();
+        return !L.job && !L.done && !!l && savedKeysOf(l, L.game).length > 0;
+    }
+
+    function removeAsk() {
+        var l = selected();
+        if (!l)
+            return '';
+        var what = plain(l.t) + ' (' + size(savedBytesOf(l, L.game)) + ')';
+        if (l.host)
+            return 'Take ' + what + ' out of this browser? The Level Library doesn\'t have it, but joining a game with it gets it again.';
+        return 'Take ' + what + ' out of this browser? You can get it again here any time, and joining a game with it gets it again.';
+    }
+
+    function remove() {
+        var l = selected();
+        if (!canRemove())
+            return false;
+        runRemove(l);
+        return true;
+    }
+
+    async function runRemove(l) {
+        var game = L.game;
+        var job = L.job = { l: l, game: game, remove: true, abort: new AbortController() };
+        L.error = '';
+        progress(null, 'Removing ' + l.t);
+        touch(CH_USE);
+        var freed = 0;
+        try {
+            freed = await core().forgetStored(game, savedKeysOf(l, game));
+            await loadSaved(game);
+        } catch (e) {
+            if (L.job === job)
+                L.job = null;
+            L.msg = '';
+            console.warn('OpenJKDF2: the Level Library could not remove ' + l.id + ': ' + (e && e.stack || e));
+            L.error = plain('The level could not be removed: ' + (e && e.message || e));
+            touch(CH_MSG | CH_USE);
+            return;
+        }
+        if (L.job === job)
+            L.job = null;
+        L.removed++;
+        console.log('OpenJKDF2: the Level Library removed ' + l.id + ' (' + l.t + ') from this browser, ' + freed + ' bytes');
+        if (game !== L.game || L.state !== STATE_OPEN)
+            return;
+        refreshRows();
+        progress(null, plain(l.t) + ' is out of this browser' + (freed ? ': ' + size(freed) + ' freed.' : '.'));
+        touch(CH_ROWS | CH_PANEL | CH_MSG | CH_USE | CH_STATUS);
     }
 
     async function run(l) {
@@ -814,13 +1052,15 @@
     function cancel() {
         if (!L.job)
             return false;
-        L.job.abort.abort();
+        // Removing takes a moment and isn't stopped halfway.
+        if (!L.job.remove)
+            L.job.abort.abort();
         return true;
     }
 
     function openPage() {
         var l = selected();
-        if (!l || fromJkdf2(l) || typeof window === 'undefined' || !window.open)
+        if (!l || fromJkdf2(l) || l.host || typeof window === 'undefined' || !window.open)
             return false;
         try {
             window.open('https://www.massassi.net/levels/files/' + l.id + '.shtml', '_blank', 'noopener');
@@ -847,6 +1087,9 @@
         case 11: return viewNote();
         case 12: return viewModeLabel();
         case 13: return viewNextLabel();
+        // Remove's Yes / No box: its title and question.
+        case 17: return l ? 'Remove Level' : '';
+        case 18: return removeAsk();
         }
         return '';
     }
@@ -1051,6 +1294,7 @@
         L.msg = '';
         L.error = '';
         L.rows = [];
+        L.removed = 0;
         L.changed = CH_ALL;
         load();
         return true;
@@ -1094,8 +1338,13 @@
         case 5: return L.done ? 1 : 0;
         case 6: { var l = selected(); return l && l.sh > 0 ? l.sh : 0; }
         case 7: return previewState();
-        // The picked level has no page to open (Massassi Page): one of jkdf2.net's.
-        case 8: return fromJkdf2(selected()) ? 1 : 0;
+        // The picked level has no page to open (Massassi Page): one of
+        // jkdf2.net's, or one from a host.
+        case 8: { var p = selected(); return fromJkdf2(p) || (p && p.host) ? 1 : 0; }
+        // Remove can be pressed: the picked level is saved here.
+        case 9: return canRemove() ? 1 : 0;
+        // How many levels Remove took out since the library opened.
+        case 10: return L.removed;
         }
         return 0;
     }
@@ -1116,6 +1365,8 @@
         use: use,
         cancel: cancel,
         page: openPage,
+        // Remove, once the player said Yes.
+        remove: remove,
         shot: setShot,
         // The 3D view: the Overview's frame, the big view's, and its buttons.
         preview: setPreview,

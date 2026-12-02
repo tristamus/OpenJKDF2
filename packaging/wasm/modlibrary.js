@@ -54,10 +54,10 @@
     var M = {
         state: STATE_CLOSED, result: '', done: false, game: 'jk1',
         avail: {}, checkedAt: {},
-        index: {}, details: {}, saved: {}, savedEps: {}, retail: {},
+        index: {}, details: {}, saved: {}, savedEps: {}, retail: {}, records: {},
         rows: [], sel: null, q: '',
         filters: { gameplay: true, characters: true, graphics: true, mine: false, campaigns: false }, sort: 0,
-        job: null, ready: null, restarting: false, msg: '', error: '', loadFailed: false, changed: 0
+        job: null, ready: null, restarting: false, msg: '', error: '', loadFailed: false, changed: 0, removed: 0
     };
 
     function U() { return Module.jkLibrary && Module.jkLibrary.util; }
@@ -136,22 +136,33 @@
 
     // The mods saved in this browser by the library, by their id: the pack's
     // record (mods.js's store), and the episodes of mods that are only
-    // episodes (maps.js's store), by the id too.
+    // episodes (maps.js's store), by the id too. And every record of each id,
+    // of both kinds, for Remove: { packs, eps (their keys), bytes }.
     async function loadSaved(game) {
-        var saved = {}, eps = {};
+        var saved = {}, eps = {}, records = {};
+        var record = function(id) { return records[id] = records[id] || { packs: [], eps: [], bytes: 0 }; };
         var metas = [];
         try { metas = await mods().library.list(game); } catch (e) {}
         metas.sort(function(a, b) { return a.used - b.used; });
-        for (var m of metas)
+        for (var m of metas) {
             saved[String(m.lib)] = m;
+            var r = record(String(m.lib));
+            r.packs.push(m.key);
+            r.bytes += m.size || 0;
+        }
         var epMetas = [];
         try { epMetas = await core().store.list(game); } catch (e) {}
         for (var e of epMetas) {
-            if (e.lib != null)
+            if (e.lib != null) {
                 (eps[String(e.lib)] = eps[String(e.lib)] || []).push(e.name);
+                var r2 = record(String(e.lib));
+                r2.eps.push(e.key);
+                r2.bytes += e.size || 0;
+            }
         }
         M.saved[game] = saved;
         M.savedEps[game] = eps;
+        M.records[game] = records;
     }
 
     function all() {
@@ -258,6 +269,8 @@
         var data = have.data, n = data.mods.length;
         if (M.filters.mine && !M.rows.length)
             return M.q.trim() ? 'None of the mods saved in this browser match.' : 'No mods saved in this browser yet.';
+        if (M.filters.mine)
+            return savedTotalText();
         var both = Array.isArray(data.sources) && data.sources.length > 1;
         if (!n && data.left)
             return 'The site is still copying the mods from Massassi.net' + (both ? ' and jkdf2.net' : '') + ': ' +
@@ -265,6 +278,19 @@
         var other = data.from && data.from['jkdf2.net'] > 0;
         return count(n, 'mod') + ' from Massassi.net' + (other ? ' and jkdf2.net' : '') +
             (data.left ? ' so far, ' + data.left.toLocaleString('en-US') + ' more coming' : '');
+    }
+
+    // My mods' line under the title: how many mods are saved here, and how
+    // much they take with their episodes.
+    function savedTotalText() {
+        var n = 0, bytes = 0;
+        for (var l of all()) {
+            if (isSaved(l)) {
+                n++;
+                bytes += recordsOf(l).bytes;
+            }
+        }
+        return count(n, 'mod') + ' saved in this browser, ' + size(bytes);
     }
 
     function rowText(r) {
@@ -796,8 +822,104 @@
     function cancel() {
         if (!M.job)
             return false;
-        M.job.abort.abort();
+        // Removing takes a moment and isn't stopped halfway.
+        if (!M.job.remove)
+            M.job.abort.abort();
         return true;
+    }
+
+    // ---- Remove: takes a saved mod out of this browser, every copy of its
+    // pack and its episodes, as Remove mods on the start page does, so Choose
+    // your mods doesn't list it any more either. The menu asks first, in the
+    // game's Yes / No box (removeAsk).
+
+    function recordsOf(l) {
+        return (l && (M.records[M.game] || {})[String(l.id)]) || { packs: [], eps: [], bytes: 0 };
+    }
+
+    function canRemove() {
+        var r = recordsOf(selected());
+        return !M.job && !M.done && (r.packs.length + r.eps.length) > 0;
+    }
+
+    // The mod the game runs now, or a graphics pack it loads: its files stay
+    // in this tab until the player leaves the game.
+    function inUse(l) {
+        var s = savedOf(l);
+        if (!s)
+            return false;
+        var packs = Array.isArray(Module.jkGraphicsPacks) ? Module.jkGraphicsPacks : [];
+        return running(l) || (!!s.gp && packs.indexOf(s.title || l.t) >= 0);
+    }
+
+    function removeAsk() {
+        var l = selected();
+        if (!l)
+            return '';
+        var r = recordsOf(l);
+        var what = plain(l.t) + ' (' + size(r.bytes) +
+            (r.packs.length && r.eps.length ? ', with ' + (r.eps.length === 1 ? 'its episode' : 'its episodes') : '') + ')';
+        return 'Take ' + what + ' out of this browser' + (r.packs.length ? ' and Choose your mods' : '') +
+            '? You can get it again here any time.' +
+            (inUse(l) ? ' You\'re playing with it now: it stays on until you leave the game.' : '');
+    }
+
+    // Takes the mod's id out of the ones Choose your mods ticks (playWith).
+    function notPlayingWith(game, id) {
+        try {
+            var key = 'jkdf2mp-library-mods-on-' + game;
+            var ids = JSON.parse(localStorage.getItem(key) || '[]');
+            if (!Array.isArray(ids))
+                return;
+            var left = ids.map(String).filter(function(x) { return x !== String(id); });
+            if (left.length !== ids.length)
+                localStorage.setItem(key, JSON.stringify(left));
+        } catch (e) {}
+    }
+
+    function remove() {
+        var l = selected();
+        if (!l || !canRemove())
+            return false;
+        runRemove(l);
+        return true;
+    }
+
+    async function runRemove(l) {
+        var game = M.game, r = recordsOf(l), on = inUse(l);
+        var job = M.job = { l: l, game: game, remove: true, abort: new AbortController() };
+        M.error = '';
+        progress(null, 'Removing ' + l.t);
+        touch(CH_USE);
+        var freed = 0;
+        try {
+            if (r.packs.length)
+                freed += await mods().library.remove(game, r.packs);
+            if (r.eps.length)
+                freed += await core().forgetStored(game, r.eps);
+            notPlayingWith(game, l.id);
+            if (M.ready && M.ready.id === l.id)
+                M.ready = null;
+            await loadSaved(game);
+        } catch (e) {
+            if (M.job === job)
+                M.job = null;
+            M.msg = '';
+            console.warn('OpenJKDF2: the Mod Library could not remove ' + l.id + ': ' + (e && e.stack || e));
+            M.error = plain('The mod could not be removed: ' + (e && e.message || e));
+            touch(CH_MSG | CH_USE);
+            return;
+        }
+        if (M.job === job)
+            M.job = null;
+        M.removed++;
+        console.log('OpenJKDF2: the Mod Library removed ' + l.id + ' (' + l.t + ') from this browser, ' + freed + ' bytes');
+        if (game !== M.game || M.state !== STATE_OPEN)
+            return;
+        refreshRows();
+        progress(null, plain(l.t) + ' is out of this browser' + (freed ? ': ' + size(freed) + ' freed.' : '.') +
+                 (on ? ' It stays on until you leave the game.' : ''));
+        touch(CH_ROWS | CH_PANEL | CH_MSG | CH_USE | CH_STATUS);
     }
 
     function openPage() {
@@ -986,6 +1108,9 @@
         case 14: return l ? changesText(l, detail(l)) : '';
         case 15: return useLabel();
         case 16: return useHint();
+        // Remove's Yes / No box: its title and question.
+        case 17: return l ? 'Remove Mod' : '';
+        case 18: return removeAsk();
         }
         return '';
     }
@@ -1012,6 +1137,10 @@
         case 7: return 0;
         // The picked mod has no page to open (Massassi Page): one of jkdf2.net's.
         case 8: return fromJkdf2(selected()) ? 1 : 0;
+        // Remove can be pressed: the picked mod is saved here.
+        case 9: return canRemove() ? 1 : 0;
+        // How many mods Remove took out since the library opened.
+        case 10: return M.removed;
         }
         return 0;
     }
@@ -1029,6 +1158,7 @@
         M.msg = '';
         M.error = '';
         M.rows = [];
+        M.removed = 0;
         M.changed = CH_ALL;
         load();
         return true;
@@ -1060,6 +1190,8 @@
         use: use,
         cancel: cancel,
         page: openPage,
+        // Remove, once the player said Yes.
+        remove: remove,
         viewGet: viewGet,
         shot: function(on, x, y, w, h) { shots[0].set(on, x, y, w, h); },
         preview: function(on, x, y, w, h) { shots[1].set(on, x, y, w, h); },

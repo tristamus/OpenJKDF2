@@ -394,7 +394,11 @@ static jkGuiMenu* displayedMenu(void);
 
 static int libraryAvailable = 1;
 static int libraryShows = 0;
-static const char* libraryGives[4]; // what it "installs" each time it's opened, NULL for Cancel
+static const char* libraryGives[8]; // what it "installs" each time it's opened, NULL for Cancel
+static const char* libraryRemoves[8]; // the episode Remove takes out of episode/ that time, if any
+static int libraryRemoved = 0;
+
+static void setEpisodes(void);
 
 int jkGuiLibrary_IsAvailable()
 {
@@ -404,12 +408,33 @@ int jkGuiLibrary_IsAvailable()
 int jkGuiLibrary_ShowToAdd(int bMots, char* pOutName, int outLen)
 {
     CHECK(!displayedMenu(), "the Playlist screen is closed while the library is up");
-    const char* gives = libraryShows < 4 ? libraryGives[libraryShows] : NULL;
-    libraryShows++;
+    int n = libraryShows++;
+    const char* gives = n < 8 ? libraryGives[n] : NULL;
+    const char* removes = n < 8 ? libraryRemoves[n] : NULL;
+    libraryRemoved = 0;
+    if (removes)
+    {
+        for (int i = 0; i < numFixtures; i++)
+        {
+            if (!strcmp(fixtures[i].name, removes))
+            {
+                memmove(&fixtures[i], &fixtures[i + 1], sizeof(fixtures[0]) * (numFixtures - i - 1));
+                numFixtures--;
+                break;
+            }
+        }
+        setEpisodes();
+        libraryRemoved = 1;
+    }
     if (!gives)
         return 0;
     stdString_SafeStrCopy(pOutName, gives, outLen);
     return 1;
+}
+
+int jkGuiLibrary_Removed()
+{
+    return libraryRemoved;
 }
 
 // ---- The menu system: drawing is counted, the focus followed.
@@ -1235,6 +1260,30 @@ static void scriptLibrary(jkGuiMenu* menu, jkGuiElement* el, int frame)
         break;
     case 3:
         CHECK(el[E_MESSAGE].wstr && !el[E_MESSAGE].wstr[0], "nothing to say after the library's Cancel");
+        // Remove in the library takes out another episode: the list without
+        // it, Hoth still picked, its levels listed.
+        CHECK(rowCount(&el[E_EPISODES]) == 7, "7 episodes before (%d)", rowCount(&el[E_EPISODES]));
+        pickEpisode(menu, el, "Hoth");
+        click(menu, &el[E_LIBRARY], 0);
+        break;
+    case 4:
+        CHECK(rowCount(&el[E_EPISODES]) == 6, "the removed episode left the list (%d)", rowCount(&el[E_EPISODES]));
+        for (int i = 0; i < rowCount(&el[E_EPISODES]); i++)
+            CHECK(!wis(row(&el[E_EPISODES], i), "Extra Episode"), "no Extra Episode");
+        CHECK(wis(row(&el[E_EPISODES], el[E_EPISODES].selectedTextEntry), "Hoth"), "Hoth still picked: %s",
+              show(row(&el[E_EPISODES], el[E_EPISODES].selectedTextEntry)));
+        CHECK(rowCount(&el[E_LEVELS]) == 1 && wis(row(&el[E_LEVELS], 0), "Hoth Base"), "its level listed");
+        // Then the picked one: the first episode is picked instead.
+        pickEpisode(menu, el, "Pack of Three");
+        click(menu, &el[E_LIBRARY], 0);
+        break;
+    case 5:
+        CHECK(rowCount(&el[E_EPISODES]) == 5, "Pack of Three left the list (%d)", rowCount(&el[E_EPISODES]));
+        CHECK(el[E_EPISODES].selectedTextEntry == 0 && wis(row(&el[E_EPISODES], 0), "Jedi Training"),
+              "the first episode picked instead: %s", show(row(&el[E_EPISODES], el[E_EPISODES].selectedTextEntry)));
+        CHECK(rowCount(&el[E_LEVELS]) == 6 && wis(row(&el[E_LEVELS], 0), "Canyon Oasis"), "with its levels: %d",
+              rowCount(&el[E_LEVELS]));
+        CHECK(rowCount(&el[E_LIST]) == 5, "the playlist as it was");
         click(menu, &el[E_USE], 0);
         break;
     }
@@ -1381,17 +1430,22 @@ static void testScreen(void)
     fixtures[numFixtures++] = (Fixture){ "hoth", u"Hoth", JK_EPISODE_DEATHMATCH, 1, { "hoth.jkl" }, { u"Hoth Base" } };
     fixtures[numFixtures++] = (Fixture){ "pack3", u"Pack of Three", JK_EPISODE_DEATHMATCH, 3, { "p1.jkl", "p2.jkl", "p3.jkl" },
                                          { u"One", u"Two", u"Three" } };
+    fixtures[numFixtures++] = (Fixture){ "extra", u"Extra Episode", JK_EPISODE_DEATHMATCH, 1, { "x.jkl" }, { u"Extra" } };
     setEpisodes();
     libraryStep = 0;
     libraryShows = 0;
     libraryGives[0] = "hoth";
     libraryGives[1] = "pack3";
     libraryGives[2] = NULL;
+    libraryGives[3] = NULL;
+    libraryRemoves[3] = "extra";
+    libraryGives[4] = NULL;
+    libraryRemoves[4] = "pack3";
     script = scriptLibrary;
     r = jkGuiPlaylist_Show(0, mask);
     CHECK(r == 1, "Save Playlist after the library");
-    CHECK(libraryShows == 3, "the library opened 3 times (%d)", libraryShows);
-    CHECK(displays == 6, "the screen came back after each (%d)", displays);
+    CHECK(libraryShows == 5, "the library opened 5 times (%d)", libraryShows);
+    CHECK(displays == 8, "the screen came back after each (%d)", displays);
     CHECK(count() == 5 && !strcmp(jkPlaylist_list.entries[4].gob, "hoth") && !strcmp(jkPlaylist_list.entries[4].jkl, "hoth.jkl"),
           "the library's level is in the playlist");
     CHECK(allocs == before, "freed after the library too (%d left)", allocs - before);

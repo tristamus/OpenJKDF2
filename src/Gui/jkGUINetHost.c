@@ -418,18 +418,38 @@ void jkGuiNetHost_RightButtonDraw(jkGuiElement *pElement, jkGuiMenu *pMenu, tVBu
 static void jkGuiNetHost_OpenLibrary()
 {
     char name[32];
+    int bPlaylist = 0, bRemoved = 0;
     jkGuiElement* pList = &jkGuiNetHost_pElements[NETHOST_EPISODE_LISTBOX];
 
     if (!jkGuiLibrary_Show(Main_bMotsCompat, name, sizeof(name)))
-        return;
+    {
+        // Remove can have taken a level out of episode/: list the episodes
+        // again, with the one that was picked (or the playlist) picked again
+        // if it's still there.
+        if (!jkGuiLibrary_Removed())
+            return;
+        bRemoved = 1;
+        name[0] = 0;
+        int picked = pList->selectedTextEntry;
+        jkGuiStringEntry* pPicked = picked >= 0 && picked < (int)jkGuiNetHost_dArray1.total
+                                    ? jkGuiRend_GetStringEntry(&jkGuiNetHost_dArray1, picked) : NULL;
+        if (pPicked && pPicked->str && pPicked->c_str == jkGuiNetHost_playlistRowId)
+            bPlaylist = 1;
+        else if (pPicked && pPicked->str && pPicked->c_str)
+            stdString_SafeStrCopy(name, pPicked->c_str, sizeof(name));
+    }
 
     // The level is in episode/ now: list the episodes again, with it picked.
     jkGuiNetHost_EnumEpisodes();
+    if (bRemoved)
+        pList->selectedTextEntry = 0;
     for (int i = 0; i < (int)jkGuiNetHost_dArray1.total; i++)
     {
         jkGuiStringEntry* pEntry = jkGuiRend_GetStringEntry(&jkGuiNetHost_dArray1, i);
-        if (pEntry && pEntry->str && pEntry->c_str && pEntry->c_str != jkGuiNetHost_playlistRowId &&
-            !__strnicmp(pEntry->c_str, name, 0x20u))
+        if (!pEntry || !pEntry->str || !pEntry->c_str)
+            continue;
+        if (pEntry->c_str == jkGuiNetHost_playlistRowId ? bPlaylist
+                                                         : !bPlaylist && name[0] && !__strnicmp(pEntry->c_str, name, 0x20u))
         {
             pList->selectedTextEntry = i;
             break;

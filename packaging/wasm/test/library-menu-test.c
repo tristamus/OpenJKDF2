@@ -25,7 +25,7 @@ enum
     E_HINT, E_TITLE, E_STATUS, E_SEARCH_LABEL, E_SEARCH, E_MP, E_CTF, E_COOP, E_SORT_LABEL, E_SORT_PREV,
     E_SORT_NEXT, E_SORT_NAME, E_LIST, E_TAB_OVERVIEW, E_TAB_README, E_TAB_FILES, E_SHOT, E_NO_SHOT,
     E_LEVEL_TITLE, E_FACTS, E_TEXT, E_MESSAGE, E_CANCEL, E_PAGE, E_USE, E_PV, E_PV_TEXT, E_MINE,
-    E_CAMPAIGNS, E_TAB_CHANGES, E_COUNT
+    E_CAMPAIGNS, E_TAB_CHANGES, E_REMOVE, E_COUNT
 };
 
 // The big 3D view's.
@@ -394,6 +394,29 @@ static void click(jkGuiMenu* menu, jkGuiElement* el, int redraw)
     if (!el->bIsVisible || el->enableHover || !el->clickHandlerFunc)
         return;
     menu->lastClicked = el->clickHandlerFunc(el, menu, 100, 100, redraw);
+}
+
+// ---- The game's Yes / No box (jkGuiDialog_YesNoDialog): what it was asked,
+// and the answer the test gives.
+
+static int dialogs = 0;
+static int dialogAnswer = 0;
+static char dialogTitle[128];
+static char dialogText[256];
+static int dialogPictures = -1;
+static int dialogOverMenu = -1;
+
+static int js(const char* code);
+
+int jkGuiDialog_YesNoDialog(char16_t *stringA, char16_t *stringB)
+{
+    dialogs++;
+    toUtf8(dialogTitle, sizeof(dialogTitle), stringA);
+    toUtf8(dialogText, sizeof(dialogText), stringB);
+    // The page's pictures go before the box: they'd be drawn over it.
+    dialogPictures = js("var L = Module.jkLibraryNow._M; (L.lastShot && L.lastShot[0]) || (L.lastPreview && L.lastPreview[0]) ? 1 : 0");
+    dialogOverMenu = displayed != NULL;
+    return dialogAnswer;
 }
 
 // ---- The page's side
@@ -1198,6 +1221,122 @@ static void levelsAfterMods(jkGuiMenu* menu, jkGuiElement* el, int frame)
     }
 }
 
+
+// ---- Remove: a fourth button for a level saved in this browser, the
+// game's Yes / No box, then the library again while the page removes it.
+
+static int removeStep = 0;
+
+static int bottomRow(jkGuiElement* el, int bRemove)
+{
+    if (bRemove)
+        return rectIs(&el[E_CANCEL], 20, 430, 150) && rectIs(&el[E_PAGE], 170, 430, 150) && rectIs(&el[E_REMOVE], 320, 430, 150) &&
+               rectIs(&el[E_USE], 470, 430, 150);
+    return rectIs(&el[E_CANCEL], 20, 430, 200) && rectIs(&el[E_PAGE], 220, 430, 200) && rectIs(&el[E_USE], 420, 430, 200);
+}
+
+static void removeOpen(jkGuiMenu* menu, jkGuiElement* el, int frame)
+{
+    if (removeStep == 0)
+    {
+        // Alpha Arena isn't saved: no Remove, three buttons as before.
+        if (frame == 0)
+        {
+            CHECK(wis(el[E_LEVEL_TITLE].wstr, "Alpha Arena"), "on Alpha Arena: %s", show(el[E_LEVEL_TITLE].wstr));
+            CHECK(!el[E_REMOVE].bIsVisible && bottomRow(el, 0), "not saved: no Remove, three buttons 200 wide");
+            click(menu, &el[E_REMOVE], 0);
+            CHECK(menu->lastClicked == 0 && dialogs == 0, "a hidden Remove does nothing");
+            el[E_LIST].selectedTextEntry = 1;
+            click(menu, &el[E_LIST], 0);
+        }
+        else if (frame == 1)
+        {
+            CHECK(el[E_REMOVE].bIsVisible && wis(el[E_REMOVE].wstr, "Remove") && bottomRow(el, 1),
+                  "saved: Remove between Massassi Page and Use Level, four buttons 150 wide: %d %d %d %d",
+                  el[E_CANCEL].rect.x, el[E_PAGE].rect.x, el[E_REMOVE].rect.x, el[E_USE].rect.x);
+            CHECK(el[E_USE].bIsVisible && el[E_PAGE].bIsVisible, "with Use Level and Massassi Page");
+            CHECK(wis(el[E_REMOVE].wHintText, "Takes the level out of this browser. Your game folder stays as it is."),
+                  "its hint: %s", show(el[E_REMOVE].wHintText));
+            checkHintsFit(el, "Remove");
+            // The buttons moved under a mouse that didn't: the menu looks again.
+            testMouseX = 330;
+            testMouseY = 450;
+            jkGuiRend_MouseMovedCallback(menu, testMouseX, testMouseY);
+            CHECK(menu->lastMouseOverClickable == &el[E_REMOVE], "Remove under the mouse");
+            sounds = 0;
+            click(menu, &el[E_REMOVE], 0);
+            CHECK(menu->lastClicked == 4 && sounds == 1, "Remove: the menu closes for the Yes / No box (%d)", menu->lastClicked);
+            dialogAnswer = 0;
+            removeStep = 1;
+        }
+        return;
+    }
+    if (removeStep == 1 && frame == 0)
+    {
+        // No: back as it was, nothing removed.
+        CHECK(dialogs == 1, "the Yes / No box once (%d)", dialogs);
+        CHECK(!strcmp(dialogTitle, "Remove Level"), "its title: %s", dialogTitle);
+        CHECK(!strncmp(dialogText, "Take A Very Long Level Title", 28) && strstr(dialogText, "out of this browser?"), "its question: %s", dialogText);
+        CHECK(dialogPictures == 0, "the page's pictures put away for it");
+        CHECK(dialogOverMenu == 0, "the library's menu closed under it");
+        CHECK(!called("'remove'"), "No: nothing removed");
+        CHECK(el[E_REMOVE].bIsVisible && bottomRow(el, 1) && el[E_LIST].selectedTextEntry == 1, "the library as it was");
+        CHECK(js("Module.jkLibrary._M.lastShot[0]") == 1, "the screenshot back");
+        CHECK(wheelFn && wheelMenu == menu, "the wheel back");
+        CHECK(menu->pEscapeKeyShortcutElement == &el[E_CANCEL] && menu->pReturnKeyShortcutElement == &el[E_USE], "Escape is Cancel");
+        click(menu, &el[E_REMOVE], 0);
+        dialogAnswer = 1;
+        removeStep = 2;
+        return;
+    }
+    if (removeStep == 2)
+    {
+        // Yes: the page removes it, the library shows that.
+        if (frame == 0)
+        {
+            CHECK(dialogs == 2 && called("'remove'"), "Yes: the page told to remove it");
+            CHECK(!el[E_REMOVE].bIsVisible && !el[E_USE].bIsVisible && !el[E_PAGE].bIsVisible, "while it's removed: no buttons but Cancel");
+            CHECK(wis(el[E_MESSAGE].wstr, "Removing A Very Long Level Title That Goes On And On Past The Column") ||
+                  wstarts(el[E_MESSAGE].wstr, "Removing A Very Long"), "it says so: %s", show(el[E_MESSAGE].wstr));
+            click(menu, &el[E_CANCEL], 0);
+            CHECK(menu->lastClicked == 0, "Cancel doesn't close it while it's removed");
+            click(menu, &el[E_REMOVE], 0);
+            CHECK(menu->lastClicked == 0, "nor Remove do anything");
+        }
+        else if (js("Module.jkLibrary._M.removed") == 1 && removeStep == 2 && !el[E_REMOVE].bIsVisible && el[E_USE].bIsVisible)
+        {
+            CHECK(bottomRow(el, 0), "gone: three buttons again");
+            CHECK(!wstarts(el[E_LIST].unistr[1].str, "* "), "no saved mark: %s", show(el[E_LIST].unistr[1].str));
+            CHECK(wstarts(el[E_MESSAGE].wstr, "A Very Long"), "what it freed: %s", show(el[E_MESSAGE].wstr));
+            removeStep = 3;
+            click(menu, &el[E_CANCEL], 0);
+        }
+    }
+}
+
+// The Mod Library's Remove, for a saved mod.
+static void modsRemove(jkGuiMenu* menu, jkGuiElement* el, int frame)
+{
+    if (frame != 0)
+        return;
+    if (!dialogs)
+    {
+        CHECK(el[E_REMOVE].bIsVisible && bottomRow(el, 1), "a saved mod: Remove, four buttons");
+        CHECK(wis(el[E_REMOVE].wHintText, "Takes the mod out of this browser and Choose your mods."), "the mod's hint: %s",
+              show(el[E_REMOVE].wHintText));
+        CHECK(wis(el[E_USE].wstr, "Restart With It"), "and Restart With It");
+        checkHintsFit(el, "Mod Library Remove");
+        dialogAnswer = 1;
+        click(menu, &el[E_REMOVE], 0);
+        CHECK(menu->lastClicked == 4, "Remove: the Yes / No box");
+        return;
+    }
+    CHECK(!strcmp(dialogTitle, "Remove Mod") && strstr(dialogText, "and Choose your mods?"), "the mod's box: %s / %s", dialogTitle, dialogText);
+    CHECK(modCalled("'remove'"), "Yes: the page told");
+    CHECK(!el[E_REMOVE].bIsVisible && bottomRow(el, 0) && wis(el[E_USE].wstr, "Get Mod"), "gone: Get Mod again, no Remove");
+    click(menu, &el[E_CANCEL], 0);
+}
+
 int main()
 {
     for (int i = 0; i < 16; i++)
@@ -1249,6 +1388,22 @@ int main()
     got = jkGuiLibrary_Show(0, name, sizeof(name));
     CHECK(got == 0, "a level from jkdf2.net");
     js("Module.jkLibrary._M.noPage = false, 0");
+    CHECK(jkGuiLibrary_Removed() == 0, "nothing removed");
+
+    // Remove.
+    js("var M = Module.jkLibrary._M; M.sel = 0; M.removable = true; M.lastShot = null; 0");
+    forgetCalls();
+    script = removeOpen;
+    displays = 0;
+    got = jkGuiLibrary_Show(0, name, sizeof(name));
+    CHECK(removeStep == 3 && displays == 3 && dialogs == 2, "the library three times, the box twice (%d, %d, %d)", removeStep, displays,
+          dialogs);
+    CHECK(got == 0 && name[0] == 0, "nothing to use");
+    CHECK(jkGuiLibrary_Removed() == 1, "the Host screen hears a level was removed");
+    js("var M = Module.jkLibrary._M; M.removable = false; M.note = ''; M.sel = 0; 0");
+    script = gameOpen;
+    got = jkGuiLibrary_Show(0, name, sizeof(name));
+    CHECK(jkGuiLibrary_Removed() == 0, "and the next time not, with nothing removed");
 
     js("var M = Module.jkLibrary._M; M.rows = []; M.sel = -1; 0");
     script = emptyOpen;
@@ -1281,6 +1436,14 @@ int main()
     got = jkGuiLibrary_ShowMods(1, path, sizeof(path));
     CHECK(modCalled("'begin mots'"), "MotS's Mod Library");
     CHECK(got == 1 && path[0] == 0, "Restart With It with no folder still restarts: %d \"%s\"", got, path);
+
+    // Remove in the Mod Library.
+    js("var M = " MODS "; M.saved[0] = true; M.sel = 0; M.removable = true; M.calls = []; 0");
+    dialogs = 0;
+    script = modsRemove;
+    got = jkGuiLibrary_ShowMods(0, path, sizeof(path));
+    CHECK(got == 0 && dialogs == 1 && jkGuiLibrary_Removed() == 1, "the mod removed, no restart");
+    js(MODS ".removable = false, 0");
 
     forgetCalls();
     script = levelsAfterMods;

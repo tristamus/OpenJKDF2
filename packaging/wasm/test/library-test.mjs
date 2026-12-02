@@ -652,7 +652,10 @@ await test('names: an original episode\'s, or one the player has, get the level\
 await test('My levels: only the levels saved in this browser, of the kinds ticked, searched', async () => {
     await open(page, 'jk1', ['', F.MP | F.CTF | F.MINE, 0]);
     assert.deepEqual(await rows(page), [501, 502, 506, 503, 507]);
-    assert.match(await libText(page, T.STATUS), /levels from Massassi\.net/);
+    // How many are saved here, of every kind, and how much they take.
+    const bytes = [alpha, beta, clash, gamma, taken].reduce((n, b) => n + b.length, 0);
+    assert.equal(await libText(page, T.STATUS), '5 levels saved in this browser, ' +
+                 await page.evaluate(b => Module.jkLibrary.util.size(b), bytes));
     await call(page, 'query', '', F.CTF | F.MINE, 0);
     assert.deepEqual(await rows(page), [502]);
     await call(page, 'query', 'gamma', F.MP | F.CTF | F.MINE, 0);
@@ -1035,6 +1038,165 @@ await test('the playlist\'s next level: a GOB the library lists comes from the s
 
 await test('no errors on the page', async () => {
     assert.deepEqual(jk.errors.filter(e => !/Failed to load resource/.test(e)), []);
+});
+
+// ---- Remove, and the levels from hosts' games in My levels
+
+const hostMap = episode('Host Map', 2, ['h.jkl']);
+const hostFlag = episode('Host Flags', 8, ['hf.jkl']);
+const hostBeta = episode('Beta From A Host', 2, ['hb.jkl']);
+const ownGob = episode('My Own', 2, ['own.jkl']);
+const hostOwn = episode('Not Mine', 2, ['no.jkl']);
+const N_CAN_REMOVE = 9, N_REMOVED = 10, T_REMOVE_TITLE = 17, T_REMOVE_ASK = 18;
+
+// What a host sent: saved with no library id, and written into episode/ as
+// the page does at a start (unless the folder has one of that name).
+const fromHost = (page, name, bytes, install = true) => page.evaluate(async ([name, b, install]) => {
+    const c = Module.jkMaps.core, bytes = new Uint8Array(b);
+    const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('');
+    await c.store.put('jk1', name, 'gob', h, bytes);
+    if (install)
+        c.install(c.gameRoot(), name, 'gob', bytes);
+}, [name, Array.from(bytes), install]);
+const stored = page => page.evaluate(async () => (await Module.jkMaps.core.store.list('jk1')).map(m => m.name + '.' + m.ext).sort());
+const has = (page, path) => page.evaluate(p => !!Module.FS.files.get(p), path);
+const waitIdle = page => page.waitForFunction(() => Module.jkLibrary.number(4) === 0, null, { timeout: 10000 });
+
+const rm = await game({ files: { '/jk1/episode/JK1MP.gob': text('the original'), '/jk1/episode/own.gob': ownGob } });
+
+await test('My levels lists the levels from hosts\' games the library doesn\'t have, as Host', async () => {
+    const p = rm.page;
+    await open(p);
+    assert.equal(await useLevel(p, 501), 'alpha');
+    await open(p);
+    assert.equal(await useLevel(p, 506), 'JK1MP_506');
+    await open(p);
+    assert.equal(await useLevel(p, 502), 'beta');
+    await fromHost(p, 'hostmap', hostMap);
+    await fromHost(p, 'hostflag', hostFlag);
+    // A host's own version of a level's name, saved after it (the next start
+    // would write it), and one of the name of the player's own GOB.
+    await fromHost(p, 'Beta', hostBeta, false);
+    await fromHost(p, 'own', hostOwn, false);
+    // The Level Library's own copy of a level, sent again by a host: the
+    // library's level, not a host's.
+    await fromHost(p, 'alpha', alpha, false);
+
+    await open(p);
+    let r = await rowTexts(p);
+    assert.ok(!r.some(x => /\tHost$/.test(x)), 'not in the whole list: ' + r.join('|'));
+    await call(p, 'query', '', F.MP | F.CTF | F.MINE, 0);
+    r = await rowTexts(p);
+    const hostRows = r.filter(x => /\tHost$/.test(x));
+    // Titled from the episode in episode/, as the Host screen lists them.
+    assert.deepEqual(hostRows.map(x => x.split('\t')[0]).sort(), ['* Beta Base', '* Host Flags', '* Host Map', '* My Own']);
+    assert.match(hostRows.find(x => x.startsWith('* Host Map')), /^\* Host Map\t[^\t]+ KB\tHost$/);
+    assert.deepEqual(r.filter(x => !/\tHost$/.test(x)).map(idOf).sort(), [501, 502, 506]);
+    assert.match(await libText(p, T.STATUS), /^7 levels saved in this browser, /);
+    // Kinds from the episode's TYPE: Host Flags is CTF.
+    await call(p, 'query', '', F.MP | F.MINE, 0);
+    assert.ok(!(await rowTexts(p)).some(x => x.startsWith('* Host Flags')));
+    // Found by its file's name too.
+    await call(p, 'query', 'hostmap', F.MP | F.CTF | F.MINE, 0);
+    assert.deepEqual((await rowTexts(p)).map(x => x.split('\t')[0]), ['* Host Map']);
+
+    // Its details: what's known, no page, no screenshots, no 3D view.
+    assert.equal(await libText(p, T.TITLE), 'Host Map');
+    const facts = (await libText(p, T.OVERVIEW)).split('\n');
+    assert.ok(facts.includes('Type:\tMultiplayer') && facts.some(f => /^From:\tA host's game/.test(f)), facts.join('|'));
+    assert.match(await libText(p, T.README), /comes without its readme/);
+    assert.match(await libText(p, T.FILES), /hostmap\.gob/);
+    assert.equal(await number(p, 8), 1);
+    assert.equal(await call(p, 'page'), false);
+    assert.equal(await number(p, N.SHOTS), 0);
+    assert.equal(await number(p, N.PV), 0);
+    assert.equal(await number(p, N_CAN_REMOVE), 1);
+    // Use Level picks it on the Host screen, from episode/.
+    assert.equal(await number(p, N.CAN_USE), 1);
+    await p.evaluate(() => Module.FS.unlink('/jk1/episode/hostmap.gob'));
+    assert.equal(await call(p, 'use'), true);
+    await p.waitForFunction(() => Module.jkLibrary.number(5) === 1);
+    assert.equal(await call(p, 'take'), 'hostmap');
+    assert.equal(await fileSha(p, '/jk1/episode/hostmap.gob'), sha(hostMap));
+    await call(p, 'end');
+});
+
+await test('Remove: asks, then takes a saved level out of this browser and episode/', async () => {
+    const p = rm.page;
+    await open(p, 'jk1', ['', F.MP | F.CTF | F.MINE, 0]);
+    await pick(p, 501);
+    assert.equal(await number(p, N_CAN_REMOVE), 1);
+    assert.equal(await libText(p, T_REMOVE_TITLE), 'Remove Level');
+    const ask = await libText(p, T_REMOVE_ASK);
+    assert.match(ask, /^Take Alpha Arena \([^)]+\) out of this browser\? You can get it again here any time, and joining a game with it gets it again\.$/);
+    // Both copies: the library's and the one a host sent.
+    assert.ok(ask.includes(await p.evaluate(b => Module.jkLibrary.util.size(b), alpha.length * 2)), ask);
+    await p.evaluate(() => Module.jkLibrary.number(0));
+    // While it's removed: busy, no second Remove, and Cancel (which keeps
+    // the menu open) doesn't stop it halfway.
+    assert.deepEqual(await p.evaluate(() => {
+        const L = Module.jkLibrary;
+        return [L.remove(), L.number(4), L.number(9), L.number(3), L.remove(), L.cancel()];
+    }), [true, 1, 0, 0, false, true]);
+    await waitIdle(p);
+    assert.match(await libText(p, T.MESSAGE), /^Alpha Arena is out of this browser: .+ freed\.$/);
+    assert.ok(!(await stored(p)).includes('alpha.gob'));
+    assert.equal(await has(p, '/jk1/episode/alpha.gob'), false);
+    assert.ok(!(await rows(p)).includes(501));
+    assert.equal(await number(p, N_REMOVED), 1);
+    assert.equal(await number(p, N.DONE), 0);
+    assert.ok((await number(p, N.CHANGED)) & (1 | 2 | 4 | 8 | 16));
+    // It's in the whole list still, not saved, and can't be removed again.
+    await call(p, 'query', '', F.MP | F.CTF, 0);
+    await pick(p, 501);
+    assert.ok((await rowTexts(p)).some(x => x.startsWith('Alpha Arena\t')));
+    assert.equal(await number(p, N_CAN_REMOVE), 0);
+    assert.equal(await call(p, 'remove'), false);
+    // A level whose name was taken: its own GOB goes, the player's stays.
+    await pick(p, 506);
+    assert.equal(await call(p, 'remove'), true);
+    await waitIdle(p);
+    assert.equal(await has(p, '/jk1/episode/JK1MP_506.gob'), false);
+    assert.equal(new TextDecoder().decode(new Uint8Array(await p.evaluate(() => Array.from(Module.FS.readFile('/jk1/episode/JK1MP.gob'))))), 'the original');
+    // Another version of the same name, a host's: written there instead, as
+    // the next start would, and still listed (as Host).
+    await pick(p, 502);
+    assert.equal(await call(p, 'remove'), true);
+    await waitIdle(p);
+    assert.equal(await fileSha(p, '/jk1/episode/Beta.gob'), sha(hostBeta));
+    assert.deepEqual(await stored(p), ['Beta.gob', 'hostflag.gob', 'hostmap.gob', 'own.gob']);
+    await call(p, 'query', '', F.MP | F.CTF | F.MINE, 0);
+    assert.deepEqual((await rowTexts(p)).map(x => x.split('\t')[0]).sort(), ['* Beta From A Host', '* Host Flags', '* Host Map', '* My Own']);
+    assert.equal(await number(p, N_REMOVED), 3);
+    await call(p, 'end');
+});
+
+await test('Remove a level from a host: out of this browser; the player\'s own GOB of its name stays', async () => {
+    const p = rm.page;
+    await open(p, 'jk1', ['hostmap', F.MP | F.CTF | F.MINE, 0]);
+    assert.equal(await libText(p, T.TITLE), 'Host Map');
+    assert.match(await libText(p, T_REMOVE_ASK),
+                 /^Take Host Map \([^)]+\) out of this browser\? The Level Library doesn't have it, but joining a game with it gets it again\.$/);
+    assert.equal(await call(p, 'remove'), true);
+    await waitIdle(p);
+    assert.match(await libText(p, T.MESSAGE), /^Host Map is out of this browser: .+ freed\.$/);
+    assert.equal(await has(p, '/jk1/episode/hostmap.gob'), false);
+    assert.equal(await number(p, N.COUNT), 0);
+    assert.equal(await libText(p, T.STATUS), 'None of the levels saved in this browser match.');
+    // own.gob in episode/ is the player's: the host's copy goes, the file stays.
+    await call(p, 'query', 'my own', F.MP | F.CTF | F.MINE, 0);
+    assert.equal(await number(p, N.COUNT), 1);
+    assert.equal(await call(p, 'remove'), true);
+    await waitIdle(p);
+    assert.equal(await fileSha(p, '/jk1/episode/own.gob'), sha(ownGob));
+    assert.deepEqual(await stored(p), ['Beta.gob', 'hostflag.gob']);
+    await call(p, 'end');
+    // A new open starts its count again.
+    await open(p);
+    assert.equal(await number(p, N_REMOVED), 0);
+    await call(p, 'end');
+    assert.deepEqual(rm.errors.filter(e => !/Failed to load resource/.test(e)), []);
+    await rm.page.close();
 });
 await page.close();
 

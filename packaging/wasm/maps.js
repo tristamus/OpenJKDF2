@@ -765,6 +765,11 @@
         return FS().cwd().replace(/\/+$/, '');
     }
 
+    // The GOBs in episode/ that this page wrote there (install), by their
+    // paths in lower case: any other one there is the player's own, from
+    // their game folder, which Remove leaves alone.
+    var installedPaths = {};
+
     // Into the episode folder the engine already reads, whatever its case: a
     // second one spelled differently would hide one of them (see index.html).
     function install(root, name, ext, bytes) {
@@ -775,9 +780,13 @@
             fs.mkdirTree(dir);
         }
         var old = findPath(root, 'episode/' + name + '.' + ext);
-        if (old)
+        if (old) {
             fs.unlink(old);
-        fs.writeFile(dir + '/' + name + '.' + ext, bytes, { canOwn: true });
+            delete installedPaths[old.toLowerCase()];
+        }
+        var path = dir + '/' + name + '.' + ext;
+        fs.writeFile(path, bytes, { canOwn: true });
+        installedPaths[path.toLowerCase()] = true;
     }
 
     // ---- Downloads kept in IndexedDB, one database per kind: "meta" holds
@@ -913,10 +922,57 @@
             }
         }
 
-        return { list: list, get: get, find: find, read: read, put: put };
+        // Takes the records under keys out, with their files.
+        async function remove(keys) {
+            var db = await open();
+            if (!db)
+                throw new Error("this browser's storage can't be opened");
+            var tx = db.transaction(['meta', 'data'], 'readwrite');
+            for (var k of keys) {
+                tx.objectStore('meta').delete(k);
+                tx.objectStore('data').delete(k);
+            }
+            await done(tx);
+        }
+
+        return { list: list, get: get, find: find, read: read, put: put, remove: remove };
     }
 
     var store = makeStore('jkdf2mp-maps', MAX_STORED_BYTES);
+
+    // Remove in the Level Library and the Mod Library (library.js,
+    // modlibrary.js): takes the saved maps under keys out of this browser,
+    // and each one's GOB out of episode/ when this page put it there, so the
+    // Host screen stops listing it. Another version saved under the same name
+    // goes there instead, the one the next start would write (installStoredMaps).
+    // The player's own GOBs, from their folder, stay. Resolves to the bytes
+    // freed.
+    async function forgetStored(game, keys) {
+        var metas = await store.list(game);
+        var gone = metas.filter(function(m) { return keys.indexOf(m.key) >= 0; });
+        if (!gone.length)
+            return 0;
+        await store.remove(gone.map(function(m) { return m.key; }));
+        var left = await store.list(game);
+        var root = gameRoot(), seen = {};
+        for (var m of gone) {
+            var lower = (m.name + '.' + m.ext).toLowerCase();
+            if (seen[lower] || !validEpisodeName(m.name) || !validExt(m.ext))
+                continue;
+            seen[lower] = true;
+            var path = findPath(root, 'episode/' + m.name + '.' + m.ext);
+            if (!path || !installedPaths[path.toLowerCase()])
+                continue;
+            try { FS().unlink(path); } catch (e) {}
+            delete installedPaths[path.toLowerCase()];
+            var next = left.filter(function(x) { return (x.name + '.' + x.ext).toLowerCase() === lower; })
+                           .sort(function(a, b) { return b.used - a.used; })[0];
+            var data = next ? await store.read(next.key) : null;
+            if (data)
+                install(root, next.name, next.ext, new Uint8Array(data));
+        }
+        return gone.reduce(function(n, m) { return n + (m.size || 0); }, 0);
+    }
 
     // Writes the maps stored for this game into episode/, the most recently
     // used version of each, unless the picked folder has one.
@@ -3055,10 +3111,12 @@
             feedUp: feedUp, feedGet: feedGet,
             askInfo: askInfo, checkInfo: checkInfo, download: download, receive: receive,
             waitForDirect: waitForDirect, directUp: directUp, fail: fail, check: check, sleep: sleep, ui: ui,
-            findPath: findPath, isFile: isFile, fileBytes: fileBytes, gameRoot: gameRoot,
+            findPath: findPath, isFile: isFile, fileBytes: fileBytes, fileReader: fileReader, gameRoot: gameRoot,
             retailSources: retailSources, makeStore: makeStore,
             // What library.js saves the levels it gets with.
-            store: store, install: install, validEpisodeName: validEpisodeName, validExt: validExt
+            store: store, install: install, validEpisodeName: validEpisodeName, validExt: validExt,
+            // And takes out (Remove).
+            forgetStored: forgetStored
         }
     };
 

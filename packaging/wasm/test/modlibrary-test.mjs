@@ -400,6 +400,65 @@ await test('another tab: My mods, and the saved mod started from its folder name
     L(other).end();
 });
 
+const N_CAN_REMOVE = 9, N_REMOVED = 10, T_REMOVE_TITLE = 17, T_REMOVE_ASK = 18;
+
+await test('Remove: a saved mod out of this browser and Choose your mods, its pack and its episodes', async () => {
+    // As the tests before left it: SBX-JK v3.1 running, MP Pack's episode
+    // on the Host screen, JK Enhanced the graphics pack that stays on.
+    await open(tab, 'jk1', ALL_KINDS | F.MINE);
+    assert.match(L(tab).text(T.STATUS), /^3 mods saved in this browser, /);
+    assert.equal(tab.local.getItem('jkdf2mp-library-mods-on-jk1'), '["701","705"]');
+    L(tab).query('', ALL_KINDS, 0);
+    pick(tab, 'Kyle Skin');
+    assert.equal(L(tab).number(N_CAN_REMOVE), 0, 'not saved: nothing to remove');
+    assert.equal(L(tab).remove(), false);
+    L(tab).query('', ALL_KINDS | F.MINE, 0);
+
+    // The running mod: its saved pack goes, it keeps running in this tab.
+    pick(tab, 'SBX-JK v3.1');
+    assert.equal(L(tab).number(N_CAN_REMOVE), 1);
+    assert.equal(L(tab).text(T_REMOVE_TITLE), 'Remove Mod');
+    assert.match(L(tab).text(T_REMOVE_ASK), /^Take SBX-JK v3\.1 \([^)]+\) out of this browser and Choose your mods\? You can get it again here any time\. You're playing with it now: it stays on until you leave the game\.$/);
+    assert.equal(L(tab).remove(), true);
+    assert.equal(L(tab).number(N.BUSY), 1);
+    assert.equal(L(tab).number(N.CAN_USE), 0);
+    assert.equal(L(tab).cancel(), true, 'Back stays while it removes');
+    await settled(tab);
+    assert.match(L(tab).text(T.MESSAGE), /^SBX-JK v3\.1 is out of this browser: .+ freed\. It stays on until you leave the game\.$/);
+    assert.deepEqual((await tab.jkMods.library.list('jk1')).map(m => m.lib), [705]);
+    assert.equal(tab.local.getItem('jkdf2mp-library-mods-on-jk1'), '["705"]', 'not ticked in Choose your mods');
+    assert.equal(tab.jkMods.current().fp, sbxFp, 'still running');
+    assert.ok(tab.FS.files.has('/jk1/netmods/' + sbxFp.substring(0, 16) + '/cog/new.cog'), 'its files still there');
+    assert.ok(!rows(tab).some(r => /SBX-JK v3\.1/.test(r)), 'not in My mods');
+    assert.equal(L(tab).number(N_REMOVED), 1);
+
+    // A mod of episodes only: out of the store and episode/.
+    pick(tab, 'MP Pack');
+    assert.match(L(tab).text(T_REMOVE_ASK), /^Take MP Pack \([^)]+\) out of this browser\? You can get it again here any time\.$/);
+    assert.equal(L(tab).remove(), true);
+    await settled(tab);
+    assert.ok(!tab.FS.files.has('/jk1/episode/mppack.gob'), 'off the Host screen');
+    assert.deepEqual((await tab.jkMaps.core.store.list('jk1')).filter(m => m.lib != null), []);
+
+    // The graphics pack that's on.
+    pick(tab, 'JK Enhanced');
+    assert.match(L(tab).text(T_REMOVE_ASK), /You're playing with it now: it stays on until you leave the game\.$/);
+    assert.equal(L(tab).remove(), true);
+    await settled(tab);
+    assert.equal(tab.local.getItem('jkdf2mp-library-mods-on-jk1'), '[]');
+    assert.equal(L(tab).number(N.COUNT), 0);
+    assert.equal(L(tab).text(T.STATUS), 'No mods saved in this browser yet.');
+    assert.equal(L(tab).number(N_REMOVED), 3);
+    L(tab).end();
+
+    // Got again, it's a mod like any other.
+    await open(tab);
+    pick(tab, 'SBX-JK v3.1');
+    assert.equal(L(tab).text(T.USE), 'Get Mod');
+    assert.equal(L(tab).number(N_REMOVED), 0, 'counted from the open');
+    L(tab).end();
+});
+
 // The start page's Remove mods (index.html) takes a mod out of this browser
 // by the same stores: run as it is on the same storage, it leaves My mods
 // empty, the mods saved only as episodes (maps.js's store) too.

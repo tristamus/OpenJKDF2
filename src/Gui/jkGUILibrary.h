@@ -33,6 +33,11 @@ int jkGuiLibrary_ModsAvailable();
 // they got is saved for Choose mods either way).
 int jkGuiLibrary_ShowMods(int bMots, char* pOutPath, int outLen);
 
+// Whether Remove took a level or mod out of this browser the last time a
+// library was up: the screen it opened from lists its episodes again, since
+// one can be gone from episode/.
+int jkGuiLibrary_Removed();
+
 #endif // PLATFORM_WSRELAY
 
 #endif // _JKGUI_LIBRARY_H

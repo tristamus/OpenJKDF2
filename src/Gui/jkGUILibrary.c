@@ -14,6 +14,9 @@
 // where the Level Library has its 3D view, and Get Mod, which saves the mod in
 // this browser and then reads Restart With It: the engine starts again with
 // the mod (jkGuiLibrary_ShowMods returns its path).
+//
+// Remove, in both, takes a level or mod saved in this browser out of it, once
+// the player says Yes in the game's own Yes / No box (jkGuiDialog).
 
 #ifdef PLATFORM_WSRELAY
 
@@ -30,12 +33,14 @@
 #include "jk.h"
 #include "Gui/jkGUIRend.h"
 #include "Gui/jkGUI.h"
+#include "Gui/jkGUIDialog.h"
 
 enum jkGuiLibraryButton_t
 {
     LIB_CANCEL = -1,
     LIB_DONE = 2,
     LIB_VIEW = 3, // the 3D view's frame clicked: the big 3D view
+    LIB_REMOVE = 4, // Remove clicked: the Yes / No box
 };
 
 enum jkGuiLibraryElement_t
@@ -71,6 +76,7 @@ enum jkGuiLibraryElement_t
     // The Mod Library's
     LIB_FILTER_CAMPAIGNS = 28,
     LIB_TAB_CHANGES = 29,
+    LIB_REMOVE_BUTTON = 30,
 };
 
 // The big 3D view's elements.
@@ -136,6 +142,9 @@ static const int jkGuiLibrary_aModTabWidths[] = {92, 84, 76};
 #define LIB_TEXT_CHANGES (14)
 #define LIB_TEXT_USE (15)
 #define LIB_TEXT_USE_HINT (16)
+// Remove's Yes / No box: its title (Remove Level, Remove Mod) and question.
+#define LIB_TEXT_REMOVE_TITLE (17)
+#define LIB_TEXT_REMOVE_ASK (18)
 
 #define LIB_NUM_CHANGED (0)
 #define LIB_NUM_COUNT (1)
@@ -149,6 +158,8 @@ static const int jkGuiLibrary_aModTabWidths[] = {92, 84, 76};
 // 1 when the selected level has no page to open (one from jkdf2.net): no
 // Massassi Page. The same for a mod from jkdf2.net in the Mod Library.
 #define LIB_NUM_NO_PAGE (8)
+// 1 when the selected level or mod is saved in this browser: Remove.
+#define LIB_NUM_CAN_REMOVE (9)
 
 #define LIB_NUM_SORTS (6)
 #define LIB_SEARCH_MAX (31)
@@ -182,13 +193,15 @@ static void jkGuiLibrary_ViewIdle(jkGuiMenu *pMenu);
 static int jkGuiLibrary_CancelClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_t mouseX, int32_t mouseY, BOOL redraw);
 static int jkGuiLibrary_PageClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_t mouseX, int32_t mouseY, BOOL redraw);
 static int jkGuiLibrary_UseClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_t mouseX, int32_t mouseY, BOOL redraw);
+static int jkGuiLibrary_RemoveClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_t mouseX, int32_t mouseY, BOOL redraw);
 static void jkGuiLibrary_ShotDraw(jkGuiElement *pElement, jkGuiMenu *pMenu, tVBuffer *vbuf, BOOL redraw);
 static void jkGuiLibrary_PlainListDraw(jkGuiElement *pElement, jkGuiMenu *pMenu, tVBuffer *vbuf, BOOL redraw);
 static void jkGuiLibrary_Idle(jkGuiMenu *pMenu);
 
 // The places follow the Host screen's: its title, its labels, checkboxes and
 // lists in the small font, its three buttons along the
-// bottom, and its hint line over them. An element that's hovered is the
+// bottom (four with Remove: jkGuiLibrary_LayOutButtons), and its hint line
+// over them. An element that's hovered is the
 // first one under the mouse, so the screenshot's frame comes before the text
 // that can sit in it.
 static jkGuiElement jkGuiLibrary_aElements[] =
@@ -229,6 +242,9 @@ static jkGuiElement jkGuiLibrary_aElements[] =
     // The Mod Library's: Campaigns, and the Changes tab.
     { ELEMENT_CHECKBOX,   0, 0, u"Campaigns", 0, { 162, 128, 138, 24 }, 0, 0, u"Show campaigns. To host one, tick Experimental Co-op in Advanced.", NULL, jkGuiLibrary_FilterClicked, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
     { ELEMENT_TEXTBUTTON, 0, 2, u"Changes", 3, { 391, 78, 77, 24 }, 0, 0, u"Which of the game's own files the mod replaces, and what it adds.", NULL, jkGuiLibrary_TabClicked, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
+    // Remove, for a level or mod saved in this browser: between Massassi
+    // Page and Use Level.
+    { ELEMENT_TEXTBUTTON, 0, 2, u"Remove", 3, { 320, 430, 150, 40 }, 0, 0, u"Takes the level out of this browser. Your game folder stays as it is.", NULL, jkGuiLibrary_RemoveClicked, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
     { ELEMENT_END,        0, 0, NULL, 0, { 0, 0, 0, 0 }, 0, 0, NULL, NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
 };
 
@@ -275,6 +291,9 @@ static int jkGuiLibrary_sort = 0;
 static int jkGuiLibrary_tab = LIB_TAB_IS_OVERVIEW;
 // Whether the open library is the Mod Library.
 static int jkGuiLibrary_bMods = 0;
+// Whether Remove took something out while the library was up (for the
+// screen it opened from: jkGuiLibrary_Removed).
+static int jkGuiLibrary_bRemoved = 0;
 
 typedef struct jkGuiLibraryKept
 {
@@ -400,6 +419,10 @@ EM_JS(int, jkGuiLibrary_js_use, (), {
 
 EM_JS(int, jkGuiLibrary_js_cancel, (), {
     return Module.jkLibraryNow && Module.jkLibraryNow.cancel() ? 1 : 0;
+});
+
+EM_JS(int, jkGuiLibrary_js_remove, (), {
+    return Module.jkLibraryNow && Module.jkLibraryNow.remove && Module.jkLibraryNow.remove() ? 1 : 0;
 });
 
 EM_JS(void, jkGuiLibrary_js_page, (), {
@@ -983,11 +1006,37 @@ static int jkGuiLibrary_HasPage(int bBusy)
     return !bBusy && jkGuiLibrary_js_number(LIB_NUM_SELECTED) >= 0 && !jkGuiLibrary_js_number(LIB_NUM_NO_PAGE);
 }
 
+// The buttons along the bottom: Cancel, Massassi Page and Use Level, 200
+// wide, or with Remove before Use Level, four 150 wide. Returns whether any
+// moved.
+static int jkGuiLibrary_LayOutButtons(int bRemove)
+{
+    static const int aButtons[] = {LIB_CANCEL_BUTTON, LIB_PAGE_BUTTON, LIB_REMOVE_BUTTON, LIB_USE_BUTTON};
+    jkGuiElement* el = jkGuiLibrary_aElements;
+    int w = bRemove ? 150 : 200, x = 20, bMoved = 0;
+
+    for (int i = 0; i < 4; i++)
+    {
+        jkGuiElement* pButton = &el[aButtons[i]];
+        if (aButtons[i] == LIB_REMOVE_BUTTON && !bRemove)
+            continue;
+        if (pButton->rect.x != x || pButton->rect.width != w)
+        {
+            pButton->rect.x = x;
+            pButton->rect.width = w;
+            bMoved = 1;
+        }
+        x += w;
+    }
+    return bMoved;
+}
+
 static void jkGuiLibrary_ShowUse(jkGuiMenu* pMenu)
 {
     jkGuiElement* el = jkGuiLibrary_aElements;
     int bBusy = jkGuiLibrary_js_number(LIB_NUM_BUSY);
     int bUse = !bBusy && jkGuiLibrary_js_number(LIB_NUM_CAN_USE);
+    int bRemove = !bBusy && jkGuiLibrary_js_number(LIB_NUM_CAN_REMOVE);
 
     // The Mod Library's Use button says Get Mod or Restart With It, and its
     // Back is Stop while a mod comes in.
@@ -1019,14 +1068,28 @@ static void jkGuiLibrary_ShowUse(jkGuiMenu* pMenu)
 
     if (pMenu)
     {
-        jkGuiRend_SetVisibleAndDraw(&el[LIB_USE_BUTTON], pMenu, bUse);
-        jkGuiRend_SetVisibleAndDraw(&el[LIB_PAGE_BUTTON], pMenu, jkGuiLibrary_HasPage(bBusy));
+        int bMoved = jkGuiLibrary_LayOutButtons(bRemove);
+        if (bMoved)
+        {
+            // The row changed places: drawn again from the background.
+            el[LIB_USE_BUTTON].bIsVisible = bUse;
+            el[LIB_PAGE_BUTTON].bIsVisible = jkGuiLibrary_HasPage(bBusy);
+            el[LIB_REMOVE_BUTTON].bIsVisible = bRemove;
+            jkGuiRend_Paint(pMenu);
+        }
+        else
+        {
+            jkGuiRend_SetVisibleAndDraw(&el[LIB_USE_BUTTON], pMenu, bUse);
+            jkGuiRend_SetVisibleAndDraw(&el[LIB_PAGE_BUTTON], pMenu, jkGuiLibrary_HasPage(bBusy));
+            jkGuiRend_SetVisibleAndDraw(&el[LIB_REMOVE_BUTTON], pMenu, bRemove);
+        }
         // A button that was hidden (while a mod or level came in) can come
         // back under a mouse that hasn't moved. The menu forgot it was under
         // the mouse when it hid, and a click goes only to the button it knows
         // is there, so the first click on it would do nothing. Look again, as
-        // jkGuiMouse does after it hides its buttons.
-        if (!pMenu->lastMouseOverClickable)
+        // jkGuiMouse does after it hides its buttons. The same when the
+        // buttons moved: another one can be under the mouse now.
+        if (!pMenu->lastMouseOverClickable || bMoved)
         {
             int32_t mouseX = 0, mouseY = 0;
             jkGuiRend_GetMousePos(&mouseX, &mouseY);
@@ -1035,8 +1098,10 @@ static void jkGuiLibrary_ShowUse(jkGuiMenu* pMenu)
     }
     else
     {
+        jkGuiLibrary_LayOutButtons(bRemove);
         el[LIB_USE_BUTTON].bIsVisible = bUse;
         el[LIB_PAGE_BUTTON].bIsVisible = jkGuiLibrary_HasPage(bBusy);
+        el[LIB_REMOVE_BUTTON].bIsVisible = bRemove;
     }
 }
 
@@ -1325,6 +1390,32 @@ static int jkGuiLibrary_UseClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int
     return 0;
 }
 
+// Remove: the menu closes for the Yes / No box (jkGuiLibrary_AskRemove), then
+// opens again.
+static int jkGuiLibrary_RemoveClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_t mouseX, int32_t mouseY, BOOL redraw)
+{
+    jkGuiLibrary_ClickSound(pMenu, mouseX, mouseY);
+    if (jkGuiLibrary_js_number(LIB_NUM_BUSY) || !jkGuiLibrary_js_number(LIB_NUM_CAN_REMOVE))
+        return 0;
+    return LIB_REMOVE;
+}
+
+// The game's Yes / No box over the library as it is, with the page's
+// pictures taken off it first (the page draws them over the menu). Yes takes
+// the level or mod out of this browser; the library says how that went.
+static void jkGuiLibrary_AskRemove()
+{
+    char16_t* pTitle = jkGuiLibrary_GetText(LIB_TEXT_REMOVE_TITLE, 0);
+    char16_t* pAsk = jkGuiLibrary_GetText(LIB_TEXT_REMOVE_ASK, 0);
+
+    jkGuiLibrary_js_shot(0, 0, 0, 0, 0);
+    jkGuiLibrary_js_preview(0, 0, 0, 0, 0);
+    if (pTitle && pAsk && pTitle[0] && jkGuiDialog_YesNoDialog(pTitle, pAsk) && jkGuiLibrary_js_remove())
+        jkGuiLibrary_bRemoved = 1;
+    free(pTitle);
+    free(pAsk);
+}
+
 // ---- The engine's side
 
 int jkGuiLibrary_IsAvailable()
@@ -1352,6 +1443,11 @@ int jkGuiLibrary_ShowToAdd(int bMots, char* pOutName, int outLen)
 int jkGuiLibrary_ShowMods(int bMots, char* pOutPath, int outLen)
 {
     return jkGuiLibrary_ShowFor(bMots, pOutPath, outLen, 0, 1);
+}
+
+int jkGuiLibrary_Removed()
+{
+    return jkGuiLibrary_bRemoved;
 }
 
 // Puts the tabs in the order given (ending in -1) side by side, equally wide,
@@ -1433,6 +1529,7 @@ static void jkGuiLibrary_SetMode(int bMots, int bToAdd, int bMods)
         el[LIB_TAB_FILES].wHintText = u"What's in the mod's zip.";
         el[LIB_NO_SHOT].wstr = u"No screenshot for this mod";
         el[LIB_PAGE_BUTTON].wHintText = u"Opens the mod's page on Massassi.net in a new tab.";
+        el[LIB_REMOVE_BUTTON].wHintText = u"Takes the mod out of this browser and Choose your mods.";
         el[LIB_CANCEL_BUTTON].wstr = u"Back";
         jkGuiLibrary_LayOutTabs(jkGuiLibrary_aModTabs, jkGuiLibrary_aModTabWidths);
     }
@@ -1457,6 +1554,7 @@ static int jkGuiLibrary_ShowFor(int bMots, char* pOutName, int outLen, int bToAd
 
     if (outLen > 0)
         pOutName[0] = 0;
+    jkGuiLibrary_bRemoved = 0;
     if (!jkGuiLibrary_js_begin(bMots, bMods))
         return 0;
     jkGuiLibrary_bMods = bMods;
@@ -1500,6 +1598,14 @@ static int jkGuiLibrary_ShowFor(int bMots, char* pOutName, int outLen, int bToAd
         jkGuiRend_SetMouseWheelHandler(&jkGuiLibrary_menu, jkGuiLibrary_Wheel);
         result = jkGuiRend_DisplayAndReturnClicked(&jkGuiLibrary_menu);
         jkGuiRend_SetMouseWheelHandler(NULL, NULL);
+        if (result == LIB_REMOVE)
+        {
+            // The Yes / No box, then the library again, which shows the
+            // removing and what's left as the page gets there.
+            jkGuiLibrary_AskRemove();
+            jkGuiLibrary_Refresh(NULL, LIB_CH_STATUS | LIB_CH_MSG | LIB_CH_USE | LIB_CH_PV);
+            continue;
+        }
         if (result != LIB_VIEW)
             break;
         // The big 3D view, then the library again as it was, with what

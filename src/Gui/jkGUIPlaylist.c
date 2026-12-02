@@ -612,7 +612,21 @@ static void jkGuiPlaylist_OpenLibrary(void)
     char16_t msg[160];
 
     if (!jkGuiLibrary_ShowToAdd(jkGuiPlaylist_bMots, name, sizeof(name)))
+    {
+        // Remove can have taken a level out of episode/: list the episodes
+        // again, with the one that was picked picked again if it's there.
+        if (!jkGuiLibrary_Removed())
+            return;
+        jkEpisode* pWas = jkGuiPlaylist_SelectedEpisode();
+        name[0] = 0;
+        if (pWas)
+            stdString_SafeStrCopy(name, pWas->name, sizeof(name));
+        jkGuiPlaylist_LoadEpisodes();
+        jkGuiPlaylist_aElements[PL_EPISODE_LIST].selectedTextEntry = 0;
+        jkGuiPlaylist_PickEpisode(name);
+        jkGuiPlaylist_LoadLevels();
         return;
+    }
     jkGuiPlaylist_LoadEpisodes();
     if (!jkGuiPlaylist_PickEpisode(name))
     {

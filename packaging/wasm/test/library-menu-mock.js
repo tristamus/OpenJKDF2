@@ -25,11 +25,15 @@
         files: '12 KB\talpha.gob  (episode: Alpha Arena)\n1 KB\treadme.txt',
         // The 3D view: 0 none, 1 coming, 2 there, 3 failed; what the page
         // was last told about its frames, and Walk or Orbit.
-        pv: 0, lastPreview: null, lastView: null, views: 0, walk: false, status: ''
+        pv: 0, lastPreview: null, lastView: null, views: 0, walk: false, status: '',
+        // Remove (on when a test sets removable): for a row with the saved
+        // mark, which it takes off a few frames after remove().
+        removable: false, removeIn: -1, removed: 0, note: ''
     };
 
     function touch(bits) { M.changed |= bits; }
     function pv() { return M.sel >= 0 ? M.pv : 0; }
+    function canRemove() { return M.removable && !M.busy && M.sel >= 0 && /^\* /.test(M.rows[M.sel] || ''); }
 
     Module.jkLibrary = {
         available: function() { return M.available; },
@@ -54,13 +58,15 @@
             case 4: return M.sel >= 0 ? M.overview : '';
             case 5: return M.readme;
             case 6: return M.files;
-            case 7: return M.busy ? M.msg : 'One download at a time.';
+            case 7: return M.busy ? M.msg : M.note || 'One download at a time.';
             case 8: return ['No 3D view for this level yet', 'Loading the 3D view...', '', 'The 3D view failed.'][pv()];
             case 9: return M.sel >= 0 ? M.titles[M.sel] : '';
             case 10: return M.walk ? 'Walk: W A S D, drag to look.' : 'Orbit: drag to turn, wheel to zoom.';
             case 11: return M.walk ? 'Starting place 1 of 3' : '3D view from the test.';
             case 12: return pv() === 2 ? (M.walk ? 'Orbit' : 'Walk') : '';
             case 13: return pv() === 2 ? (M.walk ? 'Next Start' : 'Next Map') : pv() ? 'Next Map' : '';
+            case 17: return M.sel >= 0 ? 'Remove Level' : '';
+            case 18: return M.sel >= 0 ? 'Take ' + M.titles[M.sel] + ' (3.4 MB) out of this browser?' : '';
             }
             return '';
         },
@@ -72,6 +78,13 @@
             case 3: return !M.busy && M.sel >= 0 && M.sel !== 2 ? 1 : 0;
             case 4: return M.busy ? 1 : 0;
             case 5:
+                if (M.removeIn > 0 && --M.removeIn === 0) {
+                    M.busy = false;
+                    M.rows[M.sel] = M.rows[M.sel].replace(/^\* /, '');
+                    M.removed++;
+                    M.note = M.titles[M.sel] + ' is out of this browser: 3.4 MB freed.';
+                    touch(1 | 2 | 4 | 8 | 16);
+                }
                 if (M.doneIn > 0 && --M.doneIn === 0) {
                     M.busy = false;
                     M.done = true;
@@ -82,6 +95,8 @@
             case 7: return pv();
             // A level from jkdf2.net: no page to open.
             case 8: return M.sel >= 0 && M.noPage ? 1 : 0;
+            case 9: return canRemove() ? 1 : 0;
+            case 10: return M.removed;
             }
             return 0;
         },
@@ -113,8 +128,21 @@
             M.calls.push('cancel');
             if (!M.busy)
                 return false;
+            // Removing isn't stopped halfway, as library.js's.
+            if (M.removeIn > 0)
+                return true;
             M.busy = false;
             M.doneIn = -1;
+            touch(8 | 16);
+            return true;
+        },
+        remove: function() {
+            M.calls.push('remove');
+            if (!canRemove())
+                return false;
+            M.busy = true;
+            M.msg = 'Removing ' + M.titles[M.sel];
+            M.removeIn = 3;
             touch(8 | 16);
             return true;
         },
@@ -147,7 +175,7 @@
         rows: ['SBX-JK v3.1\t2005 39 MB', '  SBX-JK v3.0\t2004 30 MB', 'Kyle Skin\t1999 200 KB\tSkin'],
         titles: ['SBX-JK v3.1', 'SBX-JK v3.0', 'Kyle Skin'],
         saved: [false, false, false], shots: [2, 2, 1],
-        sel: 0, changed: 0, busy: false, job: '', done: false, result: '', path: 'netmods/0123456789abcdef',
+        sel: 0, changed: 0, busy: false, job: '', done: false, result: '', path: 'netmods/0123456789abcdef', removable: false,
         doneIn: -1, q: null, mask: -1, sort: 0, lastShot: null, lastPreview: null, nextShots: 0, pages: 0,
         sorts: ['Most downloaded', 'Name', 'Newest first', 'Oldest first', 'Top rated', 'Smallest first'],
         overview: 'Author:\tThe SBX Team\nKind:\tGameplay\n\nWhen you host with it, players who join get it from you.',
@@ -184,6 +212,8 @@
             case 14: return M.sel >= 0 ? M.changes : '';
             case 15: return M.sel >= 0 && M.saved[M.sel] ? 'Restart With It' : 'Get Mod';
             case 16: return M.sel >= 0 && M.saved[M.sel] ? 'Starts the game again with only this mod.' : 'Gets the mod.';
+            case 17: return M.sel >= 0 ? 'Remove Mod' : '';
+            case 18: return M.sel >= 0 ? 'Take ' + M.titles[M.sel] + ' (39 MB) out of this browser and Choose your mods?' : '';
             }
             return '';
         },
@@ -208,6 +238,7 @@
                 return M.done ? 1 : 0;
             case 6: return M.sel >= 0 ? M.shots[M.sel] : 0;
             case 7: return 0;
+            case 9: return M.removable && !M.busy && M.sel >= 0 && M.saved[M.sel] ? 1 : 0;
             }
             return 0;
         },
@@ -242,6 +273,15 @@
             M.busy = false;
             M.doneIn = -1;
             touch(8 | 16);
+            return true;
+        },
+        // Taken out at once.
+        remove: function() {
+            M.calls.push('remove');
+            if (!M.removable || M.busy || M.sel < 0 || !M.saved[M.sel])
+                return false;
+            M.saved[M.sel] = false;
+            touch(2 | 4 | 8 | 16);
             return true;
         },
         page: function() { M.pages++; },

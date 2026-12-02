@@ -1077,6 +1077,17 @@
         return metas.filter(function(m) { return m.lib != null; });
     }
 
+    // Remove in the Mod Library: takes the packs saved under keys out of this
+    // browser. Resolves to the bytes freed. The running mod stays unpacked.
+    async function libraryRemove(game, keys) {
+        var metas = await store.list(game);
+        var gone = metas.filter(function(m) { return keys.indexOf(m.key) >= 0; });
+        if (!gone.length)
+            return 0;
+        await store.remove(gone.map(function(m) { return m.key; }));
+        return gone.reduce(function(n, m) { return n + (m.size || 0); }, 0);
+    }
+
     function librarySave(game, name, ext, fp, bytes, extra) {
         return store.put(game, cleanName(name), ext, fp, bytes, extra);
     }
@@ -1127,7 +1138,7 @@
         libId: libId,
         viewFetch: viewFetch,
         viewError: viewError,
-        library: { list: libraryList, save: librarySave, prepare: libraryPrepare }
+        library: { list: libraryList, save: librarySave, prepare: libraryPrepare, remove: libraryRemove }
     };
 
     // Works out which mod the engine starts with, from -path: a mod folder the
