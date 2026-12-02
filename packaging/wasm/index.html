@@ -1928,7 +1928,9 @@
       .chat-log .old { color: #b8b8b8; }
       .chat-log .old .who { color: #7fa8a8; }
       .chat-log .old.me .who { color: var(--gold); }
-      .chat-log time { margin-right: 6px; color: #808080; font-variant-numeric: tabular-nums; }
+      .chat-log time { margin-right: 6px; color: #808080; font-style: normal; font-variant-numeric: tabular-nums; }
+      /* Show times off (Chat's menu): no times on the lines; a line's own tooltip still has it. */
+      .chat-log.no-times p > time { display: none; }
       .chat-log .mark {
         display: flex;
         align-items: center;
@@ -13468,6 +13470,7 @@
       var CHAT_MOD_KEY = 'jkdf2mp-chat-mod';        // a moderator's key, from their link
       var CHAT_WHITE_KEY = 'jkdf2mp-chat-white';    // 'black': the chat's background black; white (as the Zone's was) to start with
       var CHAT_TEXT_KEY = 'jkdf2mp-chat-text';      // 'smooth': the room's text smoothed, not as 1997 drew it
+      var CHAT_TIMES_KEY = 'jkdf2mp-chat-times';    // 'off': no times on the chat's lines (Show times in Chat's menu)
       var CHAT_KEEP = 300;                          // lines a room's log keeps on the page
       var chatPanel = document.getElementById('room-chat');
       var chatLog = document.getElementById('chat-log');
@@ -13491,15 +13494,17 @@
       // moderators' lists. sending: the line on its way. typed: a name typed
       // here (this page only). modKey: a moderator's key. white: the white background.
       // smooth: the text smoothed (Chat text in Chat's menu), not the Zone's pixels.
+      // times: each line shows when it was said (Show times in Chat's menu).
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
-                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, ignore: [], mine: 0,
+                       mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, times: true, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
                        reported: {} };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
         chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) !== 'black';
         chatLive.smooth = localStorage.getItem(CHAT_TEXT_KEY) === 'smooth';
+        chatLive.times = localStorage.getItem(CHAT_TIMES_KEY) !== 'off';
         var chatIgnored0 = JSON.parse(localStorage.getItem(CHAT_IGNORE_KEY) || '[]');
         if (Array.isArray(chatIgnored0)) chatLive.ignore = chatIgnored0.filter(function(n) { return typeof n === 'string'; }).slice(0, 200);
         chatLive.modKey = localStorage.getItem(CHAT_MOD_KEY) || '';
@@ -13772,15 +13777,24 @@
         return b;
       }
 
+      // When the line was said, before it (Show times in Chat's menu; hidden by
+      // the log's no-times when that's off).
+      function chatTime(l) {
+        var t = el('time', null, chatWhen(l.at));
+        t.dateTime = new Date(l.at).toISOString();
+        return t;
+      }
       function chatLineEl(l) {
         var p = el('p');
         p.dataset.id = String(l.id);
         if (l.kind === 'enter' || l.kind === 'exit') {
           p.className = 'came';
+          if (l.at) p.append(chatTime(l));
           p.append(l.kind === 'enter' ? '(Enter)> ' : '(Exit)> ', chatWho(l, false));
         } else if (l.kind === 'note') {
           p.className = 'modline';
-          p.textContent = '* ' + l.text;
+          if (l.at) p.append(chatTime(l));
+          p.append('* ' + l.text);
         } else if (l.kind === 'mine') {
           p.className = 'note';
           p.append('* ' + l.text + ' ', el('span', 'only', '(only you see this)'));
@@ -13793,15 +13807,11 @@
         } else {
           var mine = chatSame(l.name, chatLive.you.name);
           p.className = (l.old ? 'old' : '') + (mine ? ' me' : '');
-          if (l.old) {
-            var t = el('time', null, chatWhen(l.at));
-            t.dateTime = new Date(l.at).toISOString();
-            p.append(t);
-          }
+          if (l.at) p.append(chatTime(l));
           if (l.mod) p.append(el('span', 'chat-tag', 'MOD'));
           p.append(chatWho(l, true), ' ', String(l.text || ''));
         }
-        if (l.at && !l.old) p.title = chatWhen(l.at);
+        if (l.at) p.title = chatWhen(l.at);
         return p;
       }
 
@@ -13856,6 +13866,7 @@
         chatToggle.setAttribute('aria-pressed', String(chatLive.on));
         chatPanel.classList.toggle('white', !!chatLive.white);
         chatPanel.classList.toggle('smooth', !!chatLive.smooth);
+        chatLog.classList.toggle('no-times', !chatLive.times);
         chatPanel.hidden = !show;
         if (show) chatPixelFit();
         var here = show && chatLive.can && !!chatLive.room && chatLive.room === lobbyLive.room;
@@ -13965,8 +13976,8 @@
         chatSay();
         setTimeout(function() { if (!chatForm.hidden && !chatText.disabled) chatText.focus(); }, 300);
       });
-      // Chat in the toolbar opens its menu: Show chat, and the background
-      // (black, or white as the Zone's was).
+      // Chat in the toolbar opens its menu: Show chat, Show times, the
+      // background (black, or white as the Zone's was) and the room's text.
       chatToggle.addEventListener('click', function() {
         if (chatLive.menu && chatLive.menu.btn === chatToggle) chatMenuClose();
         else chatViewMenuOpen();
@@ -13985,6 +13996,7 @@
           menu.append(b);
         }
         item('chat', 'menuitemcheckbox', 'Show chat', chatLive.on);
+        item('times', 'menuitemcheckbox', 'Show times', chatLive.times);
         menu.append(el('hr'), el('div', 'head', 'Chat background'));
         item('black', 'menuitemradio', 'Black', !chatLive.white);
         item('white', 'menuitemradio', 'White (like the Zone)', !!chatLive.white);
@@ -13998,6 +14010,7 @@
           if (!b) return;
           chatMenuClose(true);
           if (b.dataset.view === 'chat') chatShow(!chatLive.on);
+          else if (b.dataset.view === 'times') chatSetTimes(!chatLive.times);
           else if (b.dataset.view === 'classic' || b.dataset.view === 'smooth') chatSetSmooth(b.dataset.view === 'smooth');
           else chatSetWhite(b.dataset.view === 'white');
         });
@@ -14095,6 +14108,15 @@
         chatSay();
         chatRenderBox();
         if (room.open && ROOMS[lobbyLive.room].demo && lobbyLive.status) renderRoster();
+      }
+      // Show times: the time before each line, or none (kept in the browser).
+      function chatSetTimes(on) {
+        chatLive.times = on;
+        try {
+          if (on) localStorage.removeItem(CHAT_TIMES_KEY);
+          else localStorage.setItem(CHAT_TIMES_KEY, 'off');
+        } catch (e) {}
+        chatRenderBox();
       }
       // Room text: Classic, the whole room window as 1997 drew it (#room.classic
       // in the CSS, the chat's Zone Chat Pixel), or Smooth.
