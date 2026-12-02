@@ -10,7 +10,9 @@
 // browser (gameFileStore), the mods from hosts and the Mod Library's (the
 // store mods.js keeps them in) are put there by the test, with made-up
 // GOBs, and the page starts from them as Play does (startSaved). Choosing
-// the folder again is onFolderPicked with made-up files.
+// the folder again is onFolderPicked with made-up files. The Mod Library's
+// maps (maps.js's store) are put there too for the tests of a mod's maps,
+// with the library's list served as the site does (INDEX).
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -23,8 +25,22 @@ const { chromium, devices } = require('playwright');
 
 const PORT = 8981, ORIGIN = 'http://127.0.0.1:' + PORT;
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// The Mod Library's list of a game's mods, as the site's Worker serves it
+// (/levels/mods/all/<game>.json), or nothing when INDEX.down.
+const INDEX = { down: false, asked: 0, mods: {} };
 const server = createServer((req, res) => {
-    const body = new URL(req.url, ORIGIN).pathname === '/' ? html : null;
+    const path = new URL(req.url, ORIGIN).pathname;
+    const m = /^\/levels\/mods\/all\/(jk1|mots)\.json$/.exec(path);
+    if (m) {
+        INDEX.asked++;
+        if (INDEX.down) {
+            res.writeHead(503, { 'Content-Type': 'text/plain' });
+            return res.end('down');
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ v: 1, game: m[1], mods: INDEX.mods[m[1]] || [] }));
+    }
+    const body = path === '/' ? html : null;
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html' });
     res.end(body || 'not found');
 });
@@ -78,13 +94,13 @@ const browser = await chromium.launch();
 
 // A page with both games' files saved, and the mods from hosts and the
 // Mod Library.
-async function newPage(device = { viewport: { width: 1280, height: 860 } }) {
+async function newPage(device = { viewport: { width: 1280, height: 860 } }, stored = STORED, maps = []) {
     const context = await browser.newContext({ ...device, deviceScaleFactor: 1 });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(ORIGIN + '/', { waitUntil: 'load' });
-    await page.evaluate(async ({ games, stored }) => {
+    await page.evaluate(async ({ games, stored, savedMaps }) => {
         function open(name, make) {
             return new Promise((resolve, reject) => {
                 const r = indexedDB.open(name, 1);
@@ -122,8 +138,20 @@ async function newPage(device = { viewport: { width: 1280, height: 860 } }) {
         }
         await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
         mods.close();
+        if (!savedMaps.length) return;
+        const store = await open('jkdf2mp-maps', db => {
+            db.createObjectStore('meta', { keyPath: 'key' });
+            db.createObjectStore('data');
+        });
+        tx = store.transaction(['meta', 'data'], 'readwrite');
+        for (const [m, bytes] of savedMaps) {
+            tx.objectStore('meta').put(m);
+            tx.objectStore('data').put(new Blob([new Uint8Array(bytes)]), m.key);
+        }
+        await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+        store.close();
     }, { games: { jk1: { folder: GAMES.jk1.folder, files: folderOf('jk1') }, mots: { folder: GAMES.mots.folder, files: folderOf('mots') } },
-         stored: STORED });
+         stored, savedMaps: maps });
     await page.reload({ waitUntil: 'load' });
     return { context, page, errors };
 }
@@ -223,6 +251,14 @@ const storedKeys = page => page.evaluate(() => new Promise(resolve => {
     };
 }));
 const local = (page, key) => page.evaluate(key => localStorage.getItem(key), key);
+const mapKeys = page => page.evaluate(() => new Promise(resolve => {
+    const r = indexedDB.open('jkdf2mp-maps', 1);
+    r.onsuccess = () => {
+        const tx = r.result.transaction(['meta', 'data']);
+        const m = tx.objectStore('meta').getAllKeys(), d = tx.objectStore('data').getAllKeys();
+        tx.oncomplete = () => { r.result.close(); resolve({ meta: m.result.slice().sort(), data: d.result.slice().sort() }); };
+    };
+}));
 
 const { context, page, errors } = await newPage();
 
@@ -455,6 +491,116 @@ await test("started with the folder chosen again, a removed mod still in it isn'
         const folders = await page.evaluate(() => Module.jkModFolders.map(f => f.name));
         // (The ticked ones together are a set of their own.)
         assert.deepEqual(folders, ['SaberX', 'a', 'b', 'SaberX + a + b'], 'nor offered for a host playing it');
+    } finally {
+        await context.close();
+    }
+});
+
+// ---- A Mod Library mod's maps. The game's Mod Library saves a mod's
+// episodes as maps, with its id, and its My mods lists a mod that's only
+// episodes by them: Remove mods takes them out with the mod, and lists the
+// mods saved only as maps while removing, by the library's list.
+const MB = 1048576;
+const mapMeta = (name, s, size, extra = {}) =>
+    ({ key: 'jk1/' + name.toLowerCase() + '/' + s, game: 'jk1', name, ext: 'gob', sha256: s, size, used: 5, ...extra });
+const WITH_MAPS = STORED.concat([[meta('jk1', 'Pack With Map', sha('f'), 15, { lib: 709, title: 'Pack With Map' }), packOf('pwm')]]);
+const MAPS = [
+    [mapMeta('pwmmap', sha('1'), 3 * MB, { lib: 709 }), [1, 2, 3]],    // Pack With Map's episode
+    [mapMeta('mppack', sha('2'), 2 * MB, { lib: 706 }), [4, 5]],       // MP Pack: only an episode
+    [mapMeta('mppack2', sha('3'), 1 * MB, { lib: 706 }), [6]],         // and another of its
+    [mapMeta('bigrace', sha('4'), 5 * MB, { lib: 555 }), [7]],         // the Level Library's level
+    [mapMeta('hostmap', sha('5'), 4 * MB), [8]],                       // a host's map
+    [{ ...mapMeta('motsmap', sha('6'), 1 * MB, { lib: 801 }), key: 'mots/motsmap/' + sha('6'), game: 'mots', ext: 'goo' }, [9]],
+];
+INDEX.mods.jk1 = [{ id: 706, t: 'MP Pack', a: 'Tester 706', n: 0, ep: 1 }, { id: 709, t: 'Pack With Map', a: 'Tester 709', n: 1, ep: 1 },
+                  { id: 634, t: 'SBX', a: 'SBX Team', n: 3 }];
+INDEX.mods.mots = [{ id: 801, t: 'MotS Map Mod', n: 0, ep: 1 }];
+
+await test("a Mod Library mod's maps go with it, and one saved only as maps is listed while removing", async () => {
+    const { context, page, errors } = await newPage(undefined, WITH_MAPS, MAPS);
+    try {
+        INDEX.down = false;
+        await startSaved(page, 'jk1');
+        await page.waitForFunction(() => /^9 mods here/.test(document.querySelector('#mod-choice .mod-total').textContent));
+        let v = await view(page);
+        assert.equal(v.tools, '9 mods here, 6 MB', 'counted, its maps and all');
+        assert.deepEqual(v.rows.filter(r => r[0] === 'library').map(r => r[1]), ['Pack With Map', 'SBX'],
+                         'not among the mods to play with');
+        assert.match(await rowOf(page, 'Pack With Map').textContent(), /Saved from the Mod Library, 3 MB with its maps$/);
+        await page.locator('#mod-choice .remove-mods').click();
+        v = await view(page);
+        assert.deepEqual(v.rows.filter(r => r[0] === 'library').map(r => r[1]), ['Pack With Map', 'SBX', 'MP Pack']);
+        assert.match(await rowOf(page, 'MP Pack').textContent(),
+                     /^MP PackBy Tester 706, saved from the Mod Library: maps for the Host screen, 3 MB$/);
+        await tickToRemove(page, 'MP Pack');
+        await tickToRemove(page, 'Pack With Map');
+        assert.equal((await bar(page)).sum, '2 mods ticked, 6 MB');
+        await page.locator('#mod-choice .remove-go').click();
+        assert.match((await bar(page)).fine, /^Pack With Map and MP Pack\. The game's Mod Library can save those again\.$/);
+        await confirm(page);
+        v = await view(page);
+        assert.equal(v.news, 'Removed 2 mods (6 MB) from this browser.');
+        assert.equal(v.tools, '7 mods here, under 1 MB');
+        assert.deepEqual((await mapKeys(page)).meta, ['jk1/bigrace/' + sha('4'), 'jk1/hostmap/' + sha('5'), 'mots/motsmap/' + sha('6')],
+                         "the Level Library's level, a host's map and the other game's stay");
+        assert.deepEqual((await mapKeys(page)).data, (await mapKeys(page)).meta);
+        assert.ok(!(await storedKeys(page)).meta.some(k => k.startsWith('jk1/pack with map/')), 'its pack too');
+        // Not in the list again, and nothing more to list while removing.
+        await startSaved(page, 'jk1');
+        await page.locator('#mod-choice .remove-mods').click();
+        assert.ok(!(await view(page)).rows.some(r => r[1] === 'MP Pack' || r[1] === 'Pack With Map'));
+        await page.keyboard.press('Escape');
+        // Mysteries of the Sith's, by its own list.
+        await startSaved(page, 'mots');
+        await page.waitForFunction(() => /^3 mods here/.test(document.querySelector('#mod-choice .mod-total').textContent));
+        await page.locator('#mod-choice .remove-mods').click();
+        assert.ok((await view(page)).rows.some(r => r[0] === 'library' && r[1] === 'MotS Map Mod'));
+        await tickToRemove(page, 'MotS Map Mod');
+        await page.locator('#mod-choice .remove-go').click();
+        await confirm(page);
+        assert.deepEqual((await mapKeys(page)).meta, ['jk1/bigrace/' + sha('4'), 'jk1/hostmap/' + sha('5')]);
+        assert.deepEqual(errors, []);
+    } finally {
+        await context.close();
+    }
+});
+
+await test("without the library's list, a mod's maps still go with it, and those saved only as maps aren't listed", async () => {
+    const { context, page, errors } = await newPage(undefined, WITH_MAPS, MAPS);
+    try {
+        INDEX.down = true;
+        const asked = INDEX.asked;
+        await startSaved(page, 'jk1');
+        await page.waitForTimeout(500);
+        assert.ok(INDEX.asked > asked, 'asked');
+        assert.equal((await view(page)).tools, '8 mods here, 3 MB');
+        await page.locator('#mod-choice .remove-mods').click();
+        assert.ok(!(await view(page)).rows.some(r => r[1] === 'MP Pack'));
+        await tickToRemove(page, 'Pack With Map');
+        await page.locator('#mod-choice .remove-go').click();
+        await confirm(page);
+        assert.deepEqual((await mapKeys(page)).meta.filter(k => k.startsWith('jk1/')),
+                         ['jk1/bigrace/' + sha('4'), 'jk1/hostmap/' + sha('5'), 'jk1/mppack/' + sha('2'), 'jk1/mppack2/' + sha('3')]);
+        // Mods saved only as maps, and none of them: the list isn't asked for.
+        INDEX.down = false;
+        const before = INDEX.asked;
+        await startSaved(page, 'mots');
+        await page.waitForTimeout(300);
+        assert.equal(INDEX.asked, before + 1, "asked for Mysteries of the Sith's");
+        assert.deepEqual(errors, []);
+    } finally {
+        INDEX.down = false;
+        await context.close();
+    }
+});
+
+await test("with no maps saved by the library, the library's list isn't asked for", async () => {
+    const { context, page } = await newPage();
+    try {
+        const before = INDEX.asked;
+        await startSaved(page, 'jk1');
+        await page.waitForTimeout(300);
+        assert.equal(INDEX.asked, before);
     } finally {
         await context.close();
     }

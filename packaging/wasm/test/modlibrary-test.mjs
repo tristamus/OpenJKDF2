@@ -400,6 +400,66 @@ await test('another tab: My mods, and the saved mod started from its folder name
     L(other).end();
 });
 
+// The start page's Remove mods (index.html) takes a mod out of this browser
+// by the same stores: run as it is on the same storage, it leaves My mods
+// empty, the mods saved only as episodes (maps.js's store) too.
+const PAGE = source('index.html');
+function pageFunction(name) {
+    let at = PAGE.indexOf('function ' + name + '(');
+    assert.ok(at >= 0, name + ' is in index.html');
+    if (PAGE.substring(at - 6, at) === 'async ')
+        at -= 6;
+    let i = PAGE.indexOf('{', at), depth = 0;
+    for (; i < PAGE.length; i++) {
+        if (PAGE[i] === '{') depth++;
+        else if (PAGE[i] === '}' && --depth === 0) break;
+    }
+    return PAGE.slice(at, i + 1);
+}
+const REMOVE = ['withModStore', 'withStore', 'forgetStoredMods', 'forgetKeys', 'storedModMetas', 'libraryMods',
+                'libraryMaps', 'libraryMapMods', 'forgetLibraryMod'];
+
+await test('Remove mods on the start page takes them out of My mods, the ones saved as episodes too', async () => {
+    const shared = makeIDB();
+    const t1 = await makeTab({ idb: shared });
+    await until(() => L(t1).available(), 'available');
+    await open(t1, 'jk1', ALL_KINDS | F.CAMPAIGNS);
+    for (const title of ['Kyle Skin', 'MP Pack', 'Big Campaign']) {
+        pick(t1, title);
+        await details(t1);
+        assert.equal(L(t1).use(), true);
+        await settled(t1);
+    }
+    L(t1).end();
+    const mine = async t => {
+        await open(t, 'jk1', ALL_KINDS | F.CAMPAIGNS | F.MINE);
+        await until(() => L(t).number(N.COUNT) > 0 || /^No mods saved/.test(L(t).text(T.STATUS)), 'My mods');
+        const r = rows(t).map(titleOf);
+        L(t).end();
+        return r;
+    };
+    assert.deepEqual((await mine(t1)).sort(), ['Big Campaign', 'Kyle Skin', 'MP Pack']);
+    // As the start window does it (onFolderPicked, then Remove for each).
+    const page = new Function('indexedDB', 'fetch', 'setTimeout', REMOVE.map(pageFunction).join('\n') +
+                              '\nreturn { ' + REMOVE.join(', ') + ' };')(shared, siteFetch, setTimeout);
+    const packs = await page.libraryMods('jk1');
+    assert.deepEqual(packs.map(m => m.title), ['Kyle Skin']);
+    const maps = await page.libraryMaps('jk1');
+    const onlyMaps = await page.libraryMapMods('jk1', maps, packs.map(m => String(m.lib)));
+    assert.deepEqual(onlyMaps.map(m => m.name).sort(), ['Big Campaign', 'MP Pack']);
+    for (const m of packs)
+        assert.equal(await page.forgetLibraryMod(Object.assign(m, { mapKeys: (maps[String(m.lib)] || { keys: [] }).keys })), true);
+    for (const m of onlyMaps)
+        assert.equal(await page.forgetLibraryMod({ lib: m.id, keys: [], mapKeys: m.keys }), true);
+    // The game started again: My mods is empty, and so is the Host screen's.
+    const t2 = await makeTab({ idb: shared });
+    await until(() => L(t2).available(), 'available');
+    assert.deepEqual(await mine(t2), []);
+    assert.equal(L(t2).text(T.STATUS), 'No mods saved in this browser yet.');
+    assert.deepEqual(await t2.jkMods.library.list('jk1'), []);
+    assert.deepEqual((await t2.jkMaps.core.store.list('jk1')).filter(m => m.lib != null), []);
+});
+
 await test('Mysteries of the Sith: its own list and its own game files', async () => {
     const mots = await makeTab({ files: MOTS, args: ['-motsCompat'], cwd: '/mots' });
     await until(() => L(mots).available(), 'available');

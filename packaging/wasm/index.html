@@ -8569,8 +8569,12 @@
 
       // Opens the store mods.js keeps them in, as it makes it (maps.js's
       // makeStore), and gives it to fn; resolves to fn's answer, or to
-      // fallback when it can't be opened.
+      // fallback when it can't be opened. withStore opens another of
+      // makeStore's, such as maps.js's (jkdf2mp-maps).
       function withModStore(fn, fallback) {
+        return withStore('jkdf2mp-mods', fn, fallback);
+      }
+      function withStore(dbName, fn, fallback) {
         return new Promise(function(resolve) {
           var settled = false;
           function done(v) {
@@ -8580,7 +8584,7 @@
           }
           setTimeout(function() { done(fallback); }, 3000);
           try {
-            var req = indexedDB.open('jkdf2mp-mods', 1);
+            var req = indexedDB.open(dbName, 1);
             req.onupgradeneeded = function() {
               req.result.createObjectStore('meta', { keyPath: 'key' });
               req.result.createObjectStore('data');
@@ -8614,7 +8618,10 @@
       }
 
       function forgetStoredMods(keys) {
-        return withModStore(function(db, done) {
+        return forgetKeys('jkdf2mp-mods', keys);
+      }
+      function forgetKeys(dbName, keys) {
+        return withStore(dbName, function(db, done) {
           var tx = db.transaction(['meta', 'data'], 'readwrite');
           for (var key of keys) {
             tx.objectStore('meta').delete(key);
@@ -8623,6 +8630,67 @@
           tx.oncomplete = function() { done(true); };
           tx.onerror = tx.onabort = function() { done(false); };
         }, false);
+      }
+
+      // The game's Mod Library saves a mod's episodes as maps (maps.js's
+      // store, jkdf2mp-maps, as the Level Library does its levels), with its
+      // id (lib), and its My mods lists a mod that's only episodes by them
+      // (modlibrary.js loadSaved). Remove mods takes them out with the mod.
+      // libraryMaps: the maps saved with an id, by the id: the keys of every
+      // copy, and their size.
+      function libraryMaps(game) {
+        return withStore('jkdf2mp-maps', function(db, done) {
+          var all = db.transaction('meta').objectStore('meta').getAll();
+          all.onsuccess = function() {
+            var byLib = {};
+            for (var m of all.result) {
+              if (m.game !== game || m.lib == null) continue;
+              var id = String(m.lib);
+              var e = byLib[id] = byLib[id] || { keys: [], bytes: 0 };
+              e.keys.push(m.key);
+              e.bytes += m.size || 0;
+            }
+            done(byLib);
+          };
+          all.onerror = function() { done({}); };
+        }, {});
+      }
+
+      // The Mod Library's mods saved here only as maps (no pack of theirs is,
+      // packIds), as My mods finds them: by the ids in the library's list,
+      // from the site. The Level Library's levels, which aren't in it, stay.
+      // Resolves to [] when there are none, or the list can't be had.
+      async function libraryMapMods(game, maps, packIds) {
+        var ids = Object.keys(maps).filter(function(id) { return packIds.indexOf(id) < 0; });
+        if (!ids.length) return [];
+        var data = null;
+        for (var path of ['mods/all/', 'mods/']) {
+          try {
+            var res = await fetch('/levels/' + path + game + '.json');
+            data = res.ok ? await res.json() : null;
+          } catch (e) {
+            data = null;
+          }
+          if (data && Array.isArray(data.mods)) break;
+          data = null;
+        }
+        if (!data) return [];
+        var out = [];
+        for (var l of data.mods) {
+          var id = String(l.id);
+          if (ids.indexOf(id) < 0 || out.some(function(x) { return x.id === id; })) continue;
+          out.push({ id: id, name: String(l.t || 'Mod ' + id), author: l.a ? String(l.a) : '',
+                     keys: maps[id].keys, bytes: maps[id].bytes });
+        }
+        return out;
+      }
+
+      // A Mod Library mod, every copy of its pack and its maps.
+      async function forgetLibraryMod(lib) {
+        var packs = lib.keys || (lib.key ? [lib.key] : []);
+        var ok = !packs.length || await forgetStoredMods(packs);
+        if (ok && lib.mapKeys && lib.mapKeys.length) ok = await forgetKeys('jkdf2mp-maps', lib.mapKeys);
+        return ok;
       }
 
       // The Mod Library's mods as mods of the folder, after detectMods's:
@@ -8797,8 +8865,10 @@
       // the saved game files and keeps it out of this list from then on,
       // also when the folder is chosen again (removedMods). Such a mod still
       // in the folder (folderMods' .gone) is named in a line that brings it
-      // back.
-      function chooseMods(folderMods, saved, clashes, game, fromBrowser, copyTime, news, kept, removeFolderMod) {
+      // back. A Mod Library mod's maps go with it, and those of its mods
+      // saved only as maps (mapMods, libraryMapMods's, when it resolves)
+      // are listed while removing, since the game's My mods lists them.
+      function chooseMods(folderMods, saved, clashes, game, fromBrowser, copyTime, news, kept, removeFolderMod, mapMods) {
         var leftOut = modsLeftOut(game);
         // The Mod Library's mods (addLibraryMods) have a list of their own.
         // Each starts unticked, but for those the player played with last
@@ -8813,11 +8883,13 @@
         }
         var options = folderMods.map(function(m, i) {
           if (m.library) {
-            var id = String(m.library.lib);
-            return { index: i, name: m.name, path: m.path, library: m.library, id: id, bytes: m.bytes,
+            var id = String(m.library.lib), mapBytes = m.library.mapBytes || 0;
+            return { index: i, name: m.name, path: m.path, library: m.library, id: id, bytes: m.bytes + mapBytes,
                      news: libSeen.indexOf(id) < 0 ? 'new' : null,
                      where: (m.library.author ? 'By ' + m.library.author + ', s' : 'S') +
-                            'aved from the Mod Library, ' + sizeText(m) };
+                            'aved from the Mod Library, ' +
+                            (mapBytes ? sizeText(Object.assign({}, m, { bytes: m.bytes + mapBytes })) + ' with its maps'
+                                      : sizeText(m)) };
           }
           // A mod removed before whose files were saved anyway is left out
           // without a word (onFolderPicked takes them out again).
@@ -8993,7 +9065,8 @@
           var here = options.filter(shown);
           var back = options.filter(function(o) { return o.gone && !o.removed; });
           folderSet.hidden = !options.some(function(o) { return isFolder(o) && shown(o); }) && !back.length;
-          libSet.hidden = !options.some(function(o) { return o.library && shown(o); });
+          // A mod saved only as maps is listed while removing, and counted.
+          libSet.hidden = !options.some(function(o) { return o.library && shown(o) && (!o.mapsOnly || removing); });
           savedSet.hidden = !options.some(function(o) { return o.saved && shown(o); });
           tools.hidden = !here.length;
           tools.querySelector('.mod-total').textContent = plural(here.length, 'mod') + ' here, ' + storageSize(bytesOf(here));
@@ -9003,7 +9076,9 @@
             'You removed ' + namesOf(back) + " from this list. They're still in your folder.";
           goneLine.querySelector('button').textContent = back.length === 1 ? 'Show it again' : 'Show them again';
           modChoice.querySelector('.mods').hidden = !here.length && !back.length;
-          if (!removing) pickerTitle.textContent = here.length ? 'Choose your mods' : 'Ready to play ' + GAME_NAMES[game];
+          if (!removing)
+            pickerTitle.textContent = here.some(function(o) { return !o.mapsOnly; }) ? 'Choose your mods'
+                                                                                     : 'Ready to play ' + GAME_NAMES[game];
           update();
           updateAll();
         }
@@ -9028,29 +9103,33 @@
           removing = { confirm: false, askedAt: 0, busy: false };
           picker.classList.add('removing');
           pickerTitle.textContent = 'Remove mods';
+          options.forEach(function(o) { if (o.mapsOnly && o.label) o.label.hidden = false; });
+          refresh();
           // A saved set picked greys the folder's mods: not while removing.
           folderSet.disabled = libSet.disabled = false;
           // Each row gets a box of its own, ahead of the one for playing, so
           // a click on the row ticks it and the play ticks stay as they were.
-          options.filter(shown).forEach(function(o) {
-            var box = document.createElement('input');
-            box.type = 'checkbox';
-            box.className = 'remove-box';
-            box.onchange = sayRemove;
-            o.label.insertBefore(box, o.input);
-            o.box = box;
-          });
+          options.filter(shown).forEach(addRemoveBox);
           removeHead.hidden = removeBar.hidden = false;
           sayRemove();
           scroller.scrollTop = 0;
           var first = options.find(function(o) { return o.box; });
           if (first) first.box.focus({ preventScroll: true });
         }
+        function addRemoveBox(o) {
+          var box = document.createElement('input');
+          box.type = 'checkbox';
+          box.className = 'remove-box';
+          box.onchange = sayRemove;
+          o.label.insertBefore(box, o.input);
+          o.box = box;
+        }
         function exitRemove() {
           options.forEach(function(o) {
             if (o.box) o.box.remove();
             o.box = null;
             if (o.label) o.label.classList.remove('to-remove');
+            if (o.mapsOnly && o.label) o.label.hidden = true;
           });
           removing = null;
           picker.classList.remove('removing');
@@ -9105,7 +9184,7 @@
           for (var o of list) {
             var ok = false;
             try {
-              ok = o.library ? await forgetStoredMods(o.library.keys || [o.library.key]) :
+              ok = o.library ? await forgetLibraryMod(o.library) :
                    o.saved ? await forgetStoredMods(o.keys) :
                    !!removeFolderMod && await removeFolderMod(o.index);
             } catch (err) {
@@ -9147,6 +9226,30 @@
           removeBack.onclick();
         }
         picker.addEventListener('cancel', cancelled);
+
+        // The Mod Library's mods saved only as maps, once the library's list
+        // has come: rows that show while removing, with no tick to play.
+        if (mapMods) mapMods.then(function(list) {
+          if (over || !list.length) return;
+          for (var x of list) {
+            var input = document.createElement('input');
+            input.type = 'checkbox';
+            var o = { name: x.name, library: { lib: x.id, keys: [], mapKeys: x.keys }, id: x.id, bytes: x.bytes,
+                      mapsOnly: true, input: input,
+                      where: (x.author ? 'By ' + x.author + ', s' : 'S') + 'aved from the Mod Library: maps for the ' +
+                             'Host screen, ' + megabytes(x.bytes) };
+            o.label = row(libList, input, o.name, '', o.where);
+            o.label.hidden = !removing;
+            options.push(o);
+            inputs.push(input);
+            if (removing) {
+              addRemoveBox(o);
+              o.box.disabled = removing.confirm;
+            }
+          }
+          refresh();
+          if (removing) sayRemove();
+        }, function() {});
 
         var text = news ? newsText(news, folderMods, copyTime) :
           fromBrowser && copyTime ? 'Using your ' + GAME_NAMES[game] + ' files saved ' + savedDay(copyTime) + '.' : '';
@@ -9244,7 +9347,7 @@
             if (mineNow.length && !pickedSaved())
               rememberModsLeftOut(game, mineNow.filter(function(o) { return !o.input.checked; })
                                                .map(function(o) { return o.key; }));
-            var libShown = options.filter(function(o) { return o.library && shown(o); });
+            var libShown = options.filter(function(o) { return o.library && !o.mapsOnly && shown(o); });
             if (options.some(function(o) { return o.library; })) {
               if (!pickedSaved())
                 rememberLibraryIds(LIBRARY_ON, game, libShown.filter(function(o) { return o.input.checked; })
@@ -9755,14 +9858,27 @@
         // given in the address (?path=...) is left as it is.
         var ext = isMots ? '.goo' : '.gob';
         var found = { clashes: {}, contents: [] };
-        var folderMods = [], saved = [];
+        var folderMods = [], saved = [], mapMods = null;
         var pathAt = Module['arguments'].indexOf('-path');
         var extras = kept && kept.extras;
         if (pathAt < 0) {
           folderMods = detectMods(files, isMots);
           if (typeof indexedDB !== 'undefined') {
             saved = await storedMods(game);
-            await addLibraryMods(await libraryMods(game), folderMods, files, ext);
+            var libMetas = await libraryMods(game);
+            await addLibraryMods(libMetas, folderMods, files, ext);
+            // A Mod Library mod's maps go with it when it's removed. Those
+            // saved with no pack are listed while removing (chooseMods), once
+            // the library's list says they're its.
+            var maps = await libraryMaps(game);
+            libMetas.forEach(function(meta) {
+              var got = maps[String(meta.lib)];
+              meta.mapKeys = got ? got.keys : [];
+              meta.mapBytes = got ? got.bytes : 0;
+            });
+            if (!(pickerWant && pickerWant.watch))
+              mapMods = libraryMapMods(game, maps, folderMods.filter(function(m) { return m.library; })
+                                                             .map(function(m) { return String(m.library.lib); }));
           }
           lap('finding mods');
           // Only the start window shows clashes, and watching has none.
@@ -9860,7 +9976,7 @@
         // Watching starts at once, with no start window: the match says
         // which mod it's played with, and the game gets onto it (mods.js).
         var picked = pickerWant && pickerWant.watch ? watchStartMods(folderMods, game) :
-          await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod);
+          await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod, mapMods);
         // The player went to choose a different folder, or closed the prompt.
         if (!picked) return;
         lap('start window');

@@ -278,6 +278,7 @@ export function makeIDB() {
                         stores: new Map(),
                         createObjectStore(n, opts) { this.stores.set(n, { keyPath: opts && opts.keyPath, data: new Map() }); },
                         transaction() { return makeTx(this); },
+                        close() {},
                     };
                     dbs.set(name, db);
                 }
