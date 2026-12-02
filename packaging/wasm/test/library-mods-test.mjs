@@ -114,8 +114,18 @@ function rowsOf(list) {
         tag: l.querySelector('.tag') ? l.querySelector('.tag').textContent : '',
         where: l.querySelector('.where').textContent,
         on: l.querySelector('input').checked,
-        remove: !!l.querySelector('button'),
     })), list);
+}
+// Remove mods: the line at the top, a tick on each row named, Remove, and
+// the last check, which takes no click in its first moments.
+async function removeVia(names) {
+    await page.locator('#mod-choice .mod-tools .remove-mods').click();
+    for (const name of names)
+        await page.locator('#mod-choice fieldset label', { hasText: name }).locator('input.remove-box').check();
+    await page.locator('#mod-choice .remove-go').click();
+    await page.waitForTimeout(700);
+    await page.locator('#mod-choice .remove-go').click();
+    await page.waitForFunction(() => !document.getElementById('picker').classList.contains('removing'));
 }
 const hidden = sel => page.evaluate(sel => document.querySelector('#mod-choice ' + sel).hidden, sel);
 const local = key => page.evaluate(key => localStorage.getItem(key), key);
@@ -147,16 +157,18 @@ test("the library's mods are mods of the folder, each in its own folder, read fr
     assert.deepEqual(r.saved, ['A Host', 'Other Host'], "the hosts' sets are listed apart, the same pack too");
 });
 
-test('they have their own list, unticked and tagged New the first time, with Remove', async () => {
+test('they have their own list, unticked and tagged New the first time, and Remove mods is there', async () => {
     assert.equal(await hidden('.folder-mods'), false);
     assert.equal(await hidden('.library-mods'), false);
     assert.equal(await hidden('.saved-mods'), false);
     assert.deepEqual(await rowsOf('.mod-list'), [
-        { name: 'MyMod', tag: 'New', where: 'In your game folder (MyMod), under 1 MB', on: true, remove: false },
+        { name: 'MyMod', tag: 'New', where: 'In your game folder (MyMod), under 1 MB', on: true },
     ]);
     const lib = await rowsOf('.library-list');
-    assert.deepEqual(lib.map(r => [r.name, r.tag, r.on, r.remove]),
-                     [['SBX-JK v3.1', 'New', false, true], ['JK Enhanced', 'New', false, true]]);
+    assert.deepEqual(lib.map(r => [r.name, r.tag, r.on]),
+                     [['SBX-JK v3.1', 'New', false], ['JK Enhanced', 'New', false]]);
+    assert.equal(await hidden('.mod-tools'), false);
+    assert.match(await page.locator('#mod-choice .mod-total').textContent(), /^5 mods here, under 1 MB$/);
     assert.equal(lib[0].where, 'By Tester, saved from the Mod Library, under 1 MB');
     assert.match(lib[1].where, /^Saved from the Mod Library, under 1 MB\. Graphics pack: only you see it/);
     assert.match(await page.locator('#mod-choice .library-about').textContent(),
@@ -204,11 +216,11 @@ test('a ticked graphics pack from the library goes to mods/ like the folder\'s',
     assert.equal(await local('jkdf2mp-library-mods-on-jk1'), '["634","705"]');
 });
 
-test('Remove forgets every copy saved of it, and it leaves the list', async () => {
+test('Remove mods forgets every copy saved of it, and it leaves the list', async () => {
     await openChooseMods();
     const before = await savedKeys();
     assert.equal(before.length, 5);
-    await page.locator('#mod-choice .library-list label', { hasText: 'SBX-JK v3.1' }).locator('button').click();
+    await removeVia(['SBX-JK v3.1']);
     await page.locator('#mod-choice .library-list label', { hasText: 'SBX-JK v3.1' }).waitFor({ state: 'detached' });
     assert.deepEqual(await savedKeys(), before.filter(k => !/^jk1\/sbx-jk v3\.[01]\//.test(k)),
                      "both copies, and not the host's set with the same pack");
@@ -218,7 +230,7 @@ test('Remove forgets every copy saved of it, and it leaves the list', async () =
     assert.equal(await local('jkdf2mp-library-mods-seen-jk1'), '["705"]');
 
     await openChooseMods();
-    await page.locator('#mod-choice .library-list label', { hasText: 'JK Enhanced' }).locator('button').click();
+    await removeVia(['JK Enhanced']);
     await page.waitForFunction(() => document.querySelector('#mod-choice .library-mods').hidden);
     assert.deepEqual((await start()).map(o => o.name), ['MyMod']);
 });

@@ -1399,16 +1399,52 @@
       #mod-choice fieldset:disabled label { cursor: default; }
       #mod-choice fieldset:disabled label:has(input:checked) { border-color: var(--teal-light); }
       #mod-choice .saved-about, #mod-choice .library-about { margin: 0 0 6px; }
-      #mod-choice .library-list button {
-        margin-left: auto;
-        padding: 2px 8px;
+      /* Remove mods (chooseMods' enterRemove): players gather mods they no
+         longer want to see here (Antonio, 2026-12-02). A line at the top
+         switches the window to picking mods to take out of this browser,
+         with red ticks of their own, then asks once more. Start and the
+         rest step aside meanwhile. */
+      #mod-choice .mod-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+        margin: 0 0 12px;
+        padding: 6px 10px;
+        border: 1px solid var(--teal-light);
+      }
+      #mod-choice .mod-tools .mod-total { flex: 1 1 auto; }
+      #mod-choice .mod-tools .text-button { white-space: nowrap; }
+      #mod-choice .remove-head { margin: 0 0 12px; padding: 7px 10px; border-left: 3px solid var(--bad); font-size: 14px; }
+      #mod-choice .mods-removed { margin: 2px 0 0; }
+      #mod-choice .mod-tools[hidden], #mod-choice .remove-head[hidden], #mod-choice .remove-bar[hidden],
+      #mod-choice .mods-removed[hidden], #mod-choice fieldset label[hidden] { display: none; }
+      #picker.removing #mod-choice .mod-all, #picker.removing #mod-choice .mod-tools,
+      #picker.removing #mod-choice .mod-news, #picker.removing #mod-choice .mod-clash,
+      #picker.removing #mod-choice .mods-about, #picker.removing #mod-choice .library-about,
+      #picker.removing #mod-choice .saved-about, #picker.removing #mod-choice .mods-removed,
+      #picker.removing #mod-choice > .picker-option, #picker.removing #mod-choice .keys-note,
+      #picker.removing #mod-choice .keep-folder, #picker.removing #mod-choice > .actions > .play,
+      #picker.removing #mod-choice .other-folder, #picker.removing #mod-choice label.none-row,
+      #picker.removing #mod-choice fieldset label > input:not(.remove-box) { display: none !important; }
+      #picker.removing #mod-choice fieldset label { border-style: dashed; border-color: var(--teal-light); }
+      #picker.removing #mod-choice fieldset label.to-remove { border: 1px solid #ff8080; background-color: rgba(160, 30, 30, 0.3); }
+      #picker.removing #mod-choice fieldset label.to-remove b { text-decoration: line-through; }
+      #mod-choice .remove-box { accent-color: #d33; }
+      #mod-choice .remove-bar { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 10px; align-items: center; }
+      #mod-choice .remove-sum { flex: 1 1 100%; margin: 0; font-size: 14px; }
+      #mod-choice .remove-sum .fine { display: block; margin-top: 2px; }
+      #mod-choice .remove-go, #mod-choice .remove-back {
+        padding: 7px 16px;
         border: 1px solid var(--teal-light);
         background: transparent;
-        color: var(--muted);
-        font: 12px Verdana, Geneva, sans-serif;
+        color: #fff;
+        font: 15px Verdana, Geneva, sans-serif;
         cursor: pointer;
       }
-      #mod-choice .library-list button:hover { color: #fff; border-color: var(--gold); }
+      #mod-choice .remove-go { border-color: #ff8080; background-color: #a01e1e; font-weight: bold; }
+      #mod-choice .remove-go:disabled { opacity: 0.5; cursor: default; }
+      #mod-choice .remove-back:disabled { opacity: 0.5; cursor: default; }
       #mod-choice .mod-count { margin-left: auto; color: var(--muted); font-size: 13px; }
       #mod-choice input { accent-color: var(--gold); }
       #mod-choice .where { display: block; color: var(--muted); font-size: 13px; }
@@ -4166,7 +4202,8 @@
                   <a href="#demo-room">free demo</a> needs no folder: its files come from this site.</li>
                 <li><b>You only pick the folder once.</b> This browser saves the files the game needs: about
                   250 MB for Jedi Knight, 500 MB for Mysteries of the Sith, plus mods. Added mods or maps? Pick
-                  the folder again. To save nothing, untick "Save the game files in this browser".</li>
+                  the folder again. To save nothing, untick "Save the game files in this browser". Mods you don't
+                  want any more come out with <b>Remove mods</b>, in the window before the game starts.</li>
                 <li>Your characters, controls and <a href="#screenshots">screenshots</a> are saved in this
                   browser too. <b>Clearing this site's data deletes them all, and the saved game files.</b>
                   Download the screenshots you want to keep.</li>
@@ -4265,10 +4302,15 @@
         <div id="mod-choice" hidden>
           <p class="mod-news" role="status" hidden></p>
           <div class="mods">
+            <p class="mod-tools" hidden><span class="fine mod-total"></span>
+              <button class="text-button remove-mods" type="button">Remove mods...</button></p>
+            <p class="remove-head" hidden>Tick the mods to take out of this browser. Nothing is deleted from your game
+              folder or the Mod Library.</p>
             <fieldset class="folder-mods">
               <legend>Mods to play with</legend>
               <label class="mod-all" hidden><input type="checkbox"><b>Select all</b><span class="mod-count"></span></label>
               <div class="mod-list"></div>
+              <p class="fine mods-removed" hidden><span></span> <button class="text-button" type="button"></button></p>
             </fieldset>
             <fieldset class="library-mods" hidden>
               <legend>From the Mod Library</legend>
@@ -4281,7 +4323,7 @@
               <div class="saved-list"></div>
             </fieldset>
             <p class="mod-clash" role="status" hidden></p>
-            <p class="fine">Mods start as you left them, and new ones in your folder start ticked. When two mods change the
+            <p class="fine mods-about">Mods start as you left them, and new ones in your folder start ticked. When two mods change the
               same file, the higher one wins. Players who join get your mods (never original game files), and
               if you join a game with different mods, the game restarts with those. Graphics packs (JK HD
               Models, JKE, JKR) are never sent: everyone keeps their own, in every game.</p>
@@ -4308,6 +4350,11 @@
           <div class="actions">
             <button class="play" type="button">Start</button>
             <label class="text-button other-folder" for="gamedir" tabindex="0" role="button" hidden>Check my folder for new mods and maps</label>
+            <div class="remove-bar" hidden>
+              <p class="remove-sum" role="status"><b></b><span class="fine"></span></p>
+              <button class="remove-go" type="button">Remove</button>
+              <button class="remove-back" type="button">Cancel</button>
+            </div>
           </div>
           <p class="keep-folder keep-offer" hidden><button class="text-button" type="button">Keep my mods and maps up to date</button>
             <span class="fine">Pick your game folder and this browser checks it for new ones at every start. If the
@@ -6646,7 +6693,55 @@
           return hit ? hit.file : null;
         }
 
-        return { info: info, index: index, load: load, save: save, forget: forget, file: file };
+        // Takes some saved files out, by their paths in the folder (any
+        // case): a mod the player removed. The rest stay as they were.
+        // Resolves to the bytes taken out.
+        async function forgetFiles(game, paths) {
+          var gone = {};
+          for (var p of paths) gone[p.toLowerCase()] = true;
+          var db = await open();
+          var tx = db.transaction(['meta', 'data'], 'readwrite');
+          var meta = tx.objectStore('meta'), data = tx.objectStore('data');
+          var freed = 0;
+          var get = meta.get(game);
+          get.onsuccess = function() {
+            var m = get.result;
+            if (!m) return;
+            if (m.list) {
+              var list = m.list.filter(function(e) {
+                if (!gone[e.path.toLowerCase()]) return true;
+                data.delete(dataKey(game, e.path));
+                freed += e.size;
+                return false;
+              });
+              if (list.length === m.list.length) return;
+              m.list = list;
+              m.files = list.length;
+              m.bytes = list.reduce(function(n, e) { return n + e.size; }, 0);
+              meta.put(m);
+              return;
+            }
+            // Saved the old way: every file in one record.
+            var whole = data.get(game);
+            whole.onsuccess = function() {
+              var saved = whole.result || [];
+              var kept = saved.filter(function(s) {
+                if (!gone[inFolder(s.path).toLowerCase()]) return true;
+                freed += s.file.size;
+                return false;
+              });
+              if (kept.length === saved.length) return;
+              data.put(kept, game);
+              m.files = kept.length;
+              m.bytes = kept.reduce(function(n, s) { return n + s.file.size; }, 0);
+              meta.put(m);
+            };
+          };
+          await done(tx);
+          return freed;
+        }
+
+        return { info: info, index: index, load: load, save: save, forget: forget, file: file, forgetFiles: forgetFiles };
       }
 
       // ---- A folder the browser keeps for the page (Chrome, Edge and
@@ -8102,8 +8197,9 @@
           return list.length === 1 ? kind + ' ' + list[0] :
                  list.length + ' ' + kind + 's (' + list.slice(0, 3).join(', ') + (list.length > 3 ? ', ...' : '') + ')';
         }
+        // Not the ones the player removed (removedMods), which aren't listed.
         function mods(state) {
-          return folderMods.filter(function(m, i) { return news.mods[i] === state; }).map(function(m) { return m.name; });
+          return folderMods.filter(function(m, i) { return !m.gone && news.mods[i] === state; }).map(function(m) { return m.name; });
         }
         var added = [], updated = [];
         if (news.maps.added.length) added.push(names('map', news.maps.added));
@@ -8433,12 +8529,23 @@
         return { clashes: clashes, contents: contents };
       }
 
-      // Mods saved from earlier games (mods.js keeps them), newest first. The
-      // Mod Library's (modlibrary.js), which carry its id (lib), are listed
-      // on their own (libraryMods).
+      // Mods saved from earlier games (mods.js keeps them), newest first, one
+      // for each pack, with the keys of every copy saved of it (keys: one
+      // per name it was hosted under), which Remove mods forgets. The Mod
+      // Library's (modlibrary.js), which carry its id (lib), are listed on
+      // their own (libraryMods).
       function storedMods(game) {
-        return storedModMetas(game).then(function(list) {
-          return list.filter(function(m) { return m.lib == null; });
+        return storedModMetas(game, true).then(function(list) {
+          var bySha = {}, out = [];
+          for (var m of list) {
+            if (m.lib != null) continue;
+            if (!bySha[m.sha256]) {
+              bySha[m.sha256] = Object.assign({}, m, { keys: [] });
+              out.push(bySha[m.sha256]);
+            }
+            bySha[m.sha256].keys.push(m.key);
+          }
+          return out;
         });
       }
 
@@ -8634,6 +8741,33 @@
         } catch (e) {}
       }
 
+      // The game folder's mods the player removed (Remove mods), per game, by
+      // modKey: they stay out of the start window and out of the saved files,
+      // also when the folder is chosen again, until brought back.
+      var MODS_REMOVED = 'jkdf2mp-mods-removed-';
+      function removedMods(game) {
+        try {
+          var keys = JSON.parse(localStorage.getItem(MODS_REMOVED + game) || '[]');
+          return Array.isArray(keys) ? keys.map(String) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      // Resolves to whether it's kept: without it the mod would come back.
+      function rememberModsRemoved(game, keys) {
+        try {
+          localStorage.setItem(MODS_REMOVED + game, JSON.stringify(keys));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Sizes of all the mods listed, like "1.3 GB" or "306 MB".
+      function storageSize(n) {
+        return n >= 1024 * 1048576 ? (n / (1024 * 1048576)).toFixed(1) + ' GB' : megabytes(n);
+      }
+
       function megabytes(n) {
         return n < 1048576 ? 'under 1 MB' : Math.round(n / 1048576) + ' MB';
       }
@@ -8653,7 +8787,18 @@
       // tags those mods. kept is onFolderPicked's. Once files are saved, the
       // browser can keep a folder to read at every start, where it lets the
       // page.
-      function chooseMods(folderMods, saved, clashes, game, fromBrowser, copyTime, news, kept) {
+      //
+      // Remove mods (Antonio, 2026-12-02: players gather mods they no longer
+      // want to see here) switches the window to picking mods to take out of
+      // this browser, then asks once more, naming them (enterRemove). A Mod
+      // Library mod or a host's set is deleted from the store mods.js keeps
+      // them in, every copy of it. A mod of the game folder can't be deleted
+      // from the folder, so removeFolderMod (onFolderPicked's) takes it out of
+      // the saved game files and keeps it out of this list from then on,
+      // also when the folder is chosen again (removedMods). Such a mod still
+      // in the folder (folderMods' .gone) is named in a line that brings it
+      // back.
+      function chooseMods(folderMods, saved, clashes, game, fromBrowser, copyTime, news, kept, removeFolderMod) {
         var leftOut = modsLeftOut(game);
         // The Mod Library's mods (addLibraryMods) have a list of their own.
         // Each starts unticked, but for those the player played with last
@@ -8669,22 +8814,31 @@
         var options = folderMods.map(function(m, i) {
           if (m.library) {
             var id = String(m.library.lib);
-            return { index: i, name: m.name, path: m.path, library: m.library, id: id,
+            return { index: i, name: m.name, path: m.path, library: m.library, id: id, bytes: m.bytes,
                      news: libSeen.indexOf(id) < 0 ? 'new' : null,
                      where: (m.library.author ? 'By ' + m.library.author + ', s' : 'S') +
                             'aved from the Mod Library, ' + sizeText(m) };
           }
-          return { index: i, name: m.name, path: m.path, key: modKey(m), news: news && news.mods[i],
+          // A mod removed before whose files were saved anyway is left out
+          // without a word (onFolderPicked takes them out again).
+          return { index: i, name: m.name, path: m.path, key: modKey(m), news: news && news.mods[i], bytes: m.bytes,
+                   gone: !!m.gone && !m.quiet, removed: !!m.gone && !!m.quiet,
                    where: (m.kept ? 'In your folder "' + kept.name + '", ' :
                            m.always ? 'In your game folder (' + m.from + "), so the original game always loads it, "
                                     : 'In your game folder (' + m.from + '), ') + sizeText(m) };
         });
-        var hasFolder = folderMods.some(function(m) { return !m.library; });
-        var hasLibrary = folderMods.some(function(m) { return m.library; });
         for (var s of saved) {
           options.push({ name: s.name, path: 'netmods/' + s.sha256.substring(0, 16), saved: true,
-                         where: megabytes(s.size) });
+                         keys: s.keys || [s.key], bytes: s.size, where: megabytes(s.size) });
         }
+        // In the list now: not removed, and not removed before.
+        function shown(o) {
+          return !o.removed && !o.gone;
+        }
+        function isFolder(o) {
+          return !o.saved && !o.library;
+        }
+        var hasFolder = options.some(function(o) { return isFolder(o) && shown(o); });
 
         var folderSet = modChoice.querySelector('.folder-mods');
         var libSet = modChoice.querySelector('.library-mods');
@@ -8693,16 +8847,24 @@
         var libList = modChoice.querySelector('.library-list');
         var savedList = modChoice.querySelector('.saved-list');
         var note = modChoice.querySelector('.mod-clash');
+        var tools = modChoice.querySelector('.mod-tools');
+        var removeHead = modChoice.querySelector('.remove-head');
+        var removeBar = modChoice.querySelector('.remove-bar');
+        var removeSum = removeBar.querySelector('.remove-sum');
+        var removeGo = removeBar.querySelector('.remove-go'), removeBack = removeBar.querySelector('.remove-back');
+        var goneLine = folderSet.querySelector('.mods-removed');
+        var newsLine = modChoice.querySelector('.mod-news');
         list.textContent = libList.textContent = savedList.textContent = '';
         folderSet.disabled = libSet.disabled = false;
-        folderSet.hidden = !hasFolder;
-        libSet.hidden = !hasLibrary;
+        picker.classList.remove('removing');
+        removeHead.hidden = removeBar.hidden = true;
+        removeGo.disabled = removeBack.disabled = false;
         libSet.querySelector('.library-about').textContent = "Mods you got in the game's Mod Library (on the main " +
           'menu), saved in this browser. ' + (hasFolder ? 'Tick one to play with it, on its own or with the mods above.'
                                                         : 'Tick one to play with it.');
-        savedSet.hidden = !saved.length;
         savedSet.querySelector('.saved-about').textContent = "Each is one host's mods, all together. " +
-          (folderMods.length ? 'Pick one to play it instead of the mods above.' : 'Pick one to play it.');
+          (hasFolder || options.some(function(o) { return o.library && shown(o); }) ?
+            'Pick one to play it instead of the mods above.' : 'Pick one to play it.');
         function row(parent, input, name, tagText, whereText) {
           var label = document.createElement('label');
           var text = document.createElement('span');
@@ -8730,57 +8892,33 @@
         none.value = '';
         none.checked = true;
         if (saved.length)
-          row(savedList, none, 'None', '', folderMods.length ? 'Play with the mods above' : 'Play without mods');
+          row(savedList, none, 'None', '', hasFolder ? 'Play with the mods above' : 'Play without mods').className = 'none-row';
         var inputs = options.map(function(o, i) {
           var input = document.createElement('input');
           input.type = o.saved ? 'radio' : 'checkbox';
           input.value = String(i);
           if (o.saved) input.name = 'saved-mod';
           else input.checked = o.library ? libOn.indexOf(o.id) >= 0 : leftOut.indexOf(o.key) < 0;
-          var label = row(o.saved ? savedList : o.library ? libList : list, input, o.name,
+          o.input = input;
+          if (!o.removed) {
+            o.label = row(o.saved ? savedList : o.library ? libList : list, input, o.name,
                           o.news && (o.news === 'new' ? 'New' : 'Updated'), o.where);
-          if (o.library) label.append(removeButton(o, input, label));
+            o.label.hidden = !!o.gone;
+          }
           return input;
         });
-
-        // Remove forgets a Mod Library mod saved in the browser (every copy
-        // of it). The Mod Library can get it again.
-        function removeButton(o, input, label) {
-          var button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = 'Remove';
-          button.title = 'Removes ' + o.name + ' from this browser. You can get it again in the Mod Library.';
-          button.onclick = async function(ev) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            button.disabled = true;
-            if (!(await forgetStoredMods(o.library.keys || [o.library.key]))) {
-              button.disabled = false;
-              button.title = "Couldn't remove it from this browser's storage. Try again.";
-              return;
-            }
-            o.removed = true;
-            input.checked = false;
-            label.remove();
-            rememberLibraryIds(LIBRARY_ON, game, libraryIds(LIBRARY_ON, game).filter(function(id) { return id !== o.id; }));
-            libSet.hidden = !options.some(function(x) { return x.library && !x.removed; });
-            update();
-            updateAll();
-          };
-          return button;
-        }
 
         // The saved set picked, if any.
         function pickedSaved() {
           for (var i = 0; i < options.length; i++) {
-            if (options[i].saved && inputs[i].checked) return options[i];
+            if (options[i].saved && shown(options[i]) && inputs[i].checked) return options[i];
           }
           return null;
         }
         function ticked() {
           var set = pickedSaved();
           if (set) return [set];
-          return options.filter(function(o, i) { return !o.saved && !o.removed && inputs[i].checked; });
+          return options.filter(function(o, i) { return !o.saved && shown(o) && inputs[i].checked; });
         }
         function update() {
           var on = ticked().filter(function(o) { return !o.saved; });
@@ -8805,17 +8943,20 @@
         // ticks them all. Shown for two or more.
         var all = modChoice.querySelector('.mod-all');
         var allBox = all.querySelector('input');
-        var mine = inputs.filter(function(input, i) { return !options[i].saved && !options[i].library; });
-        all.hidden = mine.length < 2;
+        function mine() {
+          return options.filter(function(o) { return isFolder(o) && shown(o); }).map(function(o) { return o.input; });
+        }
         function updateAll() {
-          var n = mine.filter(function(input) { return input.checked; }).length;
-          allBox.checked = n === mine.length;
-          allBox.indeterminate = n > 0 && n < mine.length;
+          var boxes = mine();
+          var n = boxes.filter(function(input) { return input.checked; }).length;
+          all.hidden = boxes.length < 2;
+          allBox.checked = n === boxes.length;
+          allBox.indeterminate = n > 0 && n < boxes.length;
           all.querySelector('.mod-count').textContent = folderSet.disabled ? 'Not used with a saved set' :
-            n + ' of ' + mine.length + ' ticked';
+            n + ' of ' + boxes.length + ' ticked';
         }
         allBox.onchange = function() {
-          mine.forEach(function(input) { input.checked = allBox.checked; });
+          mine().forEach(function(input) { input.checked = allBox.checked; });
           update();
           updateAll();
         };
@@ -8832,10 +8973,181 @@
           };
         });
         none.onchange = pick;
-        update();
-        updateAll();
 
-        var newsLine = modChoice.querySelector('.mod-news');
+        // ---- Remove mods.
+        function plural(n, one) {
+          return n + ' ' + one + (n === 1 ? '' : 's');
+        }
+        function bytesOf(list) {
+          return list.reduce(function(n, o) { return n + (o.bytes || 0); }, 0);
+        }
+        // "A, B and C", or the first five "and 3 more".
+        function namesOf(list) {
+          var names = list.map(function(o) { return o.name; });
+          if (names.length > 5) return names.slice(0, 5).join(', ') + ' and ' + (names.length - 5) + ' more';
+          return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        }
+        // What's listed, the line on removed mods still in the folder, and
+        // the title, as they are now.
+        function refresh() {
+          var here = options.filter(shown);
+          var back = options.filter(function(o) { return o.gone && !o.removed; });
+          folderSet.hidden = !options.some(function(o) { return isFolder(o) && shown(o); }) && !back.length;
+          libSet.hidden = !options.some(function(o) { return o.library && shown(o); });
+          savedSet.hidden = !options.some(function(o) { return o.saved && shown(o); });
+          tools.hidden = !here.length;
+          tools.querySelector('.mod-total').textContent = plural(here.length, 'mod') + ' here, ' + storageSize(bytesOf(here));
+          goneLine.hidden = !back.length;
+          goneLine.querySelector('span').textContent = back.length === 1 ?
+            'You removed ' + back[0].name + " from this list. It's still in your folder." :
+            'You removed ' + namesOf(back) + " from this list. They're still in your folder.";
+          goneLine.querySelector('button').textContent = back.length === 1 ? 'Show it again' : 'Show them again';
+          modChoice.querySelector('.mods').hidden = !here.length && !back.length;
+          if (!removing) pickerTitle.textContent = here.length ? 'Choose your mods' : 'Ready to play ' + GAME_NAMES[game];
+          update();
+          updateAll();
+        }
+        goneLine.querySelector('button').onclick = function() {
+          var back = options.filter(function(o) { return o.gone && !o.removed; });
+          var keys = back.map(function(o) { return o.key; });
+          rememberModsRemoved(game, removedMods(game).filter(function(k) { return keys.indexOf(k) < 0; }));
+          back.forEach(function(o) {
+            o.gone = folderMods[o.index].gone = false;
+            o.label.hidden = false;
+            o.input.checked = true;
+          });
+          refresh();
+        };
+
+        // While picking what to remove: { confirm, askedAt, busy }, or null.
+        var removing = null, over = false;
+        function toRemove() {
+          return options.filter(function(o) { return o.box && o.box.checked; });
+        }
+        function enterRemove() {
+          removing = { confirm: false, askedAt: 0, busy: false };
+          picker.classList.add('removing');
+          pickerTitle.textContent = 'Remove mods';
+          // A saved set picked greys the folder's mods: not while removing.
+          folderSet.disabled = libSet.disabled = false;
+          // Each row gets a box of its own, ahead of the one for playing, so
+          // a click on the row ticks it and the play ticks stay as they were.
+          options.filter(shown).forEach(function(o) {
+            var box = document.createElement('input');
+            box.type = 'checkbox';
+            box.className = 'remove-box';
+            box.onchange = sayRemove;
+            o.label.insertBefore(box, o.input);
+            o.box = box;
+          });
+          removeHead.hidden = removeBar.hidden = false;
+          sayRemove();
+          scroller.scrollTop = 0;
+          var first = options.find(function(o) { return o.box; });
+          if (first) first.box.focus({ preventScroll: true });
+        }
+        function exitRemove() {
+          options.forEach(function(o) {
+            if (o.box) o.box.remove();
+            o.box = null;
+            if (o.label) o.label.classList.remove('to-remove');
+          });
+          removing = null;
+          picker.classList.remove('removing');
+          removeHead.hidden = removeBar.hidden = true;
+          removeGo.disabled = removeBack.disabled = false;
+          folderSet.disabled = libSet.disabled = !!pickedSaved();
+          refresh();
+          // The bar's buttons have gone: the keyboard goes on from Start.
+          start.focus({ preventScroll: true });
+        }
+        // The bar at the bottom: how many are ticked, or the last check.
+        function sayRemove() {
+          var list = toRemove();
+          options.forEach(function(o) { if (o.box) o.label.classList.toggle('to-remove', o.box.checked); });
+          var b = removeSum.querySelector('b'), fine = removeSum.querySelector('.fine');
+          if (removing.confirm) {
+            b.textContent = 'Remove ' + plural(list.length, 'mod') + ' (' + storageSize(bytesOf(list)) + ') from this browser?';
+            var why = [namesOf(list) + '.'];
+            if (list.some(function(o) { return o.library; }))
+              why.push("The game's Mod Library can save " + (list.length === 1 ? 'it' : 'those') + ' again.');
+            if (list.some(function(o) { return o.saved; }))
+              why.push("A host's mods come back if you join a game with them.");
+            if (list.some(isFolder))
+              why.push('Your game folder keeps its mods, and they stay out of this list.');
+            fine.textContent = why.join(' ');
+            removeGo.textContent = list.length === 1 ? 'Yes, remove it' : 'Yes, remove them';
+            removeBack.textContent = 'Back';
+            return;
+          }
+          b.textContent = list.length ? plural(list.length, 'mod') + ' ticked, ' + storageSize(bytesOf(list)) : 'None ticked yet';
+          fine.textContent = '';
+          removeGo.textContent = list.length ? 'Remove ' + plural(list.length, 'mod') : 'Remove';
+          removeGo.disabled = !list.length;
+          removeBack.textContent = 'Cancel';
+        }
+        tools.querySelector('.remove-mods').onclick = enterRemove;
+        removeGo.onclick = async function() {
+          if (!removing || removing.busy) return;
+          if (!removing.confirm) {
+            removing.confirm = true;
+            // A double click on Remove doesn't answer the question too.
+            removing.askedAt = performance.now();
+            options.forEach(function(o) { if (o.box) o.box.disabled = true; });
+            sayRemove();
+            return;
+          }
+          if (performance.now() - removing.askedAt < 600) return;
+          removing.busy = true;
+          removeGo.disabled = removeBack.disabled = true;
+          removeSum.querySelector('b').textContent = 'Removing...';
+          var list = toRemove(), gone = [], failed = [];
+          for (var o of list) {
+            var ok = false;
+            try {
+              ok = o.library ? await forgetStoredMods(o.library.keys || [o.library.key]) :
+                   o.saved ? await forgetStoredMods(o.keys) :
+                   !!removeFolderMod && await removeFolderMod(o.index);
+            } catch (err) {
+              console.warn('OpenJKDF2: could not remove the mod ' + o.name + ' (' + err + ')');
+            }
+            (ok ? gone : failed).push(o);
+          }
+          if (over) return;
+          for (var o of gone) {
+            o.removed = true;
+            o.input.checked = false;
+            o.label.remove();
+          }
+          var libGone = gone.filter(function(o) { return o.library; }).map(function(o) { return o.id; });
+          if (libGone.length)
+            rememberLibraryIds(LIBRARY_ON, game, libraryIds(LIBRARY_ON, game).filter(function(id) { return libGone.indexOf(id) < 0; }));
+          if (!pickedSaved()) none.checked = true;
+          exitRemove();
+          newsLine.textContent = (gone.length ? 'Removed ' + plural(gone.length, 'mod') + ' (' + storageSize(bytesOf(gone)) +
+                                                ') from this browser.' : '') +
+                                 (failed.length ? (gone.length ? ' ' : '') + "Couldn't remove " + namesOf(failed) + '. Try again.' : '');
+          newsLine.hidden = false;
+          scroller.scrollTop = 0;
+        };
+        removeBack.onclick = function() {
+          if (!removing || removing.busy) return;
+          if (!removing.confirm) {
+            exitRemove();
+            return;
+          }
+          removing.confirm = false;
+          options.forEach(function(o) { if (o.box) o.box.disabled = false; });
+          sayRemove();
+        };
+        // Esc while removing steps back, rather than closing the window.
+        function cancelled(ev) {
+          if (!removing) return;
+          ev.preventDefault();
+          removeBack.onclick();
+        }
+        picker.addEventListener('cancel', cancelled);
+
         var text = news ? newsText(news, folderMods, copyTime) :
           fromBrowser && copyTime ? 'Using your ' + GAME_NAMES[game] + ' files saved ' + savedDay(copyTime) + '.' : '';
         if (kept && kept.failed)
@@ -8861,8 +9173,7 @@
         }
         showKept();
 
-        pickerTitle.textContent = options.length ? 'Choose your mods' : 'Ready to play ' + GAME_NAMES[game];
-        modChoice.querySelector('.mods').hidden = !options.length;
+        refresh();
         picker.querySelectorAll('.picker-intro').forEach(function(e) { e.hidden = true; });
         showPickerResult('');
         modChoice.hidden = false;
@@ -8887,11 +9198,15 @@
           start.focus({ preventScroll: true });
         }
         return new Promise(function(resolve) {
-          var keep = keepOffer.querySelector('button'), stop = keepOn.querySelector('button'), over = false;
+          var keep = keepOffer.querySelector('button'), stop = keepOn.querySelector('button');
           function done() {
             over = true;
             start.onclick = otherFolder.onclick = keep.onclick = stop.onclick = null;
+            removeGo.onclick = removeBack.onclick = goneLine.querySelector('button').onclick = null;
+            tools.querySelector('.remove-mods').onclick = null;
             picker.removeEventListener('close', closed);
+            picker.removeEventListener('cancel', cancelled);
+            picker.classList.remove('removing');
             modChoice.hidden = true;
             picker.style.margin = picker.style.maxHeight = scroller.style.scrollbarGutter = '';
           }
@@ -8921,18 +9236,20 @@
             showPickerResult('');
           };
           start.onclick = function() {
+            if (removing) return;
             done();
             // A saved set says nothing about the folder's mods, and nor does
             // a folder without any.
-            if (hasFolder && !pickedSaved())
-              rememberModsLeftOut(game, options.filter(function(o, i) { return !o.saved && !o.library && !inputs[i].checked; })
+            var mineNow = options.filter(function(o) { return isFolder(o) && shown(o); });
+            if (mineNow.length && !pickedSaved())
+              rememberModsLeftOut(game, mineNow.filter(function(o) { return !o.input.checked; })
                                                .map(function(o) { return o.key; }));
-            if (hasLibrary) {
-              var shown = options.filter(function(o) { return o.library && !o.removed; });
+            var libShown = options.filter(function(o) { return o.library && shown(o); });
+            if (options.some(function(o) { return o.library; })) {
               if (!pickedSaved())
-                rememberLibraryIds(LIBRARY_ON, game, shown.filter(function(o) { return inputs[o.index].checked; })
-                                                          .map(function(o) { return o.id; }));
-              rememberLibraryIds(LIBRARY_SEEN, game, shown.map(function(o) { return o.id; }));
+                rememberLibraryIds(LIBRARY_ON, game, libShown.filter(function(o) { return o.input.checked; })
+                                                             .map(function(o) { return o.id; }));
+              rememberLibraryIds(LIBRARY_SEEN, game, libShown.map(function(o) { return o.id; }));
             }
             resolve(ticked());
           };
@@ -8945,7 +9262,7 @@
         var leftOut = modsLeftOut(game);
         var on = [];
         folderMods.forEach(function(m, i) {
-          if (m.optional && !m.library && leftOut.indexOf(modKey(m)) < 0)
+          if (m.optional && !m.library && !m.gone && leftOut.indexOf(modKey(m)) < 0)
             on.push({ index: i, name: m.name, path: m.path, key: modKey(m) });
         });
         return on;
@@ -9469,6 +9786,57 @@
             var mine = !m.library && kept && (extras || kept.seen) ? files.filter(function(e) { return e.mod === i; }) : [];
             m.kept = mine.length > 0 && mine.every(fromKept);
           });
+          // The mods the player removed before (Remove mods, removedMods)
+          // stay out of the list, and out of the files read and saved
+          // (unused, below). One still in the folder gets a line in the list
+          // to bring it back. One only in the saved files, which happens when
+          // taking it out of them failed, is taken out again.
+          var removedKeys = removedMods(game);
+          folderMods.forEach(function(m, i) {
+            if (m.library || removedKeys.indexOf(modKey(m)) < 0) return;
+            m.gone = true;
+            m.quiet = fromBrowser && !m.kept;
+            if (m.quiet) forgetModFiles(i);
+          });
+        }
+        // The files of a mod of the folder saved in the browser, by their
+        // paths in the folder: a zipped mod's zip once every mod in it is
+        // removed.
+        function savedPathsOf(i) {
+          var users = new Map();
+          for (var e of files) {
+            var src = e.zip || e.file;
+            if (!users.has(src)) users.set(src, []);
+            users.get(src).push(e.mod);
+          }
+          var paths = [];
+          users.forEach(function(mods, src) {
+            var rel = src.webkitRelativePath;
+            if (!rel || mods.indexOf(i) < 0) return;
+            if (mods.every(function(m) { return m !== undefined && folderMods[m].gone; }))
+              paths.push(rel.substring(rel.indexOf('/') + 1));
+          });
+          return paths;
+        }
+        function forgetModFiles(i) {
+          if (!gameFiles) return Promise.resolve(0);
+          return gameFiles.forgetFiles(game, savedPathsOf(i)).catch(function(err) {
+            console.warn('OpenJKDF2: could not take ' + folderMods[i].name + ' out of the saved game files (' + err + ')');
+            return 0;
+          });
+        }
+        // Remove mods for a mod of the folder (chooseMods): kept out from
+        // now on, and out of the saved files. Resolves to whether it's kept
+        // out, which is what keeps it from coming back.
+        async function removeFolderMod(i) {
+          var keys = removedMods(game), key = modKey(folderMods[i]);
+          if (keys.indexOf(key) < 0) keys.push(key);
+          if (!rememberModsRemoved(game, keys)) return false;
+          folderMods[i].gone = true;
+          var freed = await forgetModFiles(i);
+          console.log('OpenJKDF2: removed the mod ' + folderMods[i].name + ' from this list' +
+                      (freed ? ', and ' + megabytes(freed) + ' of it from the saved game files' : ''));
+          return true;
         }
         // Started from the files saved in the browser: when they were saved.
         // The folder chosen again with files saved, or read from where it's
@@ -9492,7 +9860,7 @@
         // Watching starts at once, with no start window: the match says
         // which mod it's played with, and the game gets onto it (mods.js).
         var picked = pickerWant && pickerWant.watch ? watchStartMods(folderMods, game) :
-          await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept);
+          await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod);
         // The player went to choose a different folder, or closed the prompt.
         if (!picked) return;
         lap('start window');
@@ -9502,9 +9870,10 @@
         showPickerProgress(loadingText + '...', 0);
         // The Mod Library's mods left unticked aren't read into the tab:
         // they stay saved in the browser, where mods.js finds one by its
-        // fingerprint when a host plays it.
+        // fingerprint when a host plays it. Nor are the folder's mods the
+        // player removed (.gone), which aren't saved again either.
         var unused = folderMods.map(function(m, i) {
-          return !!m.library && !picked.some(function(o) { return !o.saved && o.index === i; });
+          return (!!m.library || !!m.gone) && !picked.some(function(o) { return !o.saved && o.index === i; });
         });
         if (unused.indexOf(true) >= 0) {
           files = files.filter(function(e) { return e.mod === undefined || !unused[e.mod]; });
