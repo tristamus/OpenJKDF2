@@ -274,6 +274,15 @@ void sithCamera_Update(SithCamera *pCamera)
 
                 if ( focusThing->moveType == SITH_MT_PHYSICS )
                 {
+#ifdef QOL_IMPROVEMENTS
+                    // Added: Setup > Gameplay "Disable Strafe Camera Tilt" keeps the
+                    // view level. The tilt only rolls the view about its forward
+                    // axis (the centre of the screen stays where shots go), so aim,
+                    // movement and what other players see are the same either way.
+                    if (jkPlayer_bDisableStrafeTilt)
+                        v76.z = 0.0;
+                    else
+#endif
                     v76.z = rdMath_clampf(5.0 * rdVector_Dot3(&focusThing->orient.rvec, &focusThing->physicsParams.vel), -8.0, 8.0); 
                 }
 
