@@ -165,6 +165,21 @@ static void test_flick_first_frame_big(void)
     CHECK(r.usedX == r.givenX, "a hard flick: all of it used");
 }
 
+// A hard flick at 7 frames a second (a slow computer, or a headless browser
+// running the demo): held a frame, then kept.
+static void test_flick_slow_frames(void)
+{
+    Run r;
+
+    start(&r);
+    frames(&r, 10, 135, 2, 0);
+    frame(&r, 135, 200, 0);
+    frame(&r, 135, 200, 0);
+    frame(&r, 135, 100, 0);
+    frames(&r, 3, 135, 0, 0);
+    CHECK(r.leftOut == 0 && r.usedX == r.givenX, "a flick at 7 fps: all used (left out %d)", r.leftOut);
+}
+
 // A short flick at 60 frames a second: one big frame, one smaller, then little.
 static void test_short_flick_60(void)
 {
@@ -258,6 +273,7 @@ int main(void)
     test_flick_from_rest(4, 2);
     test_flick_first_frame_big();
     test_short_flick_60();
+    test_flick_slow_frames();
     test_fast_steady();
     test_double_reads();
     test_stall();

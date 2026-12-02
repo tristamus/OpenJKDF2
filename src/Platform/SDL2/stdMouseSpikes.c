@@ -21,13 +21,17 @@
 // speed or more, as it does through a real flick, the held movement was real
 // and is put back, a frame late. If not, it was a jump, and is left out. A
 // speed is a frame's movement over the frame's time, so the frame after a
-// stall, which holds the whole stall's movement, isn't taken for a jump.
+// stall, which holds the whole stall's movement, isn't taken for a jump. The
+// game reads the mouse every frame, moving or not, so the frames after a held
+// movement come whatever the frame rate (a headless browser on beta ran the
+// demo at 7 frames a second: a first try that also asked for them within
+// 100 ms left out a real flick there), and a hand that stops after it, or
+// moves again only after a pause, is slow over that time.
 #define STDMOUSESPIKES_FRACTION (0.15f)
 #define STDMOUSESPIKES_MIN_PX (40)
 #define STDMOUSESPIKES_RATIO (6.0f)
 #define STDMOUSESPIKES_RECENT_MS (50)
 #define STDMOUSESPIKES_FOLLOW_MS (6)
-#define STDMOUSESPIKES_SETTLE_MS (100)
 #define STDMOUSESPIKES_KEEP_SHARE (0.25f)
 
 void stdMouseSpikes_Reset(stdMouseSpikes* pSpikes)
@@ -76,8 +80,7 @@ int stdMouseSpikes_Filter(stdMouseSpikes* pSpikes, int* pX, int* pY, uint32_t no
         if (elapsed < STDMOUSESPIKES_FOLLOW_MS)
             return STDMOUSESPIKES_PASSED;
         followSpeed = stdMouseSpikes_Len(pSpikes->followX, pSpikes->followY) / stdMouseSpikes_Ms((int)elapsed);
-        bKeep = elapsed <= STDMOUSESPIKES_SETTLE_MS
-                && followSpeed >= pSpikes->heldSpeed * STDMOUSESPIKES_KEEP_SHARE
+        bKeep = followSpeed >= pSpikes->heldSpeed * STDMOUSESPIKES_KEEP_SHARE
                 && (float)pSpikes->followX * (float)pSpikes->heldX + (float)pSpikes->followY * (float)pSpikes->heldY > 0.0f;
         pSpikes->bHeld = 0;
         if (pReport)
