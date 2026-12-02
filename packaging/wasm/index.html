@@ -1292,6 +1292,72 @@
       #picker .saved-files { padding: 8px 10px; border: 1px solid var(--gold); }
       #picker .saved-files.gone { border-color: var(--bad); color: var(--bad); font-weight: bold; }
       #picker.checking .picker-intro { display: none; }
+      /* Play JKDF2 with game files saved in the browser: a card for each
+         game, the one played last first, so either starts with one click
+         (Antonio picked this, 2026-12-02: it started only the game saved
+         last). A game without files saved gets a card to choose its
+         folder. The folder prompt's explanation is for the first time. */
+      #picker:not(.games-view) #saved-games, #picker:not(.games-view) .games-trust { display: none; }
+      #picker.games-view .folder-intro, #picker.games-view #play-saved,
+      #picker.games-view .actions.picker-intro > label.play { display: none; }
+      #picker .game-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 12px; }
+      #picker .game-card {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        border: 1px solid var(--gold);
+        background-color: var(--teal);
+      }
+      #picker .game-card .pic {
+        position: relative;
+        height: 108px;
+        border-bottom: 1px solid #000;
+        background: #000 50% 50% / cover no-repeat;
+      }
+      #picker .game-card[data-game=jk1] .pic {
+        background-image: url("rooms/nar-shaddaa.df7543fa.webp");
+        background-position: 50% 35%;
+      }
+      #picker .game-card[data-game=mots] .pic {
+        background-image: url("rooms/sith-asteroid.b6474833.jpg");
+        background-position: 50% 55%;
+      }
+      #picker .game-card .last {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        padding: 0 5px;
+        border: 1px solid var(--gold);
+        background-color: rgba(0, 30, 30, 0.85);
+        color: var(--gold);
+        font: bold 10px/15px Verdana, Geneva, sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      #picker .game-card .info { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; padding: 8px 10px 10px; }
+      #picker .game-card h2 { margin: 0 0 2px; color: var(--gold); font: bold 16px Verdana, Geneva, sans-serif; }
+      #picker .game-card p { margin: 0 0 8px; overflow-wrap: anywhere; }
+      #picker .game-card .go { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+      #picker .game-card .go .play { flex: 1 1 auto; padding: 7px 14px; font-size: 17px; text-align: center; }
+      #picker .game-card .go label.play.second { padding: 7px 12px; }
+      #picker .game-card.empty { border: 1px dashed var(--teal-light); background-color: transparent; }
+      #picker .game-card.empty .pic { filter: grayscale(1) brightness(0.45); }
+      #picker .game-card.empty h2 { color: #fff; }
+      #picker .games-more { margin: 0 0 4px; }
+      #picker .games-trust { margin: 14px 0 0; }
+      @media (max-width: 600px), (max-height: 600px) {
+        #picker .game-cards { grid-template-columns: 1fr; }
+        #picker .game-card { flex-direction: row; }
+        #picker .game-card .pic {
+          flex: none;
+          width: 96px;
+          height: auto;
+          min-height: 104px;
+          border-bottom: 0;
+          border-right: 1px solid #000;
+        }
+        #picker .game-card .last { display: none; }
+      }
       #picker .cancel {
         padding: 7px 14px;
         border: 2px outset #9cc;
@@ -3012,6 +3078,7 @@
       }
       .style-2001 #picker::backdrop, .style-2001 #room::backdrop, .style-2001 #watch::backdrop { background-color: rgba(0, 25, 45, 0.6); }
       .style-2001 #picker .promises b, .style-2001 .gfx-notice h2, .style-2001 dialog.SDL3_messagebox h1 { color: #fff; }
+      .style-2001 #picker .game-card .last { background-color: rgba(0, 38, 67, 0.85); }
       .style-2001 .gfx-notice { border-left-color: var(--orange-light); }
       .style-2001 #room :focus-visible, .style-2001 #watch :focus-visible { outline-color: var(--frame); }
       .style-2001 .room-toolbar [data-act=host] circle { fill: var(--tab); stroke: var(--teal-dark); }
@@ -4163,15 +4230,20 @@
         <p class="picker-intro embed-only" id="picker-embed">Before you can watch matches, the game needs your own
           copy of <span class="embed-game">Jedi Knight</span>. Choose your game folder once: with "Save the game files
           in this browser" ticked, matches show here straight away from then on.</p>
-        <p class="picker-intro">Choose the folder where <span id="picker-game">Jedi Knight: Dark Forces II (or Mysteries
+        <div class="picker-intro" id="saved-games">
+          <div class="game-cards"></div>
+          <p class="fine games-more">Added mods or maps since? <label class="text-button" for="gamedir" tabindex="0"
+            role="button">Choose the game folder again</label></p>
+        </div>
+        <p class="picker-intro folder-intro">Choose the folder where <span id="picker-game">Jedi Knight: Dark Forces II (or Mysteries
           of the Sith)</span> is installed, the one with <code>episode</code> and <code>resource</code> inside.</p>
-        <ul class="promises picker-intro">
+        <ul class="promises picker-intro folder-intro">
           <li><b>Your game stays on your computer.</b> It's read in this tab, not uploaded. Only custom maps
             and mods you host go to players who lack them. Original game files are never sent.</li>
           <li><b>It checks that you have your own copy.</b> This site has none of the full game's files, so it
             runs from yours.</li>
         </ul>
-        <p class="fine picker-intro">If your browser says "upload", that's just its word for letting this page read
+        <p class="fine picker-intro folder-intro">If your browser says "upload", that's just its word for letting this page read
           the folder. Choose Upload to continue.</p>
         <section class="gfx-notice picker-intro" id="picker-gfx" role="alert" hidden></section>
         <section class="gfx-notice jit-notice picker-intro" id="picker-jit" role="status" hidden></section>
@@ -4187,6 +4259,8 @@
           <span>Save the game files in this browser <span class="fine">Next time, play without choosing the folder.
             Keeps only what the game uses: about 250 MB for Jedi Knight or 500 MB for Mysteries of the Sith, plus
             your mods.</span></span></label>
+        <p class="fine picker-intro games-trust">Your game stays on this device. Only maps and mods you host are ever
+          sent, never original game files.</p>
         <input type="file" id="gamedir" webkitdirectory multiple>
         <div id="mod-choice" hidden>
           <p class="mod-news" role="status" hidden></p>
@@ -6920,6 +6994,7 @@
       // if there are some, instead of asking for the folder (folderOnly asks).
       function openPicker(want, folderOnly) {
         pickerWant = want && GAME_NAMES[want.game] ? want : null;
+        picker.classList.remove('games-view');
         pickerTitle.textContent = pickerWant ? 'Pick your ' + GAME_NAMES[pickerWant.game] + ' folder' :
                                                'Pick your game folder';
         document.getElementById('picker-game').textContent = !pickerWant ?
@@ -6951,8 +7026,11 @@
         if (!picker.open) picker.showModal();
         chooseButton.focus();
         var start = !problem && !folderOnly && !!pickerWant && !!gameFiles && savedKnown[pickerWant.game] !== false;
+        // Play JKDF2 shows a card for each saved game (showGames) once the
+        // browser says which there are.
+        var games = !problem && !pickerWant && !!gameFiles && (savedKnown.jk1 !== false || savedKnown.mots !== false);
         // Blank while the browser looks, rather than the folder prompt flashing by.
-        picker.classList.toggle('checking', start);
+        picker.classList.toggle('checking', start || games);
         if (start) pickerTitle.textContent = 'Starting ' + GAME_NAMES[pickerWant.game];
         if (problem) hideSaved();
         else offerSaved(pickerWant, start);
@@ -9543,6 +9621,7 @@
         picker.close();
         hideZone();
         loadEngine(false);
+        notePlayed(game);
         if (toSave) saveForNextTime(game, toSave);
       }
 
@@ -9553,6 +9632,7 @@
       function whilePicking(picked, game) {
         chooseButton.setAttribute('aria-disabled', 'true');
         playSaved.disabled = true;
+        gamesBusy(true);
         picked.catch(function(err) {
           if (!game) {
             showPickerResult("Could not read that folder: " + err, true);
@@ -9573,6 +9653,7 @@
           readingFolder = false;
           chooseButton.removeAttribute('aria-disabled');
           playSaved.disabled = false;
+          gamesBusy(false);
         });
       }
 
@@ -9888,6 +9969,9 @@
         savedGame = null;
         savedNote.hidden = playSaved.hidden = true;
         chooseButton.classList.remove('second');
+        picker.classList.remove('games-view');
+        shownGames = [];
+        savedGames.querySelector('.game-cards').textContent = '';
       }
 
       // canRemove: about files that are there, which can be removed.
@@ -9919,7 +10003,12 @@
         if (start && found.length) startSaved(found[0].game);
         else if (start) pickerTitle.textContent = 'Pick your ' + GAME_NAMES[want.game] + ' folder';
         picker.classList.remove('checking');
+        if (!found.length && !want && !start && !readingFolder) chooseButton.focus();
         if (!found.length || start || picker.querySelector('.actions.picker-intro').hidden) return;
+        if (!want) {
+          showGames(found);
+          return;
+        }
         var info = found.sort(function(a, b) { return b.time - a.time; })[0];
         savedGame = info.game;
         var keep = keptFolder[info.game];
@@ -9968,6 +10057,136 @@
       playSaved.addEventListener('click', function() {
         if (savedGame) startSaved(savedGame);
       });
+
+      // ---- Play JKDF2 with files saved: a card for each game, so a player
+      // with both starts either with one click (Antonio, 2026-12-02: it
+      // offered only the game saved last, and the other meant choosing its
+      // folder again). The game played last comes first, then by when they
+      // were saved; a game without files saved gets a card to choose its
+      // folder. Rooms start their own game, as before (offerSaved).
+      var savedGames = document.getElementById('saved-games');
+      var shownGames = [];  // what's saved for each game shown, as gameFiles.info has it
+      var PLAYED_SETTING = 'jkdf2mp-last-played';
+
+      // When each game last started in this browser: { jk1: time, mots: time }.
+      function lastPlayed() {
+        try {
+          var played = JSON.parse(localStorage.getItem(PLAYED_SETTING));
+          return played && typeof played === 'object' ? played : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function notePlayed(game) {
+        try {
+          var played = lastPlayed();
+          played[game] = Date.now();
+          localStorage.setItem(PLAYED_SETTING, JSON.stringify(played));
+        } catch (e) {}
+      }
+
+      // The labels stand in for the hidden file input, so the keyboard presses them too.
+      function pressWithKeys(label) {
+        label.addEventListener('keydown', function(ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            label.click();
+          }
+        });
+      }
+      pressWithKeys(savedGames.querySelector('.games-more label'));
+
+      function gamesBusy(busy) {
+        savedGames.querySelectorAll('button').forEach(function(b) { b.disabled = busy; });
+        savedGames.querySelectorAll('label').forEach(function(l) {
+          if (busy) l.setAttribute('aria-disabled', 'true');
+          else l.removeAttribute('aria-disabled');
+        });
+      }
+
+      function gameCard(game, info, last) {
+        function make(tag, cls, text) {
+          var e = document.createElement(tag);
+          if (cls) e.className = cls;
+          if (text) e.textContent = text;
+          return e;
+        }
+        var card = make('article', 'game-card' + (info ? '' : ' empty'));
+        card.dataset.game = game;
+        var pic = make('div', 'pic');
+        pic.setAttribute('aria-hidden', 'true');
+        if (last) pic.appendChild(make('span', 'last', 'Last played'));
+        var about = make('div', 'info');
+        about.appendChild(make('h2', '', GAME_NAMES[game]));
+        about.appendChild(make('p', 'fine', info ? 'Saved ' + savedDay(info.time) + ' \u00b7 ' + megabytes(info.bytes) :
+                                                    'Not saved in this browser yet'));
+        var keep = info && keptFolder[game];
+        if (keep) about.appendChild(make('p', 'fine', 'Checks your folder "' + keep.name + '" for new mods and maps'));
+        var go = make('div', 'go');
+        if (info) {
+          var play = make('button', 'play', 'Play');
+          play.type = 'button';
+          play.setAttribute('aria-label', 'Play ' + GAME_NAMES[game]);
+          play.addEventListener('click', function() { startSaved(game); });
+          var remove = make('button', 'text-button', 'Remove');
+          remove.type = 'button';
+          remove.setAttribute('aria-label', 'Remove the ' + GAME_NAMES[game] + ' files saved in this browser');
+          remove.addEventListener('click', function() { removeGame(game); });
+          go.appendChild(play);
+          go.appendChild(remove);
+        } else {
+          var choose = make('label', 'play second', 'Choose its folder');
+          choose.htmlFor = 'gamedir';
+          choose.tabIndex = 0;
+          choose.setAttribute('role', 'button');
+          choose.setAttribute('aria-label', 'Choose your ' + GAME_NAMES[game] + ' folder');
+          pressWithKeys(choose);
+          go.appendChild(choose);
+        }
+        about.appendChild(go);
+        card.appendChild(pic);
+        card.appendChild(about);
+        return card;
+      }
+
+      // found: gameFiles.info of each game with files saved.
+      function showGames(found) {
+        var played = lastPlayed();
+        function when(info) { return played[info.game] || info.time || 0; }
+        shownGames = found.slice().sort(function(a, b) { return when(b) - when(a); });
+        savedGame = null;
+        playSaved.hidden = true;
+        // A note that saved files couldn't be found (whilePicking) stays.
+        if (!savedNote.classList.contains('gone')) savedNote.hidden = true;
+        picker.classList.add('games-view');
+        pickerTitle.textContent = 'Choose your game';
+        var cards = savedGames.querySelector('.game-cards');
+        cards.textContent = '';
+        var order = shownGames.map(function(info) { return info.game; });
+        ['jk1', 'mots'].forEach(function(game) { if (order.indexOf(game) < 0) order.push(game); });
+        order.forEach(function(game, i) {
+          var info = shownGames.find(function(s) { return s.game === game; });
+          cards.appendChild(gameCard(game, info, i === 0 && shownGames.length > 1 && !!played[game]));
+        });
+        // With a kept folder, new mods and maps are found at every start.
+        savedGames.querySelector('.games-more').hidden = shownGames.every(function(info) { return keptFolder[info.game]; });
+        var first = cards.querySelector('button.play');
+        if (first) first.focus();
+      }
+
+      function removeGame(game) {
+        if (readingFolder) return;
+        forgetSaved(game, true);
+        var left = shownGames.filter(function(info) { return info.game !== game; });
+        if (left.length) {
+          showGames(left);
+          return;
+        }
+        hideSaved();
+        pickerTitle.textContent = 'Pick your game folder';
+        chooseButton.focus();
+      }
 
       savedNote.querySelector('button').addEventListener('click', function() {
         if (!savedGame) return;
