@@ -203,6 +203,27 @@ test('~ and ` type into chat instead of opening the console', () => {
     assert.equal(toggles({ key: 'VK_OEM_3', chat: 1, multi: 0 }), false);
 });
 
+// Closing the console with ` (Scores by default) also brought up the
+// scoreboard: the game read that press, and the key still held, once the
+// console was gone. The key that opens or closes the console is now left out
+// of the game's keys until it's let go.
+test('the key that opens or closes the console is not also a game key', () => {
+    const windowC = read('src/Win95/Window.c');
+    const keyDown = windowC.substring(windowC.lastIndexOf('case SDL_EVENT_KEY_DOWN:'), windowC.indexOf('case SDL_EVENT_KEY_UP:'));
+    const before = windowC.substring(0, windowC.lastIndexOf('case SDL_EVENT_KEY_DOWN:'));
+    assert.ok(before.lastIndexOf('int bConsoleWasOpen = jkQuakeConsole_bOpen;') > before.lastIndexOf('while (SDL_PollEvent(&event))'),
+              'the console\'s state is taken before each event');
+    assert.match(keyDown.replace(/\s+/g, ' '),
+                 /if \(jkQuakeConsole_bOpen != bConsoleWasOpen\) stdControl_IgnoreKeyUntilReleased\(event\.key\.scancode\); #ifdef ARCH_WASM (\/\/[^\n]*?)*\s*else if \(!event\.key\.repeat\) stdControl_LatchSDLKeydown\(event\.key\.scancode\);/,
+                 'that key is set aside, and not kept for the game\'s next read');
+    const fn = stdControlC.substring(stdControlC.indexOf('void stdControl_IgnoreKeyUntilReleased(int scancode)'));
+    const body = fn.substring(0, fn.indexOf('\n}'));
+    assert.match(body, /stdControl_aDebounce\[scancode\] = 1;/);
+    assert.match(body, /stdControl_aKeyLatch\[scancode\] = 0;/);
+    assert.match(stdControlC, /int s = !!state\[i\];\s*#ifdef ARCH_WASM\s*s \|= stdControl_aKeyLatch\[i\];[^\n]*\s*#endif\s*if \(s && stdControl_aDebounce\[i\]\) \{\s*continue;/,
+                 'a key set aside counts again only once it has been let go');
+});
+
 let failed = 0;
 for (const t of tests) {
     try {

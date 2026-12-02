@@ -31,6 +31,7 @@
 void stdControl_FreeSdlJoysticks();
 void stdControl_InitSdlJoysticks();
 void stdControl_IgnoreHeldKeys(); // Added
+void stdControl_IgnoreKeyUntilReleased(int scancode); // Added
 #endif
 
 void stdControl_Reset();

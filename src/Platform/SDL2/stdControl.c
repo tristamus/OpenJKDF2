@@ -341,6 +341,19 @@ void stdControl_IgnoreHeldKeys()
 #endif
 }
 
+// Added: the game leaves one key (an SDL scancode) alone until it's let go
+// and pressed again. Window_SdlUpdate calls this for the key that just opened
+// or closed the console, so that press isn't also read as a game key.
+void stdControl_IgnoreKeyUntilReleased(int scancode)
+{
+    if (scancode < 0 || scancode >= 256)
+        return;
+    stdControl_aDebounce[scancode] = 1;
+#ifdef ARCH_WASM
+    stdControl_aKeyLatch[scancode] = 0;
+#endif
+}
+
 #ifdef ARCH_WASM
 // Added: for the page's key check (index.html?keycheck). The game key a key
 // (as an SDL scancode) turns into, 0 if the game ignores it, plus 0x100 while

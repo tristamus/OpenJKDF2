@@ -1621,6 +1621,9 @@ void Window_SdlUpdate()
             bIsGamepad = 1;
         }
 
+        // Added: whether the console was open before this event (SDL_EVENT_KEY_DOWN)
+        int bConsoleWasOpen = jkQuakeConsole_bOpen;
+
         switch (event.type)
         {
             case SDL_EVENT_JOYSTICK_ADDED: {
@@ -1749,10 +1752,18 @@ void Window_SdlUpdate()
 
                 //if (!event.key.repeat)
                 //    stdControl_SetSDLKeydown(event.key.scancode, 1, event.key.timestamp);
+
+                // Added: the key that just opened or closed the console is the
+                // console's, not a game key, until it's let go. ` is Scores by
+                // default, so closing the console with ` or Shift+` also brought
+                // up the scoreboard: the game read the press (and the key still
+                // held) as soon as the console was gone.
+                if (jkQuakeConsole_bOpen != bConsoleWasOpen)
+                    stdControl_IgnoreKeyUntilReleased(event.key.scancode);
 #ifdef ARCH_WASM
                 // Added: kept until the game next reads the keyboard, so a tap that's
                 // let go before then still counts (stdControl_LatchSDLKeydown)
-                if (!event.key.repeat)
+                else if (!event.key.repeat)
                     stdControl_LatchSDLKeydown(event.key.scancode);
 #endif
                 break;
