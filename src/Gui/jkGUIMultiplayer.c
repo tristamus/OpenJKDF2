@@ -1,3 +1,4 @@
+#include "Gameplay/jkRoleplay.h"
 #include "jkGUIMultiplayer.h"
 #ifdef PLATFORM_WSRELAY
 #include "Platform/Networking/Imperial/stdComm_Imperial.h" // Added: stdComm_Imperial_JoinErrorText
@@ -662,6 +663,9 @@ static void jkGuiMultiplayer_DescribeGame(int idx)
     for (int bShort = 0; bShort < 2; bShort++)
     {
         stdComm_WSRelay_DescribeHits(idx, bShort, hits, 64);
+        // Added: a host that turned roleplay on (Host > Advanced, jkRoleplay.c) says so.
+        if (idx >= 0 && (jkGuiMultiplayer_aEntries[idx].multiModeFlags & JKRP_MULTIMODEFLAG_ROLEPLAY))
+            jkGuiMultiplayer_Append(hits, 64, hits[0] ? u"; Roleplay on" : u"Roleplay on");
         pLine[0] = 0;
         jkGuiMultiplayer_Append(pLine, maxChars, mod);
         if (mod[0] && hits[0])

@@ -20,6 +20,7 @@
 #include "World/sithTemplate.h"
 #include "Main/jkQuakeConsole.h"
 #include "General/stdJSON.h"
+#include "Gameplay/jkRoleplay.h"
 #include "jk.h"
 #ifdef PLATFORM_WSRELAY
 #include "Gameplay/sithDuel.h"
@@ -100,6 +101,8 @@ void sithCommand_Startup()
     sithConsole_RegisterCommand(sithCommand_CmdThingNpc, "thing", 0);
     sithConsole_RegisterCommand(sithCommand_CmdBind, "bind", 0);
     sithConsole_RegisterCommand(sithCommand_CmdUnbind, "unbind", 0);
+
+    jkRoleplay_StartupCommands();
 
     sithCommand_StartupBinds();
 #endif

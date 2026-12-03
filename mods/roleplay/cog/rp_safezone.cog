@@ -1,0 +1,194 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Peace & Weapon-Holster Safe Zone
+# Target: OpenJKDF2 Roleplay Mod (JK1 + OpenJKDF2 native rp* COG verbs)
+#
+# Inspired by Drazen Isle's sherrif.cog (unarmed town safe zone) and Area 21's
+# peaceful spawn hub. Automatically holsters weapons and enables RP peace mode
+# when the local player enters up to 8 linked safe-zone sectors, and cleanly
+# restores peace mode only once the player fully leaves ALL linked zone sectors
+# (preventing flicker/spam when crossing internal adjoins inside a multi-sector
+# cantina, hotel lobby, or resort plaza!).
+#
+# Parameters in declaration order:
+#   zone0..zone7        - Up to 8 linked safe-zone sectors (linkid=1; leave unused -1)
+#   enforceHolster      - 1=call rpSetHolster(player, 1) on zone entry
+#   enforcePeace        - 1=call rpSetPeaceMode(1) inside zone, 0 on exit
+#   autoUnholsterOnExit - 1=automatically unholster when leaving safe zone, 0=keep holstered
+#   walkInZone          - 1=also enable RP walk mode indoors, 0=leave walk speed untouched
+#   enterSound          - Local chime played when entering the safe zone
+#   exitSound           - Local chime played when leaving the safe zone
+
+flags=0x240
+
+symbols
+
+# Keep zone0..zone7 contiguous for multi-sector membership checks.
+sector      zone0=-1                            linkid=1
+sector      zone1=-1                            linkid=1
+sector      zone2=-1                            linkid=1
+sector      zone3=-1                            linkid=1
+sector      zone4=-1                            linkid=1
+sector      zone5=-1                            linkid=1
+sector      zone6=-1                            linkid=1
+sector      zone7=-1                            linkid=1
+
+int         enforceHolster=1
+int         enforcePeace=1
+int         autoUnholsterOnExit=0
+int         walkInZone=0
+
+sound       enterSound=activate04.wav
+sound       exitSound=deactivate04.wav
+
+int         inZone=0                            local
+int         stillInside=0                       local
+int         idx=0                               local
+sector      curSec=-1                           local
+thing       player=-1                           local
+
+message     startup
+message     entered
+message     exited
+message     killed
+message     newplayer
+message     shutdown
+
+end
+
+code
+
+startup:
+    inZone = 0;
+    return;
+
+entered:
+    if (GetSenderID() != 1) return;
+
+    player = GetSourceRef();
+    if (player < 0) return;
+    if (player != GetLocalPlayerThing()) return;
+    if (GetThingHealth(player) <= 0.0) return;
+
+    # Always reinforce holster if player drew a weapon while crossing zone rooms.
+    if (enforceHolster != 0)
+    {
+        if (rpIsHolstered(player) == 0)
+        {
+            rpSetHolster(player, 1);
+        }
+    }
+
+    if (inZone != 0) return;
+    inZone = 1;
+
+    if (enforcePeace != 0)
+    {
+        rpSetPeaceMode(1);
+    }
+    if (walkInZone != 0)
+    {
+        rpSetWalk(player, 1);
+    }
+    if (enterSound >= 0)
+    {
+        PlaySoundLocal(enterSound, 0.6, 0.0, 0x0);
+    }
+
+    jkStringClear();
+    jkStringConcatAsciiString("Safe Zone: Weapons holstered, peace mode active.");
+    jkStringOutput(-1, -1);
+    return;
+
+exited:
+    if (GetSenderID() != 1) return;
+    if (inZone == 0) return;
+
+    player = GetSourceRef();
+    if (player < 0) return;
+    if (player != GetLocalPlayerThing()) return;
+
+    # Check if the player moved into another linked sector of this same safe zone.
+    curSec = GetThingSector(player);
+    stillInside = 0;
+    idx = 0;
+    while (idx < 8)
+    {
+        if (zone0[idx] >= 0)
+        {
+            if (zone0[idx] == curSec)
+            {
+                stillInside = 1;
+            }
+        }
+        idx = idx + 1;
+    }
+
+    if (stillInside != 0) return;
+
+    call leaveSafeZone;
+    return;
+
+leaveSafeZone:
+    inZone = 0;
+    if (enforcePeace != 0)
+    {
+        rpSetPeaceMode(0);
+    }
+    if (autoUnholsterOnExit != 0)
+    {
+        if (player >= 0)
+        {
+            rpSetHolster(player, 0);
+        }
+    }
+    if (walkInZone != 0)
+    {
+        if (player >= 0)
+        {
+            rpSetWalk(player, 0);
+        }
+    }
+    if (exitSound >= 0)
+    {
+        PlaySoundLocal(exitSound, 0.55, 0.0, 0x0);
+    }
+
+    jkStringClear();
+    jkStringConcatAsciiString("You have left the Safe Zone.");
+    jkStringOutput(-1, -1);
+    return;
+
+killed:
+    if (inZone != 0)
+    {
+        player = GetLocalPlayerThing();
+        inZone = 0;
+        if (enforcePeace != 0) rpSetPeaceMode(0);
+        if (walkInZone != 0)
+        {
+            if (player >= 0) rpSetWalk(player, 0);
+        }
+    }
+    return;
+
+newplayer:
+    if (inZone != 0)
+    {
+        player = GetLocalPlayerThing();
+        inZone = 0;
+        if (enforcePeace != 0) rpSetPeaceMode(0);
+        if (walkInZone != 0)
+        {
+            if (player >= 0) rpSetWalk(player, 0);
+        }
+    }
+    return;
+
+shutdown:
+    if (inZone != 0)
+    {
+        inZone = 0;
+        if (enforcePeace != 0) rpSetPeaceMode(0);
+    }
+    return;
+
+end

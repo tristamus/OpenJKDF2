@@ -1,0 +1,193 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Cantina Bartender & Drink Counter
+# Target: OpenJKDF2 Roleplay Mod (JK1 + OpenJKDF2 native rp* COG verbs)
+#
+# Inspired by Grismath's playbartender.cog and Drazen Isle's wedrunk.cog.
+# Serves randomized Star Wars cantina drinks (Corellian Ale, Jawa Juice,
+# Spotchka, Blue Milk, Lum), charges credits via rpGetCredits/rpAddCredits,
+# plays the layered upper-body rp_drink emote via rpPlayEmote(player, 4) so
+# seated barstool patrons can drink without standing up, and broadcasts
+# flavorful cantina RP lines!
+#
+# Parameters in declaration order:
+#   bartender    - Bartender NPC or tap/dispenser 3DO thing, linkid=1
+#   barCounter   - Optional bar counter surface for direct ordering, linkid=2
+#   drinkPrice   - Credits charged per drink (0=free on the house)
+#   cooldown     - Seconds before next drink order can be served
+#   healAmount   - Minor HP refresh per drink capped at 100 (0=cosmetic only)
+#   pourSound    - Drink pouring/sipping sound
+#   paySound     - Credit payment sound
+#   denySound    - Insufficient credits sound
+
+symbols
+
+thing       bartender=-1                        linkid=1
+surface     barCounter=-1                       linkid=2
+
+int         drinkPrice=10
+flex        cooldown=2.5
+flex        healAmount=5.0
+
+sound       pourSound=bactause01.wav
+sound       paySound=crpickup01.wav
+sound       denySound=beep2.wav
+
+int         busy=0                              local
+int         senderId=0                          local
+int         credits=0                           local
+int         drinkIdx=0                          local
+int         quipRoll=0                          local
+flex        curHealth=0.0                       local
+flex        healDelta=0.0                       local
+thing       player=-1                           local
+thing       soundSrc=-1                         local
+
+message     startup
+message     activated
+message     timer
+message     shutdown
+
+end
+
+code
+
+startup:
+    busy = 0;
+    if (cooldown < 0.5) cooldown = 2.5;
+    if (healAmount < 0.0) healAmount = 0.0;
+    return;
+
+activated:
+    if (busy != 0) return;
+
+    senderId = GetSenderID();
+    if (senderId < 1) return;
+    if (senderId > 2) return;
+
+    player = GetSourceRef();
+    if (player < 0) return;
+    if (GetThingType(player) != 10) return;
+    if (GetThingHealth(player) <= 0.0) return;
+
+    soundSrc = player;
+    if (bartender >= 0) soundSrc = bartender;
+
+    # Charge credits if configured.
+    if (drinkPrice > 0)
+    {
+        credits = rpGetCredits(player);
+        if (credits < drinkPrice)
+        {
+            if (denySound >= 0)
+            {
+                PlaySoundThing(denySound, soundSrc, 0.8, 0.2, 2.0, 0x0);
+            }
+            jkStringClear();
+            jkStringConcatAsciiString("Bartender: No credits, no pour. Drinks are ");
+            jkStringConcatInt(drinkPrice);
+            jkStringConcatAsciiString(" credits.");
+            jkStringOutput(player, -1);
+            return;
+        }
+        rpAddCredits(player, 0 - drinkPrice);
+        if (paySound >= 0)
+        {
+            PlaySoundThing(paySound, soundSrc, 0.7, 0.2, 2.0, 0x0);
+        }
+    }
+
+    busy = 1;
+    KillTimerEx(1);
+    SetTimerEx(cooldown, 1, 0, 0);
+
+    # Trigger native upper-body drinking emote (emoteId 4 = rp_drink.key).
+    rpPlayEmote(player, 4);
+
+    if (pourSound >= 0)
+    {
+        PlaySoundThing(pourSound, player, 0.75, 0.2, 2.0, 0x0);
+    }
+
+    # Optional minor HP refresh without exceeding 100 HP.
+    if (healAmount > 0.0)
+    {
+        curHealth = GetThingHealth(player);
+        if (curHealth > 0.0)
+        {
+            if (curHealth < 100.0)
+            {
+                healDelta = 100.0 - curHealth;
+                if (healDelta > healAmount) healDelta = healAmount;
+                HealThing(player, healDelta);
+            }
+        }
+    }
+
+    # Select one of 5 classic Star Wars cantina drinks.
+    drinkIdx = Rand() * 5;
+    if (drinkIdx < 0) drinkIdx = 0;
+    if (drinkIdx > 4) drinkIdx = 4;
+
+    jkStringClear();
+    if (drinkIdx == 0)
+    {
+        jkStringConcatAsciiString("* Bartender slides a frosted mug of Corellian Ale to ");
+        jkStringConcatPlayerName(player);
+        jkStringConcatAsciiString(". *");
+    }
+    else
+    {
+        if (drinkIdx == 1)
+        {
+            jkStringConcatAsciiString("* Bartender pours a steaming cup of Jawa Juice for ");
+            jkStringConcatPlayerName(player);
+            jkStringConcatAsciiString(". *");
+        }
+        else
+        {
+            if (drinkIdx == 2)
+            {
+                jkStringConcatAsciiString("* Bartender serves a glowing glass of Spotchka to ");
+                jkStringConcatPlayerName(player);
+                jkStringConcatAsciiString(". *");
+            }
+            else
+            {
+                if (drinkIdx == 3)
+                {
+                    jkStringConcatAsciiString("* Bartender sets down a chilled Bantha Blue Milk for ");
+                    jkStringConcatPlayerName(player);
+                    jkStringConcatAsciiString(". *");
+                }
+                else
+                {
+                    jkStringConcatAsciiString("* Bartender pours a stiff Corellian Lum for ");
+                    jkStringConcatPlayerName(player);
+                    jkStringConcatAsciiString(". *");
+                }
+            }
+        }
+    }
+    jkStringOutput(-3, -1);
+
+    # Occasional flavor quip for the patron.
+    quipRoll = Rand() * 4;
+    if (quipRoll == 0)
+    {
+        jkStringClear();
+        jkStringConcatAsciiString("Bartender: Easy on that stuff, friend - no blasters at the bar.");
+        jkStringOutput(player, -1);
+    }
+    return;
+
+timer:
+    if (GetSenderID() == 1)
+    {
+        busy = 0;
+    }
+    return;
+
+shutdown:
+    KillTimerEx(1);
+    return;
+
+end
