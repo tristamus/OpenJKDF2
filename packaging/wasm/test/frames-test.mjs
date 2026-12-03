@@ -259,9 +259,9 @@ function slowTimer() {
     };
     const Module = { jkFrames: frames([]) };
     let t = 1000;
-    new Function('document', 'navigator', 'window', 'Module', 'setInterval', 'clearInterval', 'setTimeout', 'browserKind', 'glRenderer',
+    new Function('document', 'navigator', 'window', 'Module', 'setInterval', 'clearInterval', 'setTimeout', 'browserKind', 'glRenderer', 'sharpCanStepDown', 'phoneNote',
         gfxCode + framesCode + timerCode)(document, { userAgent: 'Mozilla/5.0 Chrome/155.0.0.0', userAgentData: { brands: [] } }, {}, Module,
-        fn => { tick = fn; return 1; }, () => { tick = null; }, () => 0, () => 'chrome', () => '');
+        fn => { tick = fn; return 1; }, () => { tick = null; }, () => 0, () => 'chrome', () => '', () => false, () => '');
     return {
         notes, classes,
         // 5 s of frames at fps, then the page's check

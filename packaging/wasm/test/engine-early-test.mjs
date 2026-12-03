@@ -229,11 +229,11 @@ test("the JSPI engine's script didn't download: the Asyncify engine loads withou
 // Whether the folder prompt (openPicker) starts the early download, by its
 // lines as the page has them, with a made-up browser.
 const pickerEarly = cut('        // Whoever opens this wants to play', '        showPickerResult(');
-function opensEarly({ problem = '', phone = '', saveData, gfxCheck = { state: 'ok', renderer: 'ANGLE (NVIDIA)' } } = {}) {
+function opensEarly({ problem = '', phone = '', saveData, gfxCheck = { state: 'ok', renderer: 'ANGLE (NVIDIA)' }, pickerWant = null } = {}) {
     let asked = 0;
     const navigator = saveData === undefined ? {} : { connection: { saveData } };
-    new Function('problem', 'phoneNote', 'navigator', 'gfxCheck', 'prefetchEngine', pickerEarly)(
-        problem, () => phone, navigator, gfxCheck, () => { asked++; });
+    new Function('problem', 'phoneNote', 'navigator', 'gfxCheck', 'prefetchEngine', 'pickerWant', pickerEarly)(
+        problem, () => phone, navigator, gfxCheck, () => { asked++; }, pickerWant);
     return asked === 1;
 }
 
