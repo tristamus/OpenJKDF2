@@ -87,7 +87,7 @@ void jkDev_Startup()
     }
 #endif
 
-    sithConsole_Startup(JKDEV_NUM_CHEATS*2);
+    sithConsole_Startup(JKDEV_NUM_CHEATS*4);
     sithConsole_Open(16);
     sithConsole_RegisterPrintFunctions(jkDev_DebugLog, jkDev_PrintUniString);
 

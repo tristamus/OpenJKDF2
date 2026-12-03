@@ -18,6 +18,7 @@
 #include "Main/jkStrings.h"
 #include "Gui/jkGUITitle.h"
 #include "Dss/sithMulti.h"
+#include "Gameplay/jkRoleplay.h"
 #include "../jk.h"
 
 static int jkControl_bInit;
@@ -107,7 +108,9 @@ int jkControl_HandleHudKeys(SithThing *player, flex_t b)
             sithControl_GetKey(INPUT_FUNC_INCREASE, &v15);
             for (int i = v15-- == 0; !i; --v15 )
             {
-                if (sithThing_MotsTick(0xe,1,3.0)) { // MOTS altered
+                if ( jkRoleplay_HandleOrbitZoom(1) ) {
+                    /* Zoomed RP orbit camera */
+                } else if (sithThing_MotsTick(0xe,1,3.0)) { // MOTS altered
                     jkGame_ScreensizeIncrease();
                     jk_snwprintf(v16, 0x80u, jkStrings_GetUniStringWithFallback("GAME_SCREENSIZE"), jkGame_screenSize);
                     jkDev_PrintUniString(v16);
@@ -117,7 +120,9 @@ int jkControl_HandleHudKeys(SithThing *player, flex_t b)
             sithControl_GetKey(INPUT_FUNC_DECREASE, &v15);
             for (int i = v15-- == 0; !i; --v15 )
             {
-                if (sithThing_MotsTick(0xe,-1,3.0)) { // MOTS altered
+                if ( jkRoleplay_HandleOrbitZoom(-1) ) {
+                    /* Zoomed RP orbit camera */
+                } else if (sithThing_MotsTick(0xe,-1,3.0)) { // MOTS altered
                     jkGame_ScreensizeDecrease();
                     jk_snwprintf(v16, 0x80u, jkStrings_GetUniStringWithFallback("GAME_SCREENSIZE"), jkGame_screenSize);
                     jkDev_PrintUniString(v16);

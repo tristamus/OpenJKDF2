@@ -1,0 +1,196 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Multiplayer-Synced Wardrobe Rack
+# Target: Pure stock JK 1.01 AND OpenJKDF2 (zero custom verbs required)
+#
+# Inspired by Drazen Isle's changer.cog while explicitly fixing Manticeville
+# RPG clothes1.cog's broken remote-player identity bug!
+#
+# Multiplayer protocol (flags=0x240 local/no-sync + SendTrigger):
+#   1. Only the activating player's client handles `activated:` and picks the
+#      next skin index (`mySkinIdx`), broadcasting:
+#        SendTrigger(-1, triggerId, mySkinIdx, rackId, silentFlag, 0)
+#   2. Sith's sithDSSCog_SendMessage translates the sender player's thing ref
+#      via thing->guid across the wire. Inside `trigger:`, EVERY peer reads
+#      `targetPlayer = GetSenderRef()` (NEVER a stale local `player` symbol!),
+#      validates `GetThingType(targetPlayer) == 10`, and calls SetThingModel.
+#   3. When a late-joining peer connects (`join:` runs on the server host),
+#      the host's own outfit is unicast silently (`param2=1`) via SendTrigger
+#      while non-host players' outfits replicate via the host's initial
+#      `sithDSSThing_FullDescription` snapshot (since the host already applied
+#      `SetThingModel` in `trigger:`).
+#
+# Parameters in declaration order:
+#   wardrobeRack  - Wardrobe / clothing rack 3DO thing, linkid=1
+#   rackSwitch    - Optional changing-booth button surface, linkid=2
+#   rackId        - Unique positive ID per wardrobe instance in the level
+#   triggerId     - Custom SendTrigger protocol ID (default 8801)
+#   numModels     - Active model count in the contiguous model0..model9 table (1..10)
+#   randomMode    - 0=cycle outfits sequentially; 1=Drazen-style random outfit
+#   model0..9     - Contiguous stock ky*.3do model list (all share 18-node ky rig)
+#   changeSound   - Sound played when changing outfit
+#   cooldown      - Debounce seconds between outfit changes
+
+flags=0x240
+
+symbols
+
+thing       wardrobeRack=-1                     linkid=1
+surface     rackSwitch=-1                       linkid=2
+
+int         rackId=1
+int         triggerId=8801
+int         numModels=10
+int         randomMode=0
+
+# Keep model0..model9 contiguous for indexed lookup model0[skinIdx].
+model       model0=ky.3do
+model       model1=kyA10.3do
+model       model2=kyA9.3do
+model       model3=kyH4.3do
+model       model4=kyA12.3do
+model       model5=kyM13.3do
+model       model6=kyA16.3do
+model       model7=kyA17.3do
+model       model8=kyA18.3do
+model       model9=kyE6.3do
+
+sound       changeSound=activate02.wav
+flex        cooldown=0.6
+
+int         activeModels=10                     local
+int         mySkinIdx=-1                        local
+int         busy=0                              local
+int         senderId=0                          local
+int         rxRack=0                            local
+int         rxSkin=0                            local
+int         rxSilent=0                          local
+int         nextSkin=0                          local
+thing       localPlayer=-1                      local
+thing       actor=-1                            local
+thing       targetPlayer=-1                     local
+thing       joinPlayer=-1                       local
+
+message     startup
+message     activated
+message     trigger
+message     join
+message     timer
+message     shutdown
+
+end
+
+code
+
+startup:
+    activeModels = numModels;
+    if (activeModels < 1) activeModels = 1;
+    if (activeModels > 10) activeModels = 10;
+    if (cooldown < 0.2) cooldown = 0.6;
+    mySkinIdx = -1;
+    busy = 0;
+    return;
+
+activated:
+    if (busy != 0) return;
+
+    senderId = GetSenderID();
+    if (senderId < 1) return;
+    if (senderId > 2) return;
+
+    actor = GetSourceRef();
+    localPlayer = GetLocalPlayerThing();
+    if (actor < 0) return;
+    if (actor != localPlayer) return;
+    if (GetThingHealth(actor) <= 0.0) return;
+
+    busy = 1;
+    KillTimerEx(1);
+    SetTimerEx(cooldown, 1, 0, 0);
+
+    if (randomMode != 0)
+    {
+        nextSkin = Rand() * activeModels;
+        if (nextSkin < 0) nextSkin = 0;
+        if (nextSkin >= activeModels) nextSkin = activeModels - 1;
+        if (activeModels > 1)
+        {
+            if (nextSkin == mySkinIdx)
+            {
+                nextSkin = nextSkin + 1;
+                if (nextSkin >= activeModels) nextSkin = 0;
+            }
+        }
+    }
+    else
+    {
+        nextSkin = mySkinIdx + 1;
+        if (nextSkin >= activeModels) nextSkin = 0;
+    }
+
+    mySkinIdx = nextSkin;
+
+    # Broadcast outfit index + rackId; Sith translates our player ref via GUID.
+    SendTrigger(-1, triggerId, mySkinIdx, rackId, 0, 0);
+    return;
+
+trigger:
+    if (GetSourceRef() != triggerId) return;
+
+    rxRack = GetParam(1);
+    if (rxRack != rackId) return;
+
+    rxSkin = GetParam(0);
+    if (rxSkin < 0) return;
+    if (rxSkin >= activeModels) return;
+
+    rxSilent = GetParam(2);
+
+    # CRITICAL MP FIX: Always use GetSenderRef() (GUID-translated player thing).
+    targetPlayer = GetSenderRef();
+    if (targetPlayer < 0) return;
+    if (GetThingType(targetPlayer) != 10) return;
+
+    if (model0[rxSkin] >= 0)
+    {
+        SetThingModel(targetPlayer, model0[rxSkin]);
+    }
+
+    if (rxSilent == 0)
+    {
+        if (changeSound >= 0)
+        {
+            PlaySoundThing(changeSound, targetPlayer, 0.7, 0.2, 2.0, 0x0);
+        }
+        if (targetPlayer == GetLocalPlayerThing())
+        {
+            jkStringClear();
+            jkStringConcatAsciiString("Wardrobe: Changed into outfit ");
+            jkStringConcatInt(rxSkin + 1);
+            jkStringConcatAsciiString(" of ");
+            jkStringConcatInt(activeModels);
+            jkStringConcatAsciiString(".");
+            jkStringOutput(-1, -1);
+        }
+    }
+    return;
+
+join:
+    # Late-join resync: silently inform the newly connected player of our outfit.
+    if (mySkinIdx < 0) return;
+    joinPlayer = GetPlayerThing(GetSourceRef());
+    if (joinPlayer < 0) return;
+    if (joinPlayer == GetLocalPlayerThing()) return;
+    SendTrigger(joinPlayer, triggerId, mySkinIdx, rackId, 1, 0);
+    return;
+
+timer:
+    if (GetSenderID() == 1)
+    {
+        busy = 0;
+    }
+    return;
+
+shutdown:
+    KillTimerEx(1);
+    return;
+
+end

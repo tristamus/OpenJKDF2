@@ -29,6 +29,7 @@
 #include "Gameplay/sithPlayer.h"
 #include "Platform/std3D.h"
 #include "Dw/dwLaser.h"
+#include "Gameplay/jkRoleplay.h"
 #include "jk.h"
 #include "Main/jkDev.h"
 
@@ -381,6 +382,10 @@ void sithWorld_FreeEntry(SithWorld *pWorld)
 #ifdef DW_LASERS
     dwLaser_Free(pWorld); // Added: DroidWorks laser pool
 #endif
+    if ( pWorld == sithWorld_g_pCurrentWorld )
+        jkRoleplay_OnLevelReset();
+    if ( pWorld == sithWorld_g_pStaticWorld )
+        jkRoleplay_OnStaticWorldFree();
 
     if ( pWorld->colormaps )
     {
