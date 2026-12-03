@@ -184,7 +184,8 @@ int jkGuiDisplay_ShowAdvanced()
     jkGui_sub_412E20(&jkGuiDisplay_menuAdvanced, 100, 104, 100);
     jkGuiDisplay_aElementsAdvanced[9].selectedTextEntry = jkPlayer_bEnableJkgm;
     jkGuiDisplay_aElementsAdvanced[10].selectedTextEntry = jkPlayer_bEnableTexturePrecache;
-    // Added: in the browser build, in Jedi Knight, with the page's pictures (jkGuiHd_IsOffered)
+    // Added: in the browser build, in Jedi Knight or Mysteries of the Sith, with the page's pictures
+    // for that game (jkGuiHd_IsOffered)
     jkGuiDisplay_aElementsAdvanced[11].bIsVisible = jkGuiHd_IsOffered();
     jkGuiDisplay_aElementsAdvanced[11].selectedTextEntry = jkGuiHd_IsEnabled();
     

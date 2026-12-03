@@ -8,9 +8,9 @@
 #include "jk.h"
 
 // Added: HD menu pictures (see jkGUIHd.h). The engine side: the player's choice, which of the
-// game's menu backgrounds are Jedi Knight's own art, and which one the menu buffer is showing.
-// The page (index.html) names the pictures (Module.jkHdMenus.pictures); the present
-// (std3D_DrawMenu, std3D.c) fetches and draws them.
+// game's menu backgrounds are the game's own art, and which one the menu buffer is showing.
+// The page (index.html) names the pictures (Module.jkHdMenus.pictures), a set for each game;
+// the present (std3D_DrawMenu, std3D.c) fetches and draws them.
 
 #if defined(ARCH_WASM) && defined(SDL2_RENDER)
 
@@ -25,8 +25,21 @@ typedef struct jkGuiHdPictureInfo
     float part[4];    // the part of the wide one under the 640x480 menu: x, y, w, h
 } jkGuiHdPictureInfo;
 
-// jkGuiHd_aPictureInfo and jkGuiHd_aThumbs, made by packaging/wasm/make-hd-menus.py
+// jkGuiHd_aPictureInfo and jkGuiHd_aThumbs (Jedi Knight's), jkGuiHd_aPictureInfoMots and
+// jkGuiHd_aThumbsMots (Mysteries of the Sith's), made by packaging/wasm/make-hd-menus.py
 #include "Gui/jkGUIHd_data.h"
+#include "Gui/jkGUIHd_motsdata.h"
+
+// The game's pictures: Mysteries of the Sith's in it, else Jedi Knight's
+static const jkGuiHdPictureInfo* jkGuiHd_Info(int picture)
+{
+    return Main_bMotsCompat ? &jkGuiHd_aPictureInfoMots[picture] : &jkGuiHd_aPictureInfo[picture];
+}
+
+static const uint8_t* jkGuiHd_Thumb(int picture)
+{
+    return Main_bMotsCompat ? jkGuiHd_aThumbsMots[picture] : jkGuiHd_aThumbs[picture];
+}
 
 // The game's menu backgrounds (jkGui_stdBitmaps) and the picture each one gets. bkEsc.bm is
 // loaded twice (the Esc menu's and the decision dialog's); bkDialog.bm, the dialogs' frame, has
@@ -48,9 +61,12 @@ static const int jkGuiHd_aBitmapPicture[][2] = {
 #define JKGUIHD_NUM_BITMAPS ((int)(sizeof(jkGuiHd_aBitmapPicture) / sizeof(jkGuiHd_aBitmapPicture[0])))
 
 // How far (0..255, the mean of 576 colour values) a background may be from its HD picture's
-// 16x12 average colours and still count as Jedi Knight's own. Measured 2026-11-22: Jedi Knight's
+// 16x12 average colours and still count as the game's own. Measured 2026-11-22: Jedi Knight's
 // own (Steam, Res1hi.gob) 0.5 to 13.3 (bkMulti, whose HD picture is a little brighter); the SBX
-// mod's bkMain and bkMulti 47 and 53; Mysteries of the Sith's 20 to 55 (it's left out anyway).
+// mod's bkMain and bkMulti 47 and 53; Mysteries of the Sith's against Jedi Knight's pictures 20
+// to 55. 2026-12-03, against Mysteries of the Sith's pictures: its own (Steam, JKMsndLO.goo) 0.5
+// to 9.7 (bkMulti); the JKM Remastered mod's loose ui/bm pictures, remade from them, 2.4 to 13.4;
+// the SBX-MotS mod's bkMain 40.6.
 #define JKGUIHD_MAX_THUMB_DIFF (16.0)
 
 // A background counts as shown when at least this many of the sample points of the menu
@@ -65,7 +81,8 @@ typedef struct jkGuiHdBitmapState
     const void* pPixels;       // and its pixels then
     uint32_t sample;           // and a sum of some of them (jkGuiHd_Sample)
     uint32_t gen;              // jkGuiHd_gen when the check was made
-    int bOwn;                  // it's Jedi Knight's own art
+    int bOwn;                  // it's the game's own art
+    int bMots;                 // the game the check was made for (Main_bMotsCompat)
 } jkGuiHdBitmapState;
 
 static jkGuiHdBitmapState jkGuiHd_aState[JKGUIHD_NUM_BITMAPS];
@@ -73,10 +90,11 @@ static uint32_t jkGuiHd_gen = 0; // counts the checks made
 static int jkGuiHd_bEnabled = -1; // -1: not asked yet
 static int jkGuiHd_lastFound = -1; // the jkGuiHd_aBitmapPicture entry found last
 
-// Whether the page names both sets of pictures (index.html's HD_MENU_PICTURES).
-EM_JS(int, jkGuiHd_wasmOffered, (int n), {
-  var hd = Module.jkHdMenus, p = hd && hd.pictures;
-  return p && Array.isArray(p['43']) && p['43'].length === n && Array.isArray(p.wide) && p.wide.length === n ? 1 : 0;
+// Whether the page names both of the game's sets of pictures (index.html's HD_MENU_PICTURES):
+// 43 and wide for Jedi Knight, mots-43 and mots-wide for Mysteries of the Sith.
+EM_JS(int, jkGuiHd_wasmOffered, (int n, int bMots), {
+  var hd = Module.jkHdMenus, p = hd && hd.pictures, g = bMots ? 'mots-' : '';
+  return p && Array.isArray(p[g + '43']) && p[g + '43'].length === n && Array.isArray(p[g + 'wide']) && p[g + 'wide'].length === n ? 1 : 0;
 });
 
 // Turned off: the pictures' textures and files go (Module.jkHdTex, std3D.c).
@@ -86,7 +104,12 @@ EM_JS(void, jkGuiHd_wasmFree, (), {
 
 int jkGuiHd_IsOffered(void)
 {
-    return !Main_bMotsCompat && !Main_bDroidWorks && jkGuiHd_wasmOffered(JKGUIHD_NUM_PICTURES);
+    return !Main_bDroidWorks && jkGuiHd_wasmOffered(JKGUIHD_NUM_PICTURES, jkGuiHd_IsMots());
+}
+
+int jkGuiHd_IsMots(void)
+{
+    return Main_bMotsCompat ? 1 : 0;
 }
 
 int jkGuiHd_IsEnabled(void)
@@ -116,7 +139,7 @@ int jkGuiHd_GetPictureInfo(int picture, int bWide, int* pW, int* pH, float aPart
 {
     if (picture < 0 || picture >= JKGUIHD_NUM_PICTURES)
         return 0;
-    const jkGuiHdPictureInfo* pInfo = &jkGuiHd_aPictureInfo[picture];
+    const jkGuiHdPictureInfo* pInfo = jkGuiHd_Info(picture);
     if (bWide)
     {
         *pW = pInfo->wideW;
@@ -140,7 +163,7 @@ const char* jkGuiHd_GetName(int picture)
 {
     if (picture < 0 || picture >= JKGUIHD_NUM_PICTURES)
         return "";
-    return jkGuiHd_aPictureInfo[picture].name;
+    return jkGuiHd_Info(picture)->name;
 }
 
 // The bitmap's 640x480 8-bit pixels, or NULL.
@@ -159,8 +182,8 @@ static const uint8_t* jkGuiHd_BitmapPixels(const stdBitmap* pBitmap, int* pPitch
     return (const uint8_t*)pBuf->sdlSurface->pixels;
 }
 
-// Whether the bitmap is Jedi Knight's own picture: its 16x12 average colours against the HD
-// picture's (jkGUIHd_data.h).
+// Whether the bitmap is the game's own picture: its 16x12 average colours against the game's HD
+// picture's (jkGUIHd_data.h, jkGUIHd_motsdata.h).
 static int jkGuiHd_IsOwnArt(const stdBitmap* pBitmap, int bitmapIdx, int picture)
 {
     int pitch = 0;
@@ -184,17 +207,18 @@ static int jkGuiHd_IsOwnArt(const stdBitmap* pBitmap, int bitmapIdx, int picture
             pBlock[2] += c->b;
         }
     }
+    const uint8_t* pThumb = jkGuiHd_Thumb(picture);
     double diff = 0.0;
     for (int i = 0; i < 16*12*3; i++)
     {
-        double d = (double)aSums[i] / 1600.0 - (double)jkGuiHd_aThumbs[picture][i];
+        double d = (double)aSums[i] / 1600.0 - (double)pThumb[i];
         diff += d < 0 ? -d : d;
     }
     diff /= 16*12*3;
     int bOwn = diff <= JKGUIHD_MAX_THUMB_DIFF;
-    stdPlatform_Printf("OpenJKDF2: HD menu pictures: menu background %d is %.1f from %s's picture: %s\n",
-                       bitmapIdx, diff, jkGuiHd_aPictureInfo[picture].name,
-                       bOwn ? "Jedi Knight's own, covered" : "not Jedi Knight's own, left as it is");
+    stdPlatform_Printf("OpenJKDF2: HD menu pictures: menu background %d is %.1f from %s%s's picture: %s\n",
+                       bitmapIdx, diff, Main_bMotsCompat ? "MotS " : "", jkGuiHd_Info(picture)->name,
+                       bOwn ? "the game's own, covered" : "not the game's own, left as it is");
     return bOwn;
 }
 
@@ -209,8 +233,8 @@ static uint32_t jkGuiHd_Sample(const uint8_t* pPixels, int pitch)
     return sum;
 }
 
-// The entry's bitmap and pixels if it's Jedi Knight's own art, checked again whenever the
-// bitmap or its pixels change.
+// The entry's bitmap and pixels if it's the game's own art, checked again whenever the
+// bitmap or its pixels (or the game) change.
 static const uint8_t* jkGuiHd_OwnPixels(int entry, int* pPitch, uint32_t* pGen)
 {
     const stdBitmap* pBitmap = jkGui_stdBitmaps[jkGuiHd_aBitmapPicture[entry][0]];
@@ -219,11 +243,13 @@ static const uint8_t* jkGuiHd_OwnPixels(int entry, int* pPitch, uint32_t* pGen)
         return NULL;
     jkGuiHdBitmapState* pState = &jkGuiHd_aState[entry];
     uint32_t sample = jkGuiHd_Sample(pPixels, *pPitch);
-    if (pState->pChecked != pBitmap || pState->pPixels != pPixels || pState->sample != sample || !pState->gen)
+    if (pState->pChecked != pBitmap || pState->pPixels != pPixels || pState->sample != sample || !pState->gen
+        || pState->bMots != jkGuiHd_IsMots())
     {
         pState->pChecked = pBitmap;
         pState->pPixels = pPixels;
         pState->sample = sample;
+        pState->bMots = jkGuiHd_IsMots();
         pState->gen = ++jkGuiHd_gen ? jkGuiHd_gen : ++jkGuiHd_gen;
         pState->bOwn = jkGuiHd_IsOwnArt(pBitmap, jkGuiHd_aBitmapPicture[entry][0], jkGuiHd_aBitmapPicture[entry][1]);
     }
@@ -295,6 +321,7 @@ int jkGuiHd_FindBackground(const uint8_t* pMenu, int menuPitch, int menuW, int m
 int jkGuiHd_IsEnabled(void) { return 0; }
 void jkGuiHd_SetEnabled(int bEnabled) { (void)bEnabled; }
 int jkGuiHd_IsOffered(void) { return 0; }
+int jkGuiHd_IsMots(void) { return 0; }
 int jkGuiHd_FindBackground(const uint8_t* pMenu, int menuPitch, int menuW, int menuH,
                            const uint8_t** ppOrig, int* pOrigPitch, uint32_t* pOrigGen)
 {
