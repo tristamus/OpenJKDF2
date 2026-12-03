@@ -28,7 +28,6 @@
 #include <emscripten.h>
 // Added (P22): getting the graphics back after the browser takes them away; at the end of this file
 static int std3D_WasmGlReady(void);
-static int std3D_WasmGlLost(void);
 // Added: HD menu pictures (jkGUIHd.h), before std3D_DrawMenu
 static void std3D_HdFree(void);
 static void std3D_HdForget(void);
@@ -3457,7 +3456,8 @@ void std3D_DrawRenderList()
                 glDrawElements(GL_TRIANGLES, num_tris_batch * 3, GL_UNSIGNED_SHORT, (GLvoid*)((intptr_t)&world_data_elements[last_tex_idx * 3] - (intptr_t)&world_data_elements[0]));
             }
 
-            std3D_DoTex(tex, &tris[j], GL_tmpTrisAmt-j);
+            if (j == 0 || tex != last_tex)
+                std3D_DoTex(tex, &tris[j], GL_tmpTrisAmt-j);
             
             int changed_flags = (last_flags ^ tris[j].flags);
 
@@ -3722,6 +3722,10 @@ static void std3D_TexImage16bppAsRGBA8(tVBuffer *vbuf, int is_alpha_tex)
 int std3D_AddToTextureCache(tVBuffer *vbuf, rdDDrawSurface *texture, int is_alpha_tex, int no_alpha)
 {
     if (Main_bHeadless) return 1;
+    if (!has_initted) return 0;
+#ifdef ARCH_WASM
+    if (std3D_WasmGlLost()) return 0;
+#endif
     if (!vbuf || !texture) return 1;
     if (texture->texture_loaded) return 1;
 
@@ -4780,7 +4784,7 @@ int std3D_WasmFrameDrawn(void)
     return std3D_bWasmFrameDrawn;
 }
 
-static int std3D_WasmGlLost(void)
+int std3D_WasmGlLost(void)
 {
     return std3D_wasmGlIsLost();
 }
