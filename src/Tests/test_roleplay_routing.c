@@ -20,7 +20,9 @@ static SithPlayer jkPlayer_playerInfos[] = {
 };
 static uint32_t jkPlayer_maxPlayers = JKPLAYER_NUM_INFOS;
 static SithPlayer *sithPlayer_g_pLocalPlayer = &jkPlayer_playerInfos[0];
-static int s_cvarEnabled = 1;
+/* Roleplay on in this game: the host's Host > Advanced box (jkRoleplay_IsOn). */
+static int rpOn = 1;
+static int jkRoleplay_IsOn(void) { return rpOn; }
 static int stdComm_WSRelay_bViewer;
 static unsigned sends;
 static uint32_t recipient;
@@ -95,23 +97,28 @@ int main(void)
     assert(sends == 1);
 
     jkPlayer_playerInfos[3].flags = 0;
-    s_cvarEnabled = 0;
+    rpOn = 0;
     assert(jkRoleplay_TrySlashChat("/w Mara Jade: disabled"));
-    assert(!jkRoleplay_TrySlashChat("/dance"));
-    s_cvarEnabled = 1;
+    // Off in this game: a roleplay command says so locally, never as room chat.
+    assert(jkRoleplay_TrySlashChat("/dance"));
+    assert(jkRoleplay_TrySlashChat("/me waves"));
+    assert(!jkRoleplay_TrySlashChat("/notacommand"));
+    assert(!jkRoleplay_TrySlashChat("public chat"));
+    rpOn = 1;
     stdComm_WSRelay_bViewer = 1;
     assert(jkRoleplay_TrySlashChat("/w Mara Jade: spectator"));
+    assert(!jkRoleplay_TrySlashChat("/dance"));
     assert(!jkRoleplay_TrySlashChat("public chat"));
     assert(sends == 1);
 
     jkRoleplay_StartupCvars();
     jkRoleplay_StartupCommands();
     int firstCommands = commands;
-    assert(cvars == 6 && firstCommands > 0);
+    assert(cvars == 5 && firstCommands > 0); // no rp_enabled: the host decides
     cvars = commands = 0;
     jkRoleplay_StartupCvars();
     jkRoleplay_StartupCommands();
-    assert(cvars == 6 && commands == firstCommands);
+    assert(cvars == 5 && commands == firstCommands);
 
     s_rp.orbitCam = s_rp.pose = s_rp.hasSavedState = s_rp.holstered = 1;
     s_rp.photoMode = s_rp.timeActive = s_rp.peaceMode = 1;

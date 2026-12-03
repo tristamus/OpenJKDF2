@@ -370,7 +370,10 @@ void sithActor_SetHeadPYR(SithThing *pThing, const rdVector3 *headAngles)
         }
         if ( v11 ) {
             v4[neckIdx].x = headAngles->x * 0.5;
-            if ( jkRoleplay_ShouldLockTorsoPitch(pThing) ) {
+            // Added (roleplay, PR #169): only in a game whose host turned
+            // roleplay on (jkRoleplay_IsOn); anywhere else as it always was.
+            if ( !jkRoleplay_IsOn() ) {
+            } else if ( jkRoleplay_ShouldLockTorsoPitch(pThing) ) {
                 v4[neckIdx].x = stdMath_Clamp(v4[neckIdx].x, -12.0f, 12.0f);
                 v4[neckIdx].y = 0.0f;
             } else if ( headAngles->y != 0.0f || jkRoleplay_IsSeatedSwivelAllowed(pThing) ) {
@@ -384,7 +387,9 @@ void sithActor_SetHeadPYR(SithThing *pThing, const rdVector3 *headAngles)
             v12 = torsoIdx <= v10;
         }
         if ( v12 ) {
-            if ( jkRoleplay_ShouldLockTorsoPitch(pThing) ) {
+            if ( !jkRoleplay_IsOn() ) {
+                v4[torsoIdx].x = headAngles->x * 0.5;
+            } else if ( jkRoleplay_ShouldLockTorsoPitch(pThing) ) {
                 v4[torsoIdx].x = 0.0f;
                 v4[torsoIdx].y = 0.0f;
             } else {

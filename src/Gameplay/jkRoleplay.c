@@ -87,8 +87,18 @@ typedef struct jkRpSpawnedPropRef {
     char name[32];
 } jkRpSpawnedPropRef;
 
+/* Host > Advanced "Roleplay animations & actions" (jkGUINetHost.c), saved as
+ * bRoleplay; what a game this browser hosts puts in its multiModeFlags. */
+int jkRoleplay_bHostRoleplay = 0;
+
+/* Whether roleplay runs here now (see jkRoleplay.h). It replaces PR #169's
+ * per-player rp_enabled cvar, which was on for everyone by default. */
+int jkRoleplay_IsOn(void)
+{
+    return sithNet_isMulti && (sithMulti_multiModeFlags & JKRP_MULTIMODEFLAG_ROLEPLAY) != 0;
+}
+
 /* Persisted CVAR backing variables (CVARTYPE_STR requires char[SITHCVAR_MAX_STRLEN]!) */
-static int s_cvarEnabled = 1;
 static int s_cvarAutoThirdPerson = 1;
 static int s_cvarHudPrompts = 1;
 static int s_cvarCredits = 100;
@@ -975,7 +985,7 @@ static int rp_sit_on_ledge(SithThing* pPlayer, const rdVector3* pHitPos, const r
 
 int jkRoleplay_SitOnThing(SithThing* pPlayer, SithThing* pTarget, const rdVector3* pWorldHitPos)
 {
-    if (!s_cvarEnabled) return 0;
+    if (!jkRoleplay_IsOn()) return 0;
     if (!pPlayer || !pTarget || !rp_is_player_alive(pPlayer) || rp_is_in_duel(pPlayer)) return 0;
 
     jkRpFurnitureClass fclass = rp_classify_thing(pTarget);
@@ -1175,7 +1185,7 @@ int jkRoleplay_StandUp(SithThing* pPlayer)
 
 int jkRoleplay_GetPose(SithThing* pThing)
 {
-    if (!s_cvarEnabled) return JKRP_POSE_NONE;
+    if (!jkRoleplay_IsOn()) return JKRP_POSE_NONE;
     if (!pThing || pThing == rp_get_local_player())
         return s_rp.pose;
     return JKRP_POSE_NONE;
@@ -1183,7 +1193,7 @@ int jkRoleplay_GetPose(SithThing* pThing)
 
 int jkRoleplay_SetPose(SithThing* pThing, int poseId)
 {
-    if (!s_cvarEnabled) return 0;
+    if (!jkRoleplay_IsOn()) return 0;
     if (!pThing) pThing = rp_get_local_player();
     if (!pThing) return 0;
 
@@ -1201,7 +1211,7 @@ int jkRoleplay_SetPose(SithThing* pThing, int poseId)
 
 int jkRoleplay_PlayEmote(SithThing* pThing, int emoteId)
 {
-    if (!s_cvarEnabled) return 0;
+    if (!jkRoleplay_IsOn()) return 0;
     if (!pThing) pThing = rp_get_local_player();
     if (!pThing || !rp_is_player_alive(pThing) || rp_is_in_duel(pThing)) return 0;
 
@@ -1421,7 +1431,7 @@ static void rp_probe_look_target(SithThing* pPlayer, jkRpProbeResult* outResult)
 
 int jkRoleplay_PreActivate(SithThing* pPlayer)
 {
-    if (!s_cvarEnabled || !pPlayer) return 0;
+    if (!jkRoleplay_IsOn() || !pPlayer) return 0;
     if (pPlayer == rp_get_local_player() && jkRoleplay_IsLockedPoseId(s_rp.pose)) {
         jkRoleplay_StandUp(pPlayer);
         return 1;
@@ -1431,7 +1441,7 @@ int jkRoleplay_PreActivate(SithThing* pPlayer)
 
 int jkRoleplay_IsDoorLocked(SithThing* pThing)
 {
-    if (!s_cvarEnabled || !pThing) return 0;
+    if (!jkRoleplay_IsOn() || !pThing) return 0;
     if (jkRoleplay_LockTableIsLocked(&s_rp.doorLocks, (int)pThing->idx, pThing->signature)) {
         rp_notify_local("Door is locked.");
         return 1;
@@ -1441,7 +1451,7 @@ int jkRoleplay_IsDoorLocked(SithThing* pThing)
 
 int jkRoleplay_ShouldInterceptCapturedThing(SithThing* pThing)
 {
-    if (!s_cvarEnabled || !pThing) return 0;
+    if (!jkRoleplay_IsOn() || !pThing) return 0;
     /* Only toilet2.3do / soundpot / toilet / shitter intercepts SITH_TF_CAPTURED on Activate;
      * every other captured thing (Drazen secret bed #79, doors, switches, wardrobes, casinos) runs untouched! */
     return rp_classify_thing(pThing) == JKRP_FURN_TOILET;
@@ -1458,7 +1468,7 @@ int jkRoleplay_TryActivateFallback(
     SithSector* pEyeSector
 )
 {
-    if (!s_cvarEnabled || !pPlayer || pPlayer != rp_get_local_player() ||
+    if (!jkRoleplay_IsOn() || !pPlayer || pPlayer != rp_get_local_player() ||
         !rp_is_player_alive(pPlayer) || rp_is_in_duel(pPlayer))
         return 0;
 
@@ -1504,7 +1514,7 @@ int jkRoleplay_TryActivateFallback(
 
 int jkRoleplay_ShouldSuppressLocomotion(SithThing* pThing)
 {
-    if (!s_cvarEnabled || !pThing) return 0;
+    if (!jkRoleplay_IsOn() || !pThing) return 0;
     if (pThing == rp_get_local_player() && jkRoleplay_IsLockedPoseId(s_rp.pose))
         return 1;
     return 0;
@@ -1512,7 +1522,7 @@ int jkRoleplay_ShouldSuppressLocomotion(SithThing* pThing)
 
 int jkRoleplay_ShouldLockTorsoPitch(SithThing* pThing)
 {
-    if (!s_cvarEnabled || !pThing) return 0;
+    if (!jkRoleplay_IsOn() || !pThing) return 0;
     if (pThing == rp_get_local_player() && s_rp.pose == JKRP_POSE_SLEEP)
         return 1;
     return 0;
@@ -1520,7 +1530,7 @@ int jkRoleplay_ShouldLockTorsoPitch(SithThing* pThing)
 
 int jkRoleplay_IsSeatedSwivelAllowed(SithThing* pThing)
 {
-    if (!s_cvarEnabled || !pThing) return 0;
+    if (!jkRoleplay_IsOn() || !pThing) return 0;
     if (pThing == rp_get_local_player() &&
         (s_rp.pose == JKRP_POSE_SIT || s_rp.pose == JKRP_POSE_SITGROUND))
         return 1;
@@ -1529,7 +1539,7 @@ int jkRoleplay_IsSeatedSwivelAllowed(SithThing* pThing)
 
 int jkRoleplay_ShouldBlockWeaponFire(SithThing* pPlayer)
 {
-    if (!s_cvarEnabled || !pPlayer) return 0;
+    if (!jkRoleplay_IsOn() || !pPlayer) return 0;
     if (jkRoleplay_IsHolstered(pPlayer)) return 1;
     if (pPlayer == rp_get_local_player()) {
         if (s_rp.pose == JKRP_POSE_SLEEP ||
@@ -1547,14 +1557,14 @@ int jkRoleplay_ShouldBlockWeaponFire(SithThing* pPlayer)
 
 int jkRoleplay_IsLocalWalking(void)
 {
-    if (!s_cvarEnabled || !s_rp.walkMode) return 0;
+    if (!jkRoleplay_IsOn() || !s_rp.walkMode) return 0;
     if (rp_is_in_duel(rp_get_local_player())) return 0;
     return 1;
 }
 
 void jkRoleplay_SetWalking(SithThing* pPlayer, int enabled)
 {
-    if (!s_cvarEnabled && enabled) return;
+    if (!jkRoleplay_IsOn() && enabled) return;
     if (pPlayer && pPlayer != rp_get_local_player()) return;
     s_rp.walkMode = enabled ? 1 : 0;
     rp_notify_local(s_rp.walkMode ? "RP Walk mode ON." : "RP Walk mode OFF.");
@@ -1562,7 +1572,7 @@ void jkRoleplay_SetWalking(SithThing* pPlayer, int enabled)
 
 int jkRoleplay_IsLocalHolstered(void)
 {
-    return s_cvarEnabled && s_rp.holstered;
+    return jkRoleplay_IsOn() && s_rp.holstered;
 }
 
 int jkRoleplay_IsHolstered(SithThing* pPlayer)
@@ -1573,7 +1583,7 @@ int jkRoleplay_IsHolstered(SithThing* pPlayer)
 
 void jkRoleplay_SetHolster(SithThing* pPlayer, int enabled)
 {
-    if (!s_cvarEnabled && enabled) return;
+    if (!jkRoleplay_IsOn() && enabled) return;
     if (!pPlayer) pPlayer = rp_get_local_player();
     if (!pPlayer || pPlayer != rp_get_local_player()) return;
     if (enabled && rp_is_in_duel(pPlayer)) return;
@@ -1617,12 +1627,12 @@ void jkRoleplay_SetHolster(SithThing* pPlayer, int enabled)
 
 int jkRoleplay_IsPeaceMode(void)
 {
-    return s_cvarEnabled && s_rp.peaceMode && (!sithNet_isMulti || sithNet_isServer);
+    return jkRoleplay_IsOn() && s_rp.peaceMode && (!sithNet_isMulti || sithNet_isServer);
 }
 
 void jkRoleplay_SetPeaceMode(int enabled)
 {
-    if (!s_cvarEnabled || (sithNet_isMulti && !sithNet_isServer)) return;
+    if (!jkRoleplay_IsOn() || (sithNet_isMulti && !sithNet_isServer)) return;
     s_rp.peaceMode = enabled ? 1 : 0;
     rp_notify(s_rp.peaceMode ? "RP Peace Mode ON (combat damage disabled)." : "RP Peace Mode OFF.", 0);
 }
@@ -1644,17 +1654,17 @@ int jkRoleplay_ShouldBlockDamage(SithThing* pActor, SithThing* pAttackerOrWeapon
 
 int jkRoleplay_IsOrbitCamActive(void)
 {
-    return s_cvarEnabled && s_rp.orbitCam;
+    return jkRoleplay_IsOn() && s_rp.orbitCam;
 }
 
 int jkRoleplay_IsPhotoMode(void)
 {
-    return s_cvarEnabled && s_rp.photoMode;
+    return jkRoleplay_IsOn() && s_rp.photoMode;
 }
 
 int jkRoleplay_HandleOrbitZoom(int delta)
 {
-    if (!s_cvarEnabled || !s_rp.orbitCam) return 0;
+    if (!jkRoleplay_IsOn() || !s_rp.orbitCam) return 0;
     s_rp.orbitDist = stdMath_Clamp(s_rp.orbitDist - (flex_t)delta * 0.03f, 0.10f, 0.70f);
     return 1;
 }
@@ -1705,7 +1715,7 @@ static void rp_set_photo_mode(int enabled)
 
 int jkRoleplay_UpdateOrbitCamera(SithCamera* pCamera, SithThing* pFocusThing)
 {
-    if (!s_cvarEnabled || !s_rp.orbitCam || !pCamera || !pFocusThing)
+    if (!jkRoleplay_IsOn() || !s_rp.orbitCam || !pCamera || !pFocusThing)
         return 0;
     if (pFocusThing != rp_get_local_player())
         return 0;
@@ -1736,7 +1746,7 @@ int jkRoleplay_UpdateOrbitCamera(SithCamera* pCamera, SithThing* pFocusThing)
 
 int jkRoleplay_HandlePlayerControls(SithThing* pPlayer, flex_t deltaSecs)
 {
-    if (!s_cvarEnabled || !pPlayer || pPlayer != rp_get_local_player())
+    if (!jkRoleplay_IsOn() || !pPlayer || pPlayer != rp_get_local_player())
         return 0;
 
     /* Orbit camera mouse/turn control */
@@ -1930,7 +1940,7 @@ static int rp_apply_time_preset(const jkRpTimePreset* preset)
 
 int jkRoleplay_SetTimeOfDayFloat(float hour)
 {
-    if (!s_cvarEnabled) return 0;
+    if (!jkRoleplay_IsOn()) return 0;
     jkRpTimePreset preset;
     if (hour < 0.0f) {
         memset(&preset, 0, sizeof(preset));
@@ -2268,7 +2278,7 @@ int jkRoleplay_GetCredits(SithThing* pPlayer)
 
 int jkRoleplay_AddCredits(SithThing* pPlayer, int delta)
 {
-    if (!s_cvarEnabled) return jkRoleplay_GetCredits(pPlayer);
+    if (!jkRoleplay_IsOn()) return jkRoleplay_GetCredits(pPlayer);
     int isLocal = 0;
     jkRpCreditAccount* wallet = rp_get_wallet_for_player(pPlayer, &isLocal);
     if (!wallet) return 0;
@@ -2630,17 +2640,27 @@ int jkRoleplay_TrySlashChat(const char* pText)
     jkRpSlashParsed parsed;
     if (!jkRoleplay_ParseSlashCommand(pText, &parsed))
         return 0;
-    if (!s_cvarEnabled
+    if (!jkRoleplay_IsOn()
 #ifdef PLATFORM_WSRELAY
         || stdComm_WSRelay_bViewer
 #endif
     ) {
         // A private command must never fall through to the ordinary room chat.
         if (parsed.cmdId == JKRP_CMD_WHISPER) {
-            rp_notify_local("Whisper was not sent. It requires roleplay in an active game.");
+            rp_notify_local("Whisper was not sent: roleplay is off in this game.");
             return 1;
         }
-        return 0;
+#ifdef PLATFORM_WSRELAY
+        if (stdComm_WSRelay_bViewer)
+            return 0;
+#endif
+        // Any other /line goes on as before.
+        if (parsed.cmdId == JKRP_CMD_UNKNOWN)
+            return 0;
+        // Added (jkweb): roleplay is the host's choice (jkRoleplay_IsOn), so a
+        // roleplay command where it's off says why, to this player only.
+        rp_notify_local("Roleplay is off here. The host can turn it on in Host > Advanced.");
+        return 1;
     }
     return rp_execute_parsed(&parsed);
 }
@@ -2724,7 +2744,7 @@ static void rpCog_SitOnThing(sithCog* ctx)
 static void rpCog_StandUp(sithCog* ctx)
 {
     SithThing* pPlayer = sithCogExec_PopThing(ctx);
-    sithCogExec_PushInt(ctx, s_cvarEnabled && jkRoleplay_StandUp(pPlayer));
+    sithCogExec_PushInt(ctx, jkRoleplay_IsOn() && jkRoleplay_StandUp(pPlayer));
 }
 
 static void rpCog_IsHolstered(sithCog* ctx)
@@ -2801,7 +2821,6 @@ void jkRoleplay_RegisterCogVerbs(void)
 
 void jkRoleplay_StartupCvars(void)
 {
-    sithCvar_RegisterBool("rp_enabled", 1, &s_cvarEnabled, CVARFLAG_GLOBAL);
     sithCvar_RegisterBool("rp_auto_thirdperson", 1, &s_cvarAutoThirdPerson, CVARFLAG_GLOBAL);
     sithCvar_RegisterBool("rp_hud_prompts", 1, &s_cvarHudPrompts, CVARFLAG_GLOBAL);
     sithCvar_RegisterInt("rp_credits", 100, &s_cvarCredits, CVARFLAG_GLOBAL);
@@ -2993,7 +3012,7 @@ static void rp_release_overrides(void)
 void jkRoleplay_Tick(flex_t deltaSecs)
 {
     (void)deltaSecs;
-    if (!s_cvarEnabled) {
+    if (!jkRoleplay_IsOn()) {
         rp_release_overrides();
         return;
     }
@@ -3171,7 +3190,7 @@ static void rp_build_stance_badge(char* outBuf, size_t outSize)
 
 void jkRoleplay_DrawHudGPU(void)
 {
-    if (!s_cvarEnabled || !s_cvarHudPrompts || s_rp.photoMode || Main_bNoHUD)
+    if (!jkRoleplay_IsOn() || !s_cvarHudPrompts || s_rp.photoMode || Main_bNoHUD)
         return;
     if (!jkHud_pMsgFontSft) return;
 
@@ -3201,7 +3220,7 @@ void jkRoleplay_DrawHudGPU(void)
 
 void jkRoleplay_DrawHudSoftware(void)
 {
-    if (!s_cvarEnabled || !s_cvarHudPrompts || s_rp.photoMode || Main_bNoHUD)
+    if (!jkRoleplay_IsOn() || !s_cvarHudPrompts || s_rp.photoMode || Main_bNoHUD)
         return;
     if (!jkHud_pMsgFontSft || !Video_pMenuBuffer) return;
 

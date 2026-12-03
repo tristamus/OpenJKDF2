@@ -28,6 +28,19 @@ typedef struct jkRpTelemetry {
     char lastNotice[256];
 } jkRpTelemetry;
 
+/* Added (jkweb): roleplay runs only in a multiplayer game whose host ticked
+ * "Roleplay animations & actions" on Host > Advanced (registry bRoleplay,
+ * off by default; Antonio 2026-12-03: "make them all a single toggle ...
+ * If a host has this toggled on, everyone that joins would be able to use
+ * it"). The host's choice reaches every game that joins, and the room's
+ * watchers, as this bit of the session's multiModeFlags. Anywhere else
+ * (single player, a host without the box) nothing of it runs. Under 24 bits,
+ * as the lobby keeps a match's mode (Worker ladder.js, whole(mode, 0xffffff)),
+ * so a room's Info can say Roleplay: On (index.html, MODE_ROLEPLAY). */
+#define JKRP_MULTIMODEFLAG_ROLEPLAY (0x800000)
+extern int jkRoleplay_bHostRoleplay;
+int jkRoleplay_IsOn(void);
+
 /* Startup / Shutdown / Lifecycle */
 void jkRoleplay_StartupCvars(void);
 void jkRoleplay_StartupCommands(void);
