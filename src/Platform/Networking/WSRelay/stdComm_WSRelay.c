@@ -1477,7 +1477,7 @@ EM_JS(void, wsrelay_js_connect, (int netcode), {
         net.feedAskTimer = 0;
         net.askFeed = function() {
             net.feedAskCancel();
-            if (Module['jkNetOld'] || net.state !== 1 || net.lobbyCan.indexOf('feed') < 0) return;
+            if (net.state !== 1 || net.lobbyCan.indexOf('feed') < 0) return;
             net.ws.send('feed');
         };
         net.feedAskCancel = function() {
@@ -1500,7 +1500,8 @@ EM_JS(void, wsrelay_js_connect, (int netcode), {
                 return;
             }
             var room = parseInt(parts[1], 10), token = parts[2] || '';
-            if (!(room > 0) || !/^[0-9a-f]{32}$/.test(token)) return;
+            // A reply requested before leaving or switching rooms can arrive after teardown.
+            if (!net.seat || room !== net.seat.room || !(room > 0) || !/^[0-9a-f]{32}$/.test(token)) return;
             /* The feed is beside the lobby: wss://<host>/feed/<room>. */
             var base = (net.ws && net.ws.url) || Module['jkRelayUrl'] || '';
             var cut = base.lastIndexOf('/relay');
@@ -1717,6 +1718,13 @@ EM_JS(void, wsrelay_js_connect, (int netcode), {
             }
             if (why) net.note('feed: stopped, ' + why);
         };
+        net.endSeat = function() {
+            net.seat = null;
+            net.watching = null;
+            net.feedStop('left the room');
+            net.feedAskCancel();
+            net.feedAskMs = 0;
+        };
 
         /* Outside a game, reconnects a lost socket after a while (the lobby
            restarts when it's updated), so the player stays counted. In a game,
@@ -1857,13 +1865,7 @@ EM_JS(int, wsrelay_js_send_text, (const char* pText), {
     // A host's entry goes with rehost; hosting, joining or leaving ends the
     // seat this game had.
     if ((op === 'host' || op === 'update') && sp > 0) net.entry = text.substring(sp + 1);
-    if (op === 'host' || op === 'join' || op === 'leave') {
-        net.seat = null;
-        net.watching = null;
-        if (net.feedStop) net.feedStop('left the room');
-        if (net.feedAskCancel) net.feedAskCancel();
-        net.feedAskMs = 0;
-    }
+    if (op === 'host' || op === 'join' || op === 'leave') net.endSeat();
     if (net.state !== 1) return 0;
     net.ws.send(text);
     return 1;
@@ -1883,8 +1885,7 @@ EM_JS(int, wsrelay_js_join, (int room, const char16_t* pPassword), {
         if (!ch) break;
         hex += (0x100 | (ch & 0xFF)).toString(16).substring(1) + (0x100 | (ch >> 8)).toString(16).substring(1);
     }
-    net.seat = null;
-    net.watching = null;
+    net.endSeat();
     if (net.state !== 1) return 0;
     net.ws.send('join ' + room + (hex ? ' ' + hex : ""));
     return 1;
@@ -2762,8 +2763,7 @@ EM_JS(void, wsrelay_js_rtc_end, (), {
     clearTimeout(net.hostRetry);
     net.hostRetry = null;
     net.isHost = false;
-    net.seat = null;
-    net.watching = null;
+    net.endSeat();
     net.rejoinMs = 1000;
     clearTimeout(net.retry);
     net.retry = null;
