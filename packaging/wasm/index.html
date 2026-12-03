@@ -11455,7 +11455,7 @@
       // and longest run of kills going, and the host's playlist. A game with
       // a password has no scores in it. The times count on by themselves
       // between statuses (tickLive).
-      var MODE_TEAMS = 0x1, MODE_COG_SCORES = 0x4;
+      var MODE_TEAMS = 0x1, MODE_COG_SCORES = 0x4, MODE_ROLEPLAY = 0x800000; // roleplay: Host > Advanced (jkRoleplay.h)
       var TEAM_NAMES = ['', 'Red', 'Gold', 'Blue', 'Green'];
       // What killed a player, as the lobby has it (KINDS in src/ladder.js).
       var KILL_WORDS = [['killed', ''], ['killed', ' with a lightsaber'], ['shot', ''], ['blew up', ''],
@@ -11624,6 +11624,7 @@
                 ['Time limit', v.tl ? v.tl + ' min' : 'None'], ['Score limit', v.sl ? String(v.sl) : 'None'],
                 g.rank >= 0 ? ['Max Force rank', String(g.rank)] : null,
                 v.duels ? ['Private duels', 'On'] : null,
+                v.mode & MODE_ROLEPLAY ? ['Roleplay', 'On'] : null,
                 ['Leaderboard', v.nocount === 'password' ? "Doesn't count (password)" :
                                 v.nocount === 'coop' ? "Doesn't count (co-op level)" :
                                 v.count && since < v.count * 1000 && !v.over ? 'Counts after ' + Math.round(v.count / 60) + ' min' :

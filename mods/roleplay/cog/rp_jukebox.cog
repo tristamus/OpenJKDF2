@@ -1,0 +1,230 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Interactive Cantina Jukebox
+# Target: Pure stock JK 1.01 AND OpenJKDF2 (zero custom verbs required)
+#
+# Inspired by Massassi thread_13890 (multi-track jukebox with changing album
+# art MAT cels) and Shelva RPG's musicmachine.cog. Supports up to 6 music
+# tracks, dedicated Next/Stop controls, album display MAT cel cycling
+# (cel 0=Off, cel 1..6=Track 1..6), area chat announcements, and clean
+# audio teardown on level unload.
+#
+# Parameters in declaration order:
+#   jukeboxThing  - Jukebox 3DO thing (sound emitter & direct activate), linkid=1
+#   nextButton    - Optional Next Track button surface, linkid=2
+#   stopButton    - Optional Stop / Power Off button surface, linkid=3
+#   albumDisplay  - Optional album cover MAT surface (cel 0=Off, 1..6=Tracks)
+#   numTracks     - Number of active tracks (1..6)
+#   track0..5     - Contiguous sound table for Tracks 1..6 (override with custom WAVs)
+#   clickSound    - Button press click sound
+#   volume        - Track playback volume (0.0..1.5)
+#   minDist       - Full-volume radius in JKU
+#   maxDist       - Audible falloff radius in JKU
+#   loopTrack     - 1=loop selected track continuously, 0=play once
+#   cooldown      - Debounce seconds between button presses
+
+symbols
+
+thing       jukeboxThing                        linkid=1
+surface     nextButton=-1                       linkid=2
+surface     stopButton=-1                       linkid=3
+surface     albumDisplay=-1                     nolink
+
+int         numTracks=4
+
+# Keep track0..track5 contiguous for indexed lookup track0[idx].
+sound       track0=01cantinaband02.wav
+sound       track1=00industrialamb01.wav
+sound       track2=00river01.wav
+sound       track3=00rumbleamb01.wav
+sound       track4=01cantinaband02.wav
+sound       track5=01cantinaband02.wav
+sound       clickSound=lgclick1.wav
+
+flex        volume=0.9
+flex        minDist=1.5
+flex        maxDist=6.0
+int         loopTrack=1
+flex        cooldown=0.5
+
+int         activeTracks=4                      local
+int         curTrack=-1                         local
+int         soundHandle=-1                      local
+int         soundFlags=0                        local
+int         busy=0                              local
+int         senderId=0                          local
+thing       player=-1                           local
+
+message     startup
+message     activated
+message     timer
+message     shutdown
+
+end
+
+code
+
+startup:
+    activeTracks = numTracks;
+    if (activeTracks < 1) activeTracks = 1;
+    if (activeTracks > 6) activeTracks = 6;
+
+    if (volume <= 0.0) volume = 0.9;
+    if (volume > 1.5) volume = 1.5;
+    if (minDist < 0.1) minDist = 1.5;
+    if (maxDist <= minDist) maxDist = minDist + 4.0;
+    if (cooldown < 0.2) cooldown = 0.5;
+
+    curTrack = -1;
+    soundHandle = -1;
+    busy = 0;
+
+    if (albumDisplay >= 0)
+    {
+        SetWallCel(albumDisplay, 0);
+    }
+    if (nextButton >= 0)
+    {
+        SetWallCel(nextButton, 0);
+    }
+    if (stopButton >= 0)
+    {
+        SetWallCel(stopButton, 0);
+    }
+    return;
+
+activated:
+    if (busy != 0) return;
+
+    senderId = GetSenderID();
+    player = GetSourceRef();
+    if (player < 0) return;
+    if (GetThingType(player) != 10) return;
+
+    # Stop / Power Off switch (linkid=3)
+    if (senderId == 3)
+    {
+        busy = 1;
+        if (stopButton >= 0) SetWallCel(stopButton, 1);
+        KillTimerEx(1);
+        SetTimerEx(cooldown, 1, 0, 0);
+
+        call stopCurrentTrack;
+        if (clickSound >= 0)
+        {
+            PlaySoundThing(clickSound, jukeboxThing, 0.75, 0.2, 2.0, 0x0);
+        }
+
+        jkStringClear();
+        jkStringConcatAsciiString("Jukebox: ");
+        jkStringConcatPlayerName(player);
+        jkStringConcatAsciiString(" turned off the music.");
+        jkStringOutput(-3, -1);
+        return;
+    }
+
+    # Direct jukebox activate (linkid=1) or Next Track switch (linkid=2)
+    if (senderId == 1)
+    {
+        call cycleNextTrack;
+        return;
+    }
+    if (senderId == 2)
+    {
+        call cycleNextTrack;
+        return;
+    }
+    return;
+
+cycleNextTrack:
+    busy = 1;
+    if (nextButton >= 0) SetWallCel(nextButton, 1);
+    KillTimerEx(1);
+    SetTimerEx(cooldown, 1, 0, 0);
+
+    if (clickSound >= 0)
+    {
+        PlaySoundThing(clickSound, jukeboxThing, 0.75, 0.2, 2.0, 0x0);
+    }
+
+    # Stop previous track cleanly before starting the next track.
+    if (soundHandle >= 0)
+    {
+        StopSound(soundHandle, 0.25);
+        soundHandle = -1;
+    }
+
+    curTrack = curTrack + 1;
+    if (curTrack >= activeTracks)
+    {
+        # Wrap around through Off state so players can turn it off from the 3DO too.
+        curTrack = -1;
+        if (albumDisplay >= 0)
+        {
+            SetWallCel(albumDisplay, 0);
+        }
+        jkStringClear();
+        jkStringConcatAsciiString("Jukebox: ");
+        jkStringConcatPlayerName(player);
+        jkStringConcatAsciiString(" stopped the music.");
+        jkStringOutput(-3, -1);
+        return;
+    }
+
+    soundFlags = 0x80;
+    if (loopTrack != 0)
+    {
+        soundFlags = 0x81;
+    }
+
+    if (track0[curTrack] >= 0)
+    {
+        soundHandle = PlaySoundThing(track0[curTrack], jukeboxThing, volume, minDist, maxDist, soundFlags);
+    }
+
+    if (albumDisplay >= 0)
+    {
+        SetWallCel(albumDisplay, curTrack + 1);
+    }
+
+    jkStringClear();
+    jkStringConcatAsciiString("Jukebox: ");
+    jkStringConcatPlayerName(player);
+    jkStringConcatAsciiString(" queued Track ");
+    jkStringConcatInt(curTrack + 1);
+    jkStringConcatAsciiString(" of ");
+    jkStringConcatInt(activeTracks);
+    jkStringConcatAsciiString(".");
+    jkStringOutput(-3, -1);
+    return;
+
+stopCurrentTrack:
+    if (soundHandle >= 0)
+    {
+        StopSound(soundHandle, 0.35);
+        soundHandle = -1;
+    }
+    curTrack = -1;
+    if (albumDisplay >= 0)
+    {
+        SetWallCel(albumDisplay, 0);
+    }
+    return;
+
+timer:
+    if (GetSenderID() == 1)
+    {
+        busy = 0;
+        if (nextButton >= 0) SetWallCel(nextButton, 0);
+        if (stopButton >= 0) SetWallCel(stopButton, 0);
+    }
+    return;
+
+shutdown:
+    KillTimerEx(1);
+    if (soundHandle >= 0)
+    {
+        StopSound(soundHandle, 0.0);
+        soundHandle = -1;
+    }
+    return;
+
+end

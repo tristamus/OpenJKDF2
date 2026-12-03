@@ -204,7 +204,7 @@ void OpenJKDF2_Globals_Reset()
 
     for fpath in embed_files:
         cog.outl("// %s" % fpath)
-        fpath_ = fpath.replace(project_root_conv, "").replace("\\", "/").replace("resource/", "")
+        fpath_ = fpath.replace(project_root_conv, "").replace("\\", "/").replace("mods/roleplay/", "").replace("resource/", "")
         fname = os.path.basename(fpath)
         contents = open(fpath, "r").read()
 

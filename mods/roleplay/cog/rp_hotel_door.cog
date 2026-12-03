@@ -1,0 +1,365 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Private Hotel Suite Door & Lease Controller
+# Target: OpenJKDF2 Roleplay Mod (JK1 + OpenJKDF2 native rp* COG verbs)
+#
+# Inspired by Drazen Isle's suite_sr.cog (interior privacy lock + exterior
+# Occupied/Vacant status monitor) and Shelva RPG's buyroomhotel.cog (credit
+# room leases), adding visitor door knocking, automatic tenant-departure
+# cleanup, and jam-safe path-mover door state handling.
+#
+# Parameters in declaration order:
+#   door             - Path-mover door thing (frame 0=closed, frame 1=open), linkid=1
+#   outsideSwitch    - Exterior call/rent button surface, linkid=2
+#   insideLockSwitch - Interior privacy lock/checkout switch surface, linkid=3
+#   insideOpenSwitch - Interior always-open safety exit switch surface, linkid=4
+#   statusSign       - Exterior Occupied/Vacant MAT surface (cel 0=Vacant, cel 1=Occupied)
+#   doorSpeed        - Door slide speed (JKU/sec)
+#   autoCloseDelay   - Seconds to hold door open before closing automatically
+#   rentCost         - Credits charged to claim a vacant room (0=free privacy lock)
+#   leaseDuration    - Seconds before an active lease expires (0.0=no expiry)
+#   openSound        - Sound played when door opens/closes
+#   lockSound        - Sound played when locking/claiming suite
+#   unlockSound      - Sound played when unlocking/vacating suite
+#   knockSound       - Sound played when a visitor knocks on a locked suite
+#   denySound        - Sound played when credits are insufficient
+#   paySound         - Sound played when rental credits are paid
+
+symbols
+
+thing       door                                linkid=1
+surface     outsideSwitch=-1                    linkid=2
+surface     insideLockSwitch=-1                 linkid=3
+surface     insideOpenSwitch=-1                 linkid=4
+surface     statusSign=-1                       nolink
+
+flex        doorSpeed=2.0
+flex        autoCloseDelay=4.0
+int         rentCost=50
+flex        leaseDuration=300.0
+
+sound       openSound=df_door2-1.wav
+sound       lockSound=activate01.wav
+sound       unlockSound=deactivate03.wav
+sound       knockSound=punch01.wav
+sound       denySound=beep2.wav
+sound       paySound=crpickup01.wav
+
+# Door state: 0=closed, 1=opening, 2=open, 3=closing
+int         doorState=0                         local
+int         locked=0                            local
+int         knockBusy=0                         local
+int         senderId=0                          local
+int         credits=0                           local
+int         tenantSig=-1                        local
+thing       tenant=-1                           local
+thing       player=-1                           local
+thing       leaver=-1                           local
+
+message     startup
+message     activated
+message     arrived
+message     blocked
+message     timer
+message     leave
+message     shutdown
+
+end
+
+code
+
+startup:
+    doorState = 0;
+    locked = 0;
+    knockBusy = 0;
+    tenant = -1;
+    tenantSig = -1;
+    if (doorSpeed <= 0.0) doorSpeed = 2.0;
+    if (autoCloseDelay < 0.5) autoCloseDelay = 4.0;
+    call syncVisuals;
+    return;
+
+activated:
+    senderId = GetSenderID();
+    player = GetSourceRef();
+    if (player < 0) return;
+    if (GetThingType(player) != 10) return;
+    if (GetThingHealth(player) <= 0.0) return;
+
+    # Verify any existing tenant is still alive and holds the same thing signature.
+    call verifyTenant;
+
+    # Interior privacy lock / checkout switch (linkid=3)
+    if (senderId == 3)
+    {
+        if (locked == 0)
+        {
+            locked = 1;
+            tenant = player;
+            tenantSig = GetThingSignature(player);
+            call syncVisuals;
+            if (lockSound >= 0)
+            {
+                PlaySoundThing(lockSound, door, 0.8, 0.2, 2.0, 0x0);
+            }
+            if (leaseDuration > 0.0)
+            {
+                KillTimerEx(2);
+                SetTimerEx(leaseDuration, 2, 0, 0);
+            }
+            jkStringClear();
+            jkStringConcatAsciiString("Suite privacy lock engaged (Occupied).");
+            jkStringOutput(player, -1);
+        }
+        else
+        {
+            call vacateRoom;
+            if (unlockSound >= 0)
+            {
+                PlaySoundThing(unlockSound, door, 0.8, 0.2, 2.0, 0x0);
+            }
+            jkStringClear();
+            jkStringConcatAsciiString("Suite unlocked and marked Vacant.");
+            jkStringOutput(player, -1);
+        }
+        return;
+    }
+
+    # Interior safety exit button (linkid=4): always opens from inside.
+    if (senderId == 4)
+    {
+        call openDoor;
+        return;
+    }
+
+    # Exterior button (linkid=2) or direct door activation (linkid=1)
+    if (senderId == 1)
+    {
+        call handleExteriorUse;
+        return;
+    }
+    if (senderId == 2)
+    {
+        call handleExteriorUse;
+        return;
+    }
+    return;
+
+handleExteriorUse:
+    if (locked == 0)
+    {
+        if (rentCost > 0)
+        {
+            credits = rpGetCredits(player);
+            if (credits < rentCost)
+            {
+                if (denySound >= 0)
+                {
+                    PlaySoundThing(denySound, door, 0.85, 0.2, 2.0, 0x0);
+                }
+                jkStringClear();
+                jkStringConcatAsciiString("Suite rental costs ");
+                jkStringConcatInt(rentCost);
+                jkStringConcatAsciiString(" credits (you have ");
+                jkStringConcatInt(credits);
+                jkStringConcatAsciiString(").");
+                jkStringOutput(player, -1);
+                return;
+            }
+
+            rpAddCredits(player, 0 - rentCost);
+            locked = 1;
+            tenant = player;
+            tenantSig = GetThingSignature(player);
+            call syncVisuals;
+
+            if (paySound >= 0)
+            {
+                PlaySoundThing(paySound, door, 0.85, 0.2, 2.0, 0x0);
+            }
+            if (leaseDuration > 0.0)
+            {
+                KillTimerEx(2);
+                SetTimerEx(leaseDuration, 2, 0, 0);
+            }
+
+            jkStringClear();
+            jkStringConcatAsciiString("Suite rented for ");
+            jkStringConcatInt(rentCost);
+            jkStringConcatAsciiString(" credits! Use interior switch to unlock.");
+            jkStringOutput(player, -1);
+        }
+        call openDoor;
+        return;
+    }
+
+    # Suite is currently locked: admit tenant, or knock if visitor.
+    if (player == tenant)
+    {
+        call openDoor;
+        return;
+    }
+
+    if (knockBusy != 0) return;
+    knockBusy = 1;
+    KillTimerEx(3);
+    SetTimerEx(1.5, 3, 0, 0);
+
+    if (knockSound >= 0)
+    {
+        PlaySoundThing(knockSound, door, 1.0, 0.3, 3.0, 0x0);
+    }
+
+    jkStringClear();
+    jkStringConcatAsciiString("This suite is occupied. You knock on the door.");
+    jkStringOutput(player, -1);
+
+    if (tenant >= 0)
+    {
+        jkStringClear();
+        jkStringConcatAsciiString("* ");
+        jkStringConcatPlayerName(player);
+        jkStringConcatAsciiString(" knocks on your suite door. *");
+        jkStringOutput(tenant, -1);
+    }
+    return;
+
+openDoor:
+    if (doorState == 1) return;
+    if (doorState == 2)
+    {
+        # Refresh auto-close timer while already open.
+        KillTimerEx(1);
+        SetTimerEx(autoCloseDelay, 1, 0, 0);
+        return;
+    }
+    KillTimerEx(1);
+    doorState = 1;
+    if (openSound >= 0)
+    {
+        PlaySoundThing(openSound, door, 0.85, 0.2, 2.5, 0x0);
+    }
+    MoveToFrame(door, 1, doorSpeed);
+    return;
+
+closeDoor:
+    if (doorState == 0) return;
+    if (doorState == 3) return;
+    doorState = 3;
+    if (openSound >= 0)
+    {
+        PlaySoundThing(openSound, door, 0.85, 0.2, 2.5, 0x0);
+    }
+    MoveToFrame(door, 0, doorSpeed);
+    return;
+
+arrived:
+    if (GetSenderID() != 1) return;
+    if (doorState == 1)
+    {
+        doorState = 2;
+        KillTimerEx(1);
+        SetTimerEx(autoCloseDelay, 1, 0, 0);
+        return;
+    }
+    if (doorState == 3)
+    {
+        doorState = 0;
+        return;
+    }
+    return;
+
+blocked:
+    if (GetSenderID() != 1) return;
+    if (doorState == 3)
+    {
+        # Re-open if a player blocks the closing door.
+        StopThing(door);
+        doorState = 1;
+        MoveToFrame(door, 1, doorSpeed);
+    }
+    return;
+
+timer:
+    senderId = GetSenderID();
+    if (senderId == 1)
+    {
+        call closeDoor;
+        return;
+    }
+    if (senderId == 2)
+    {
+        if (locked != 0)
+        {
+            if (tenant >= 0)
+            {
+                if (GetThingSignature(tenant) == tenantSig)
+                {
+                    jkStringClear();
+                    jkStringConcatAsciiString("Your hotel suite lease has expired.");
+                    jkStringOutput(tenant, -1);
+                }
+            }
+            call vacateRoom;
+        }
+        return;
+    }
+    if (senderId == 3)
+    {
+        knockBusy = 0;
+        return;
+    }
+    return;
+
+leave:
+    if (locked == 0) return;
+    leaver = GetSenderRef();
+    if (leaver == tenant)
+    {
+        call vacateRoom;
+    }
+    return;
+
+verifyTenant:
+    if (locked == 0) return;
+    if (tenant < 0)
+    {
+        call vacateRoom;
+        return;
+    }
+    if (GetThingSignature(tenant) != tenantSig)
+    {
+        call vacateRoom;
+        return;
+    }
+    if (GetThingHealth(tenant) <= 0.0)
+    {
+        call vacateRoom;
+        return;
+    }
+    return;
+
+vacateRoom:
+    locked = 0;
+    tenant = -1;
+    tenantSig = -1;
+    KillTimerEx(2);
+    call syncVisuals;
+    return;
+
+syncVisuals:
+    if (statusSign >= 0)
+    {
+        SetWallCel(statusSign, locked);
+    }
+    if (insideLockSwitch >= 0)
+    {
+        SetWallCel(insideLockSwitch, locked);
+    }
+    return;
+
+shutdown:
+    KillTimerEx(1);
+    KillTimerEx(2);
+    KillTimerEx(3);
+    return;
+
+end

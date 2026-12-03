@@ -35,6 +35,7 @@
 #include "World/jkPlayer.h"
 #include "Dw/dwMain.h" // Added: DroidWorks app layer
 #include "Gameplay/jkSaber.h"
+#include "Gameplay/jkRoleplay.h"
 #include "Win95/std.h"
 #include "Win95/stdDisplay.h"
 #include "Win95/stdConsole.h"
@@ -222,6 +223,13 @@ int Main_StartupDedicated(int bFullyDedicated)
     v34.maxPlayers = jkGuiNetHost_maxPlayers;
     v34.sessionFlags = jkGuiNetHost_sessionFlags;
     v34.multiModeFlags = jkGuiNetHost_gameFlags;
+#ifdef PLATFORM_WSRELAY
+    // Added: Host > Advanced's Roleplay box (saved as bRoleplay), as the host screen gives it.
+    if (jkRoleplay_bHostRoleplay)
+        v34.multiModeFlags |= JKRP_MULTIMODEFLAG_ROLEPLAY;
+    else
+        v34.multiModeFlags &= ~JKRP_MULTIMODEFLAG_ROLEPLAY;
+#endif
     v34.maxRank = jkGuiNetHost_maxRank;
     v34.scoreLimit = jkGuiNetHost_scoreLimit;
     v34.timeLimit = jkGuiNetHost_timeLimit;

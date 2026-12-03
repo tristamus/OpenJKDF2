@@ -14,6 +14,7 @@
 #include "World/sithSurface.h"
 #include "stdPlatform.h"
 #include "AI/sithAI.h"
+#include "Gameplay/jkRoleplay.h"
 #include "Gameplay/sithPlayer.h"
 #include "jk.h"
 
@@ -334,7 +335,7 @@ void sithPuppet_UpdatePuppet(SithThing *pThing, flex_t secDeltaTime)
     SITH_ASSERTREL(pThing != NULL); // Added: ported from OpenJones3D sithPuppet_UpdatePuppet
     if ( pThing->pPuppetClass && pThing->puppet && pThing->renderData.puppet && (g_debugmodeFlags & DEBUGFLAG_NO_PUPPETS) == 0 )
     {
-        if ( pThing->moveType == SITH_MT_PHYSICS )
+        if ( pThing->moveType == SITH_MT_PHYSICS && !jkRoleplay_ShouldSuppressLocomotion(pThing) )
         {
             v3 = sithPuppet_UpdateThingMove(pThing);
             v4 = pThing->puppet;

@@ -6,6 +6,7 @@
 #include "Engine/sithPuppet.h"
 #include "Engine/sithKeyRetarget.h"
 #include "General/stdConffile.h"
+#include "Gameplay/jkRoleplay.h"
 #include "stdPlatform.h"
 #include "jk.h"
 
@@ -37,7 +38,11 @@ int sithKeyFrame_Load(SithWorld *pWorld, int bSkip)
     while ( stdConffile_ReadArgs() )
     {
         if ( !_memcmp(stdConffile_g_entry.aArgs[0].value, "end", 4u) )
+        {
+            if (pWorld && ((pWorld->level_type_maybe & 1) || pWorld == sithWorld_g_pStaticWorld))
+                jkRoleplay_PreloadStaticKeyframes();
             return 1;
+        }
         
         // Weird inline?
         if ( !sithKeyFrame_LoadEntry(stdConffile_g_entry.aArgs[1].value) )
@@ -59,6 +64,8 @@ int sithKeyFrame_Load(SithWorld *pWorld, int bSkip)
             load_percent = 95.0;
         sithWorld_UpdateLoadProgress(load_percent);
     }
+    if (pWorld && ((pWorld->level_type_maybe & 1) || pWorld == sithWorld_g_pStaticWorld))
+        jkRoleplay_PreloadStaticKeyframes();
     return 1;
 }
 
@@ -123,6 +130,11 @@ rdKeyframe* sithKeyFrame_LoadEntry(const char *pName)
 
 int sithKeyFrame_New(SithWorld *pWorld, int size)
 {
+    if (pWorld && ((pWorld->level_type_maybe & 1) || pWorld == sithWorld_g_pStaticWorld))
+    {
+        /* Reserve extra static-world keyframe slots (0x8000 | idx) for Roleplay Mod custom rp_*.key animations */
+        size += 64;
+    }
 #ifdef SITH_KEY_RETARGET
     sithKeyRetarget_Reset(); // Added: read the recipe again for each world
 #endif

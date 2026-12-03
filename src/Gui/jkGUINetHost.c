@@ -27,6 +27,7 @@
 #include "Main/jkPlaylist.h"
 #include "Platform/Networking/Imperial/stdComm_Imperial.h"
 #include "Gameplay/sithDuel.h"
+#include "Gameplay/jkRoleplay.h"
 #endif
 
 enum jkGuiNetHostButton_t
@@ -104,7 +105,10 @@ enum jkGuiNetHostAdvancedElement_t
     NETHOST_HITREACH_TEXTBOX = NETHOST_ADVANCED_ADDED + 1,
     // Added: Private duels, off by default (Gameplay/sithDuel.c).
     NETHOST_PRIVATE_DUELS_CHECKBOX = NETHOST_ADVANCED_ADDED + 2,
-    NETHOST_ADVANCED_OK_BUTTON = NETHOST_ADVANCED_ADDED + 3,
+    // Added: Roleplay animations & actions (PR #169), off by default
+    // (Gameplay/jkRoleplay.c).
+    NETHOST_ROLEPLAY_CHECKBOX = NETHOST_ADVANCED_ADDED + 3,
+    NETHOST_ADVANCED_OK_BUTTON = NETHOST_ADVANCED_ADDED + 4,
 #else
     NETHOST_ADVANCED_OK_BUTTON = NETHOST_ADVANCED_ADDED,
 #endif
@@ -294,6 +298,7 @@ static jkGuiElement jkGuiNetHost_aSettingsElements[] =
     { ELEMENT_TEXT, 0, 0, "GUIEXT_HIT_REACH", 2, { 70, 330, 200, 40 }, 1, 0, NULL, NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
     { ELEMENT_TEXTBOX, 0, 0, NULL, 0, { 280, 340, 50, 20 }, 1, 0, "GUIEXT_HIT_REACH_HINT", NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
     { ELEMENT_CHECKBOX, 0, 0, "GUIEXT_PRIVATE_DUELS", 0, { 70, 360, 200, 40 }, 1, 0, "GUIEXT_PRIVATE_DUELS_HINT", NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
+    { ELEMENT_CHECKBOX, 0, 0, "GUIEXT_ROLEPLAY", 0, { 70, 390, 200, 40 }, 1, 0, "GUIEXT_ROLEPLAY_HINT", NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
 #endif
     { ELEMENT_TEXTBUTTON, GUI_OK, 2, "GUI_OK", 3, { 420, 430, 200, 40 }, 1, 0, NULL, NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
     { ELEMENT_TEXTBUTTON, GUI_CANCEL, 2, "GUI_CANCEL", 3, { 20, 430, 200, 40 }, 1, 0, NULL, NULL, NULL, NULL, { 0, 0, 0, 0, 0, { 0, 0, 0, 0 } }, 0 },
@@ -370,12 +375,14 @@ static void jkGuiNetHost_ShowHitReach()
     jkGuiNetHost_aSettingsElements[NETHOST_HITREACH_TEXTBOX].selectedTextEntry = 8;
     // Private duels sits under Hit reach and, like it, takes effect on Ok.
     jkGuiNetHost_aSettingsElements[NETHOST_PRIVATE_DUELS_CHECKBOX].selectedTextEntry = !!sithDuel_bAllowDuels;
+    jkGuiNetHost_aSettingsElements[NETHOST_ROLEPLAY_CHECKBOX].selectedTextEntry = !!jkRoleplay_bHostRoleplay;
 }
 
 static void jkGuiNetHost_TakeHitReach()
 {
     stdComm_WSRelay_hitReachMs = wstr_to_int_clamped(jkGuiNetHost_hitReachText, STDCOMM_WSRELAY_REACH_MIN, STDCOMM_WSRELAY_REACH_MAX);
     sithDuel_bAllowDuels = !!jkGuiNetHost_aSettingsElements[NETHOST_PRIVATE_DUELS_CHECKBOX].selectedTextEntry;
+    jkRoleplay_bHostRoleplay = !!jkGuiNetHost_aSettingsElements[NETHOST_ROLEPLAY_CHECKBOX].selectedTextEntry;
 }
 
 // Added: the Level Library (Gui/jkGUILibrary.c), which Level Library... on
@@ -506,6 +513,7 @@ void jkGuiNetHost_SaveSettings()
     wuRegistry_SaveBool("bClassicHits", stdComm_WSRelay_bClassicHits);
     wuRegistry_SaveInt("hitReachMs", stdComm_WSRelay_hitReachMs);
     wuRegistry_SaveBool("bPrivateDuels", sithDuel_bAllowDuels);
+    wuRegistry_SaveBool("bRoleplay", jkRoleplay_bHostRoleplay);
 #endif
 }
 
@@ -616,6 +624,7 @@ void jkGuiNetHost_LoadSettings()
     stdComm_WSRelay_bClassicHits = !!wuRegistry_GetBool("bClassicHits", stdComm_WSRelay_bClassicHits);
     stdComm_WSRelay_hitReachMs = stdComm_WSRelay_ClampReach(wuRegistry_GetInt("hitReachMs", stdComm_WSRelay_hitReachMs));
     sithDuel_bAllowDuels = !!wuRegistry_GetBool("bPrivateDuels", 0);
+    jkRoleplay_bHostRoleplay = !!wuRegistry_GetBool("bRoleplay", 0);
 #endif
 }
 
@@ -1045,6 +1054,11 @@ int jkGuiNetHost_Show(jkMultiEntry3 *pMultiEntry)
             }
             pMultiEntry->tickRateMs = jkGuiNetHost_tickRate;
             pMultiEntry->sessionFlags = jkGuiNetHost_sessionFlags;
+#ifdef PLATFORM_WSRELAY
+            // Added: the Advanced screen's Roleplay box, for every game that joins.
+            if (jkRoleplay_bHostRoleplay)
+                pMultiEntry->multiModeFlags |= JKRP_MULTIMODEFLAG_ROLEPLAY;
+#endif
             jkGuiNetHost_gameFlags = pMultiEntry->multiModeFlags;
 #ifdef PLATFORM_WSRELAY
             jkGuiNetHost_TakeHitRules();
