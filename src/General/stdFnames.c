@@ -278,5 +278,27 @@ char* stdFnames_MakePath3(char *a1, int a2, char *a3, char *a4, char *a5)
     a1[v9] = 0;
   }
   _strncat(a1, a5, a2 - v8 - 1);
+#if defined(PLATFORM_POSIX) && !defined(_WIN32)
+  for (int i = 0; a1[i]; ++i)
+  {
+    if (a1[i] == '\\')
+      a1[i] = '/';
+  }
+#ifdef FS_POSIX
+  char *r = (char*)malloc(strlen(a1) + 16);
+  if (r)
+  {
+    if (casepath(a1, r))
+    {
+      const char *pCased = (r[0] == '.' && (r[1] == '/' || r[1] == '\\')) ? r + 2 : r;
+      if ((int)strlen(pCased) < a2)
+      {
+        strcpy(a1, pCased);
+      }
+    }
+    free(r);
+  }
+#endif
+#endif
   return a1;
 }

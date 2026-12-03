@@ -7,7 +7,7 @@ top=$(cd "$(dirname "$0")/../../.." && pwd)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 touch "$out/globals.h"
-for function in DuelOwner Pos ProcessPos UpdateState ProcessStateUpdate Attachment ProcessAttachment DestroyThing ProcessDestroyThing Death ProcessDeath; do
+for function in DuelOwner ExtractSentAngles Pos ProcessPos UpdateState ProcessStateUpdate Attachment ProcessAttachment DestroyThing ProcessDestroyThing Death ProcessDeath; do
     awk -v fn="sithDSSThing_${function}(" '
         /^[a-zA-Z]/ && index($0, fn) && !/;[[:space:]]*$/ { copying=1 }
         copying { print }

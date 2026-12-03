@@ -60,6 +60,7 @@
 #include "Main/jkQuakeConsole.h"
 #include "Main/jkTouchControls.h"
 #include "Engine/rdroid.h"
+#include "Devices/sithControl.h"
 #include "Main/sithMain.h"
 #include "Dss/sithMulti.h"
 #include "General/stdString.h"
@@ -146,6 +147,11 @@ int Main_StartupDedicated(int bFullyDedicated)
     }
     strcat(Main_strMap, ".jkl");
     stdPlatform_Printf("Autostarting level: `%s`\n", Main_strMap);
+
+    std3D_StartScene();
+    std3D_EndScene();
+    sithOpenStatic("static.jkl");
+    jkHudInv_InitItems();
 
     if (bFullyDedicated) {
         strcpy(aTmpPlayerShortName, "ServerDed");
@@ -251,11 +257,6 @@ int Main_StartupDedicated(int bFullyDedicated)
     }
     
     
-    std3D_StartScene();
-    std3D_EndScene();
-    sithOpenStatic("static.jkl");
-    jkHudInv_InitItems();
-
     if (!Main_bAutostartSp) {
         if (jkMain_loadFile2(v34.episodeGobName, v34.mapJklFname))
         {
@@ -318,14 +319,21 @@ static int Main_StartupViewer()
     jkSmack_nextGuiState = JK_GAMEMODE_TITLE;
     Window_SetDrawHandlers(stdDisplay_DrawAndFlipGdi, stdDisplay_SetCooperativeLevel);
 
-    // The player last played as, as Main_StartupDedicated takes it: the name
-    // a spectator's messages go to the players under.
-    wuRegistry_GetStr("playerShortName", aTmpPlayerShortName, 32, "Viewer");
-    if (!aTmpPlayerShortName[0])
+    // Use the player name loaded at jkGui_Startup (or first valid profile on disk)
+    // without polluting persist/registry.json with "Viewer" or creating Viewer.plr.
+    stdString_WcharToChar(aTmpPlayerShortName, jkPlayer_playerShortName, 31);
+    aTmpPlayerShortName[31] = 0;
+    if (!aTmpPlayerShortName[0] || !strcmp(aTmpPlayerShortName, "Viewer"))
         Main_ViewerFirstPlayer(aTmpPlayerShortName, sizeof(aTmpPlayerShortName));
-    stdString_CharToWchar(jkPlayer_playerShortName, aTmpPlayerShortName, 31);
-    jkPlayer_playerShortName[31] = 0;
-    jkPlayer_CreateConf(jkPlayer_playerShortName);
+    if (aTmpPlayerShortName[0])
+    {
+        stdString_CharToWchar(jkPlayer_playerShortName, aTmpPlayerShortName, 31);
+        jkPlayer_playerShortName[31] = 0;
+    }
+    else
+    {
+        stdString_SafeWStrCopy(jkPlayer_playerShortName, u"Viewer", 32);
+    }
     jkGuiNetHost_bIsDedicated = 0;
 
     // A character, which nobody sees.
@@ -340,9 +348,17 @@ static int Main_StartupViewer()
     // Onto the match's mod first: the main loop exits at once (g_should_exit)
     // and main() starts the engine again with it, watching the same room.
     if (opened == STDCOMM_WSRELAY_VIEW_RESTART)
+    {
+        if (!aTmpPlayerShortName[0])
+            jkPlayer_playerShortName[0] = 0;
         return 1;
+    }
     if (!opened)
+    {
+        if (!aTmpPlayerShortName[0])
+            jkPlayer_playerShortName[0] = 0;
         return 0;
+    }
 
     // As the join screen does with the game picked (jkGuiMultiplayer_Show),
     // the mode as the host's level runs it.
@@ -353,6 +369,16 @@ static int Main_StartupViewer()
     std3D_EndScene();
     sithOpenStatic("static.jkl");
     jkHudInv_InitItems();
+
+    // Initialize defaults and read the player's config AFTER jkHudInv_InitItems()
+    // has registered ACTIVATE0..31, without ever overwriting .plr on disk.
+    sithControl_DefaultInit();
+    jkHudInv_InputInit();
+    if (aTmpPlayerShortName[0])
+    {
+        jkPlayer_ReadConf(jkPlayer_playerShortName);
+        jkPlayer_bHasLoadedSettingsOnce = 0;
+    }
 
     if (jkMain_loadFile2(aEpisode, aMap))
         return 1;

@@ -95,6 +95,13 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           sh packaging/wasm/test/playlist-test.sh build_emcc
+      # MotS and JK controls, profile persistence, read-only spectator startup,
+      # .ctm/.ctl control sets and POSIX search paths, with Emscripten and
+      # AddressSanitizer.
+      - name: Test MotS controls, profile persistence and POSIX paths
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          sh packaging/wasm/test/mots-controls-test.sh build_emcc
       # unzip.js, the zip methods the browser can't unpack: zips made by
       # PKZIP, 7-Zip, xz, zstd and others (packaging/wasm/test/fixtures).
       - name: Test unzipping
@@ -166,6 +173,10 @@ jobs:
       # default binds, read from the sources.
       - name: Test keys and default binds
         run: node packaging/wasm/test/keys-test.mjs
+      # Per-game save isolation (jk1 vs mots), /controls persistence and
+      # migration, failed-load recovery and saved-game selection, with made-up tabs and storage.
+      - name: Test JK and MotS save isolation and control sets
+        run: node packaging/wasm/test/mots-persistence-test.mjs
       # Frame times read from the game, the slow-frame note and ?bench, with
       # made-up frames and browsers.
       - name: Test frame times, the slow-frame note and ?bench
@@ -258,6 +269,14 @@ jobs:
         run: sh packaging/wasm/test/duel-pairs-test.sh
       - name: Test private duel controls and saved bindings
         run: sh packaging/wasm/test/duel-controls-test.sh
+      # MotS and engine bugfix ports across COG VM, 3DO/MAT/model/sound caches,
+      # inventory/backpack/DSS bounds, renderer lighting/RGB clip, stepped
+      # clocks, voice priority, physics and puppet handles, on both host (with
+      # ASan+UBSan) and wasm32.
+      - name: Test MotS and engine bugfix ports
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          sh packaging/wasm/test/mots-engine-ports-test.sh
       # Engine and page only. No game files are ever part of this artifact:
       # players pick their own install folder in the page.
       - name: Collect web build

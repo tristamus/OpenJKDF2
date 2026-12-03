@@ -4915,7 +4915,7 @@
       // unticking the box (RAW_MOUSE_SETTING) wins over it.
       var RAW_MOUSE_START = 'jkdf2mp-raw-mouse-start';
       // What a player saves in this browser: mountSaves' SAVE_DIRS, one IDBFS database each.
-      var RAW_MOUSE_PLAYED = ['/jk1/player', '/mots/player', '/jk1/persist', '/mots/persist'];
+      var RAW_MOUSE_PLAYED = ['/jk1/player', '/mots/player', '/jk1/controls', '/mots/controls', '/jk1/persist', '/mots/persist'];
       // Where page zoom changes plain mouse look (Firefox on macOS isn't measured).
       var rawMouseZoomed = !!rawMouseFirefox && rawMousePlatform !== 'macOS';
       function startRawMouseForFirefox() {
@@ -7412,6 +7412,8 @@
       var MOVE_LABELS = {
         '/jk1/player': 'Jedi Knight characters and controls',
         '/mots/player': 'Mysteries of the Sith characters and controls',
+        '/jk1/controls': 'Jedi Knight control sets',
+        '/mots/controls': 'Mysteries of the Sith control sets',
         '/jk1/persist': 'Jedi Knight settings',
         '/mots/persist': 'Mysteries of the Sith settings',
         'jkdf2mp-game-files': 'saved game files',
@@ -7694,62 +7696,96 @@
       })();
 
       // Characters (player/<name>/: the .plr with controls, difficulty and
-      // weapon settings, plus saved games) and OpenJKDF2's settings (persist/)
-      // live in the browser's IndexedDB, one store per site. They're mounted
-      // and loaded before the engine starts, so it never reads an empty folder
-      // or saves over what's stored. Every file is stored again when the engine
+      // weapon settings, plus saved games), saved control sets (controls/:
+      // .ctl for Jedi Knight, .ctm for Mysteries of the Sith) and OpenJKDF2's
+      // settings (persist/) live in the browser's IndexedDB, one store per
+      // folder, mounted only for the game this tab starts. They're mounted and
+      // loaded before the engine starts, so it never reads an empty folder or
+      // saves over what's stored. Every file is stored again when the engine
       // closes it after a write (autoPersist).
-      var SAVE_DIRS = ['/jk1/player', '/mots/player', '/jk1/persist', '/mots/persist'];
+      var SAVE_DIRS = ['/jk1/player', '/mots/player', '/jk1/controls', '/mots/controls', '/jk1/persist', '/mots/persist'];
 
-      function mountSaves(FS, picked, gameRoot) {
+      function gameForRoot(gameRoot) {
+        return gameRoot === '/mots/' ? 'mots' : 'jk1';
+      }
+
+      function gameSaveDirs(gameRoot) {
+        var prefix = '/' + gameForRoot(gameRoot) + '/';
+        return SAVE_DIRS.filter(function(dir) { return dir.indexOf(prefix) === 0; });
+      }
+
+      function mountSaves(FS, picked, gameRoot, pickedControls) {
         var IDBFS = FS.filesystems.IDBFS;
-        for (var dir of SAVE_DIRS) {
+        for (var dir of gameSaveDirs(gameRoot)) {
           FS.mkdirTree(dir);
           FS.mount(IDBFS, { autoPersist: true }, dir);
         }
-        takeSaves(IDBFS);
+        // A failed populate leaves an incomplete local snapshot. Neither
+        // autoPersist nor Quit may write that snapshot back to IndexedDB.
+        var loaded = false;
+        var syncfs = IDBFS.syncfs;
+        IDBFS.syncfs = function(mount, populate, callback) {
+          if (!populate && (!loaded || savesElsewhere)) return callback(null);
+          return syncfs.apply(this, arguments);
+        };
         Module.jkSavesMounted = true;  // main.c leaves them alone
         Module.addRunDependency('saves');
         FS.syncfs(true, function(err) {
-          if (err)
+          if (err) {
             console.warn('OpenJKDF2: could not load saved characters (' + err + '), they will only last until the page closes');
+          } else {
+            loaded = true;
+            takeSaves(gameForRoot(gameRoot));
+          }
           importPlayers(FS, picked, gameRoot + 'player');
+          importControls(FS, pickedControls || [], gameRoot + 'controls');
           Module.removeRunDependency('saves');
         });
       }
 
-      // One tab stores the saves at a time. Each tab loads its own copy when
-      // its game starts, and storing writes back every file in a folder whose
-      // copy differs from what's stored, not only the one just changed. So a
-      // tab opened earlier put back the controls (and saved games) it had
-      // loaded, over what a newer tab had stored since. The tab whose game
-      // started last stores from then on; the others stop and say so.
-      var savesChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('jkdf2mp-saves') : null;
+      // One playing tab per game stores that game's saves at a time. Each tab
+      // loads its own copy when its game starts, and storing writes back every
+      // file in a folder whose copy differs from what's stored, not only the
+      // one just changed. Scoping both mounted folders and the channel by game
+      // ('jk1' vs 'mots') keeps a Jedi Knight or demo tab from silencing a
+      // Mysteries of the Sith tab (and vice versa).
+      var savesChannel = null;
       var savesElsewhere = false;
 
-      function takeSaves(IDBFS) {
-        // The store after each write (autoPersist) and Quit's store both go
-        // through here. Loading (populate) is left alone.
-        var syncfs = IDBFS.syncfs;
-        IDBFS.syncfs = function(mount, populate, callback) {
-          if (savesElsewhere && !populate) return callback(null);
-          return syncfs.apply(this, arguments);
-        };
-        // The viewing page's box only watches: it loads the saves (the
-        // controls and settings) and never stores them, nor takes them from
-        // a tab that plays.
-        if (watchEmbed) {
+      function takeSaves(gameKey) {
+        // Watching a match (in the viewing page's box or a full tab) only
+        // loads the saves (the controls and settings) and never stores them,
+        // nor takes them from a tab that plays.
+        if (watchEmbed || !!(Module && Module.jkWatchRoom)) {
           savesElsewhere = true;
           return;
         }
-        if (!savesChannel) return;
+        if (typeof BroadcastChannel !== 'function') return;
+        savesChannel = new BroadcastChannel('jkdf2mp-saves-' + gameKey);
         savesChannel.onmessage = function(ev) {
           if (ev.data !== 'saves-taken' || savesElsewhere) return;
           savesElsewhere = true;
-          console.warn('OpenJKDF2: the game was started in another tab, which stores the saves from now on');
+          console.warn('OpenJKDF2: ' + GAME_NAMES[gameKey] + ' was started in another tab, which stores its saves from now on');
           document.getElementById('saves-elsewhere').hidden = false;
         };
         savesChannel.postMessage('saves-taken');
+      }
+
+      // Splits controls/ files out of loaded before MEMFS population so IDBFS
+      // mounts cleanly on /jk1/controls or /mots/controls and imports retail
+      // or folder control sets after syncing IndexedDB (importControls).
+      function splitPickedControls(loaded, gameRoot) {
+        var prefix = (gameRoot + 'controls/').toLowerCase();
+        var rest = [], controls = [];
+        for (var e of loaded) {
+          if (e.path.toLowerCase().indexOf(prefix) === 0) {
+            var rel = e.path.substring(prefix.length);
+            if (rel) controls.push({ path: rel, data: e.data });
+          } else {
+            rest.push(e);
+          }
+        }
+        return { loaded: rest, controls: controls };
       }
 
       // Brings in the characters from the picked install's player folder, so
@@ -7771,6 +7807,29 @@
         var names = Object.keys(added);
         if (names.length)
           console.log('OpenJKDF2: added characters from the game folder: ' + names.join(', '));
+      }
+
+      // Brings in control sets (.ctl / .ctm) from the picked install's
+      // controls folder once IDBFS has loaded what's stored here, leaving any
+      // control set the browser already has untouched.
+      function importControls(FS, picked, controlsDir) {
+        if (!picked || !picked.length) return;
+        var have = new Set(FS.readdir(controlsDir).map(name => name.toLowerCase()));
+        var imported = new Set();
+        var added = new Set();
+        for (var e of picked) {
+          var rel = e.path.replace(/^\/+/, '');
+          if (!rel) continue;
+          var top = rel.split('/')[0];
+          if (have.has(top.toLowerCase()) || imported.has(rel.toLowerCase())) continue;
+          var path = controlsDir + '/' + rel;
+          FS.mkdirTree(path.substring(0, path.lastIndexOf('/')));
+          FS.writeFile(path, e.data, { canOwn: true });
+          imported.add(rel.toLowerCase());
+          added.add(top);
+        }
+        if (added.size)
+          console.log('OpenJKDF2: added control sets from the game folder: ' + Array.from(added).join(', '));
       }
 
       // ---- Mods: folders the engine loads ahead of the game's own files
@@ -10083,6 +10142,10 @@
         console.log('OpenJKDF2: read ' + (files.length + playerFiles.length) + ' of the ' + fileList.length +
                     ' files in the folder (' + megabytes(readBytes) + '): ' + clock.stages.join(', '));
 
+        var controlsSplit = splitPickedControls(loaded, gameRoot);
+        loaded = controlsSplit.loaded;
+        var pickedControls = controlsSplit.controls;
+
         Module.preRun.push(function() {
           var FS = Module.FS;
           var t = performance.now();
@@ -10096,7 +10159,7 @@
           console.log('OpenJKDF2: the ' + (ENGINE === 'jspi' ? 'JSPI' : 'Asyncify') + ' engine loaded ' +
                       Math.round(t - clock.at) + ' ms after the folder was read, ' +
                       'and took its files in ' + Math.round(performance.now() - t) + ' ms');
-          mountSaves(FS, pickedPlayers, gameRoot);
+          mountSaves(FS, pickedPlayers, gameRoot, pickedControls);
         });
         if (isMots && Module['arguments'].indexOf('-motsCompat') < 0) {
           Module['arguments'].push('-motsCompat');

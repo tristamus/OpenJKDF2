@@ -38,12 +38,13 @@
       // or map doesn't sit in memory twice all at once.
       var BATCH_BYTES = 32 * 1024 * 1024;
       // What the page saves under these names, other than the kept folders.
-      var KNOWN_DBS = ['/jk1/player', '/mots/player', '/jk1/persist', '/mots/persist', 'jkdf2mp-game-files',
+      var KNOWN_DBS = ['/jk1/player', '/mots/player', '/jk1/controls', '/mots/controls',
+                       '/jk1/persist', '/mots/persist', 'jkdf2mp-game-files',
                        'jkdf2mp-mods', 'jkdf2mp-maps', 'jkdf2mp-screenshots'];
 
       function movable(name) {
         return (/^jkdf2mp-/.test(name) && name !== 'jkdf2mp-kept-folders') ||
-               /^\/(jk1|mots)\/(player|persist)$/.test(name);
+               /^\/(jk1|mots)\/(player|controls|persist)$/.test(name);
       }
 
       // The databases to move. Without indexedDB.databases(), the known ones;

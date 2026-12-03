@@ -783,12 +783,15 @@ int main(int argc, char** argv)
         if (openjkdf2_restartMode != OPENJKDF2_RESTART_NONE) {
             // Purge any cmdline aArgs that will get in the way.
             for (int i = 1; i < argc; i++) {
-                if (!__strcmpi(argv[i], "-motsCompat") || !__strcmpi(argv[i], "/motsCompat")) {
+                if (openjkdf2_restartMode != OPENJKDF2_RESTART_PATH
+                    && (!__strcmpi(argv[i], "-motsCompat") || !__strcmpi(argv[i], "/motsCompat")
+                        || !__strcmpi(argv[i], "-df2") || !__strcmpi(argv[i], "/df2"))) {
                     argv[i] = "";
                 }
                 else if (!__strcmpi(argv[i], "-path") || !__strcmpi(argv[i], "/path")) {
                     argv[i] = "";
-                    argv[i+1] = "";
+                    if (i + 1 < argc)
+                        argv[i+1] = "";
                 }
             }
 

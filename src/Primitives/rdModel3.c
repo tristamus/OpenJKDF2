@@ -474,8 +474,10 @@ int rdModel3_LoadEntry(char *pFilename, rdModel3 *pModel3)
                 v36 = _atoi(tmpTxt);
                 face->num = j;
                 // Added: model->sizeMaterials bounds
-                if (v36 > pModel3->sizeMaterials) {
-                    v36 = pModel3->sizeMaterials-1;
+                // Altered: compare as signed, so -1 (no material, as in JK.EXE) is not promoted to UINT32_MAX
+                // and clamped to the last material, and clamp an index equal to sizeMaterials as well
+                if (v36 >= 0 && (uint32_t)v36 >= pModel3->sizeMaterials) {
+                    v36 = pModel3->sizeMaterials - 1;
                 }
                 else if (v36 < 0 && v36 != -1) {
                     v36 = 0;
@@ -1818,7 +1820,10 @@ void rdModel3_DrawMesh(rdMesh *pMesh, rdMatrix34 *orient)
             rdModel3_numMeshLights,
             pCurMesh->vertexNormals,
             pCurMesh->aVertices,
-            pCurMesh->vertices_i,
+            // RGB primitives add their static channels separately. Including
+            // the scalar base here would count 3DO light twice and contaminate
+            // architectural RGB with the model's unrelated mono light.
+            rdGetVertexColorMode() == 1 ? NULL : pCurMesh->vertices_i,
             pCurMesh->vertices_unk,
             pCurMesh->numVertices,
             rdCamera_g_pCurCamera->attenuationMin);

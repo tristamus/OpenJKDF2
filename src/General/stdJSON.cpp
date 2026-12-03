@@ -29,8 +29,33 @@ namespace std {
 #include <codecvt> 
 #include "jk.h"
 #include "stdPlatform.h"
+#ifdef FS_POSIX
+#include "external/fcaseopen/fcaseopen.h"
+#endif
 
 namespace fs = std::filesystem;
+
+static fs::path stdJSON_ResolvePath(const char* pFpath)
+{
+#if defined(PLATFORM_POSIX) && !defined(_WIN32)
+    std::string norm(pFpath);
+    for (char& ch : norm) {
+        if (ch == '\\') ch = '/';
+    }
+#ifdef FS_POSIX
+    std::vector<char> cased(norm.size() + 16, 0);
+    if (casepath(norm.c_str(), cased.data())) {
+        const char* pCased = cased.data();
+        if (pCased[0] == '.' && (pCased[1] == '/' || pCased[1] == '\\'))
+            pCased += 2;
+        return fs::path(pCased);
+    }
+#endif
+    return fs::path(norm);
+#else
+    return fs::path(pFpath);
+#endif
+}
 
 // string (utf8) -> u16string
 static std::u16string utf8_to_utf16(const std::string& utf8)
@@ -92,7 +117,7 @@ static inline void stdJSON_PrintNullPtrWarning() {
 
 static nlohmann::json stdJSON_OpenAndReadFile(const char* pFpath)
 {
-    fs::path json_path = {pFpath};
+    fs::path json_path = stdJSON_ResolvePath(pFpath);
     nlohmann::json json_file(nlohmann::json::value_t::object);
     if (!fs::exists(json_path)) {
         return json_file;
@@ -142,7 +167,7 @@ static int stdJSON_WriteToFile(const char* pFpath, nlohmann::json& json_file)
         return 0;
     }
 
-    fs::path json_path = {pFpath};
+    fs::path json_path = stdJSON_ResolvePath(pFpath);
     std::ofstream o(json_path);
     if (!o)
     {
@@ -303,9 +328,11 @@ int stdJSON_GetString(const char* pFpath, const char* pKey, char* pOut, int outS
     std::string out = "";
 
     nlohmann::json json_file = stdJSON_OpenAndReadFile(pFpath);
-    out = json_file.value(std::string(pKey), std::string(pValDefault));
-    if (out == std::string(pValDefault)) {
+    if (!json_file.contains(pKey) || !json_file[pKey].is_string()) {
         stdJSON_SetString(pFpath, pKey, pValDefault);
+        out = std::string(pValDefault);
+    } else {
+        out = json_file[pKey].get<std::string>();
     }
     
     // Fix: _strncpy does NOT NUL-terminate when strlen(src) >= n. The old code

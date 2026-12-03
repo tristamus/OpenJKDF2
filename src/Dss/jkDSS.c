@@ -1291,13 +1291,20 @@ int jkDSS_ProcessSetTeam(SithMessage *pMsg)
     if ( (sithNet_MultiModeFlags & MULTIMODEFLAG_TEAMS) == 0 || (sithNet_MultiModeFlags & MULTIMODEFLAG_100) == 0 )
         return 1;
 
+    const char* pTeamModel = NULL;
+    if (Main_bMotsCompat) {
+        pTeamModel = jkDSS_GetMotsTeamModel(personality, teamNum);
+        if (!pTeamModel) {
+            return 0;
+        }
+    }
+
     jkPlayer_playerInfos[playerIdx].teamNum = teamNum;
     if ( jkPlayer_playerInfos[playerIdx].pLocalPlayer )
     {
         // MOTS added: personality
         if (Main_bMotsCompat) {
-            const char* pTeamModel = jkDSS_GetMotsTeamModel(personality, teamNum);
-            v5 = pTeamModel ? sithModel_Load(pTeamModel, 1) : NULL;
+            v5 = sithModel_Load(pTeamModel, 1);
             
             if ( v5 )
             {
