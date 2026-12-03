@@ -1,4 +1,5 @@
-// Made by packaging/wasm/make-hd-menus.py with the HD pictures (packaging/wasm/rooms/hdmenu-*).
+// Made by packaging/wasm/make-hd-menus.py with the HD pictures (packaging/wasm/rooms/hdmenu-43-*
+// and hdmenu-wide-*).
 // Each picture: its name, the 4:3 one's width and height, the wide one's width and height
 // and the part of it under the 640x480 menu (x, y, w, h in its pixels).
 static const jkGuiHdPictureInfo jkGuiHd_aPictureInfo[JKGUIHD_NUM_PICTURES] = {

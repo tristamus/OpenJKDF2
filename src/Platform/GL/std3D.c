@@ -1520,22 +1520,23 @@ static void std3D_PresentSWWorld(void)
 
 #ifdef ARCH_WASM
 // Added: HD menu pictures (Setup > Display > Advanced > HD Menus and Backgrounds, jkGUIHd.h).
-// With the box ticked and the menu buffer showing one of Jedi Knight's own backgrounds
+// With the box ticked and the menu buffer showing one of the game's own backgrounds
 // (jkGuiHd_FindBackground), the background's HD picture is drawn over the window first, lined
 // up so the part made for the 640x480 menu lies under it (the wide set reaches past it to the
 // window's sides), and the menu then draws over it with shaders/menuhd, which leaves out each
 // pixel that still has the background's value. Until a picture has come, the game's own shows.
 
 // The textures of the HD pictures, made in JS from the files the page names
-// (Module.jkHdMenus.pictures, index.html's HD_MENU_PICTURES): fetched and decoded one at a
+// (Module.jkHdMenus.pictures, index.html's HD_MENU_PICTURES: the 43 and wide sets for Jedi Knight,
+// mots-43 and mots-wide for Mysteries of the Sith, bMots): fetched and decoded one at a
 // time, the one asked for first, then the rest of the set so the other menus have theirs when
 // they open; uploaded one a frame. Each picture's file stays in memory after its texture is
 // made, so a texture lost with the graphics (Module.jkGl.rebuilds changes) is made again
 // without fetching. Only menu frames ask, so nothing is fetched or decoded during play. A
 // file that can't be had is asked for again later, up to 4 times. Returns the GL texture name
 // (Emscripten's table, GL.textures, as glGenTextures fills it), or 0 while it isn't there.
-EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide), {
-  var hd = Module.jkHdMenus, set = bWide ? 'wide' : '43';
+EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
+  var hd = Module.jkHdMenus, set = (bMots ? 'mots-' : '') + (bWide ? 'wide' : '43');
   var list = hd && hd.pictures && hd.pictures[set], gl = Module.ctx;
   if (!list || !list[picture] || !gl || gl.isContextLost()) return 0;
   var t = Module.jkHdTex;
@@ -1736,7 +1737,7 @@ static int std3D_HdMenuDraw(int bBuildMulti, float menu_x, float menu_w, float m
     float part[4];
     if (!jkGuiHd_GetPictureInfo(picture, bWide, &picW, &picH, part) || part[2] <= 0 || part[3] <= 0)
         return 0;
-    int texId = std3D_wasmHdTexture(picture, bWide);
+    int texId = std3D_wasmHdTexture(picture, bWide, jkGuiHd_IsMots());
     if (texId <= 0 || !std3D_HdLoadProgram())
         return 0;
 

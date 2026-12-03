@@ -4464,8 +4464,10 @@
       var spinnerElement = document.getElementById('spinner');
 
       // HD menu pictures (the game's Setup > Display > Advanced > HD Menus
-      // and Backgrounds): the 4:3 set and the wide one, in the engine's
-      // picture order (src/Gui/jkGUIHd_data.h), in rooms/ beside the page,
+      // and Backgrounds): the 4:3 set and the wide one for Jedi Knight (43,
+      // wide) and for Mysteries of the Sith (mots-43, mots-wide), in the
+      // engine's picture order (src/Gui/jkGUIHd_data.h,
+      // src/Gui/jkGUIHd_motsdata.h), in rooms/ beside the page,
       // named by their content so they're kept a year (_headers). Made by
       // packaging/wasm/make-hd-menus.py, which writes this list. The game
       // fetches one set, only with the box ticked (std3D_wasmHdTexture in
@@ -4496,6 +4498,32 @@
           'rooms/hdmenu-wide-bktally.12335da2.webp',
           'rooms/hdmenu-wide-bkbuildmulti.a9628854.webp',
           'rooms/hdmenu-wide-bkbuildload.47d74602.webp'
+        ],
+        'mots-43': [
+          'rooms/hdmenu-mots-43-bkmain.5ab09da5.webp',
+          'rooms/hdmenu-mots-43-bksingle.1caf51b2.webp',
+          'rooms/hdmenu-mots-43-bkmulti.0dd1e9e4.webp',
+          'rooms/hdmenu-mots-43-bksetup.6501732a.webp',
+          'rooms/hdmenu-mots-43-bkesc.ed7185c8.webp',
+          'rooms/hdmenu-mots-43-bkloading.22f5629a.webp',
+          'rooms/hdmenu-mots-43-bkfieldlog.097184e0.webp',
+          'rooms/hdmenu-mots-43-bkforce.9a388982.webp',
+          'rooms/hdmenu-mots-43-bktally.121d9073.webp',
+          'rooms/hdmenu-mots-43-bkbuildmulti.eceb25da.webp',
+          'rooms/hdmenu-mots-43-bkbuildload.142d751a.webp'
+        ],
+        'mots-wide': [
+          'rooms/hdmenu-mots-wide-bkmain.a84349b9.webp',
+          'rooms/hdmenu-mots-wide-bksingle.3fe1d1d8.webp',
+          'rooms/hdmenu-mots-wide-bkmulti.c3cdd975.webp',
+          'rooms/hdmenu-mots-wide-bksetup.51a57bae.webp',
+          'rooms/hdmenu-mots-wide-bkesc.cd30bff6.webp',
+          'rooms/hdmenu-mots-wide-bkloading.b3e222ad.webp',
+          'rooms/hdmenu-mots-wide-bkfieldlog.f4d27d32.webp',
+          'rooms/hdmenu-mots-wide-bkforce.f72933a6.webp',
+          'rooms/hdmenu-mots-wide-bktally.fcc08b11.webp',
+          'rooms/hdmenu-mots-wide-bkbuildmulti.0496d255.webp',
+          'rooms/hdmenu-mots-wide-bkbuildload.02306e0b.webp'
         ]
       };
 

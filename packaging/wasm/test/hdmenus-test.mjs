@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const std3D = readFileSync(new URL('../../../src/Platform/GL/std3D.c', import.meta.url), 'utf8');
 const data = readFileSync(new URL('../../../src/Gui/jkGUIHd_data.h', import.meta.url), 'utf8');
+const motsData = readFileSync(new URL('../../../src/Gui/jkGUIHd_motsdata.h', import.meta.url), 'utf8');
 const hdc = readFileSync(new URL('../../../src/Gui/jkGUIHd.c', import.meta.url), 'utf8');
 function cut(text, from, to) {
     const a = text.indexOf(from), b = text.indexOf(to, a);
@@ -28,9 +29,19 @@ const PICTURES = new Function(cut(html, '      var HD_MENU_PICTURES = {', '\n   
 const NAMES = ['bkmain', 'bksingle', 'bkmulti', 'bksetup', 'bkesc', 'bkloading', 'bkfieldlog', 'bkforce', 'bktally',
                'bkbuildmulti', 'bkbuildload'];
 
-// The rows of jkGuiHd_aPictureInfo: name, 4:3 size, wide size, the part under the menu
-const INFO = [...data.matchAll(/\{ "(\w+)", (\d+), (\d+), (\d+), (\d+), \{ ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f \} \}/g)]
-    .map(m => ({ name: m[1], std: [+m[2], +m[3]], wide: [+m[4], +m[5]], part: [+m[6], +m[7], +m[8], +m[9]] }));
+// Each game: its sets in the page's list, its data header and the names of the arrays in it
+const GAMES = [
+    { game: 'Jedi Knight', sets: ['43', 'wide'], data, info: 'jkGuiHd_aPictureInfo', thumbs: 'jkGuiHd_aThumbs' },
+    { game: 'Mysteries of the Sith', sets: ['mots-43', 'mots-wide'], data: motsData, info: 'jkGuiHd_aPictureInfoMots',
+      thumbs: 'jkGuiHd_aThumbsMots' },
+];
+
+// The rows of a game's picture info: name, 4:3 size, wide size, the part under the menu
+function info(g) {
+    const table = cut(g.data, `${g.info}[JKGUIHD_NUM_PICTURES] = {`, '\n};');
+    return [...table.matchAll(/\{ "(\w+)", (\d+), (\d+), (\d+), (\d+), \{ ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f \} \}/g)]
+        .map(m => ({ name: m[1], std: [+m[2], +m[3]], wide: [+m[4], +m[5]], part: [+m[6], +m[7], +m[8], +m[9]] }));
+}
 
 // A WebP file's width and height (RIFF, then a VP8, VP8L or VP8X chunk)
 function webpSize(b) {
@@ -43,15 +54,15 @@ function webpSize(b) {
     throw new Error('not a WebP chunk: ' + kind);
 }
 
-test('the page names both sets, 11 pictures each, in the engine\'s order, named by their content', () => {
-    assert.deepEqual(Object.keys(PICTURES), ['43', 'wide']);
+test('the page names both sets of both games, 11 pictures each, in the engine\'s order, named by their content', () => {
+    assert.deepEqual(Object.keys(PICTURES), ['43', 'wide', 'mots-43', 'mots-wide']);
     const count = +/#define JKGUIHD_NUM_PICTURES \((\d+)\)/.exec(readFileSync(new URL('../../../src/Gui/jkGUIHd.h', import.meta.url), 'utf8'))[1];
     assert.equal(count, NAMES.length);
-    for (const set of ['43', 'wide']) {
+    for (const set of Object.keys(PICTURES)) {
         assert.equal(PICTURES[set].length, count, set);
         PICTURES[set].forEach((name, i) => {
             // What jkdf2mp-bb-server's build-kit.mjs copies into a kit and _headers keeps a year
-            const m = /^rooms\/hdmenu-(43|wide)-([a-z]+)\.([0-9a-f]{8})\.webp$/.exec(name);
+            const m = /^rooms\/hdmenu-((?:mots-)?(?:43|wide))-([a-z]+)\.([0-9a-f]{8})\.webp$/.exec(name);
             assert.ok(m, name);
             assert.equal(m[1], set, name);
             assert.equal(m[2], NAMES[i], name + ' is picture ' + i);
@@ -62,38 +73,61 @@ test('the page names both sets, 11 pictures each, in the engine\'s order, named 
     }
 });
 
-test("the engine's sizes are the files' own, and each wide picture's part under the menu is 4:3 and inside it", () => {
+for (const g of GAMES) test(`${g.game}: the engine's sizes are the files' own, and each wide picture's part under the menu is 4:3 and inside it`, () => {
+    const INFO = info(g);
+    const [set43, setWide] = g.sets;
     assert.deepEqual(INFO.map(r => r.name), NAMES);
     INFO.forEach((r, i) => {
-        assert.deepEqual(webpSize(readFileSync(new URL('../' + PICTURES['43'][i], import.meta.url))), r.std, r.name + ' 4:3');
-        assert.deepEqual(webpSize(readFileSync(new URL('../' + PICTURES.wide[i], import.meta.url))), r.wide, r.name + ' wide');
+        assert.deepEqual(webpSize(readFileSync(new URL('../' + PICTURES[set43][i], import.meta.url))), r.std, r.name + ' 4:3');
+        assert.deepEqual(webpSize(readFileSync(new URL('../' + PICTURES[setWide][i], import.meta.url))), r.wide, r.name + ' wide');
         assert.ok(Math.abs(r.std[0] / r.std[1] - 4 / 3) < 0.01, r.name + ': the 4:3 picture is 4:3');
         const [x, y, w, h] = r.part;
         assert.ok(Math.abs(w / h - 4 / 3) < 0.01, r.name + ': the part is 4:3');
         assert.ok(x >= 0 && y >= 0 && x + w <= r.wide[0] + 0.5 && y + h <= r.wide[1] + 0.5, r.name + ': the part is inside the picture');
         assert.ok(r.wide[0] / r.wide[1] > 2.2, r.name + ': the wide picture is wide');
     });
-    const thumbs = cut(data, 'jkGuiHd_aThumbs[JKGUIHD_NUM_PICTURES][16*12*3] = {', '\n};');
+    const thumbs = cut(g.data, `${g.thumbs}[JKGUIHD_NUM_PICTURES][16*12*3] = {`, '\n};');
     const rows = thumbs.split('{ // ').slice(1);
     assert.deepEqual(rows.map(r => r.split('\n')[0].trim()), NAMES);
     rows.forEach(r => assert.equal(r.split('\n').slice(1).join('').split(',').filter(v => v.trim() !== '' && v.trim() !== '}').length, 576));
 });
 
-test('the box is offered only with both lists, and the choice is kept with the game\'s settings', () => {
-    const offered = new Function('Module', 'n', cut(hdc, 'EM_JS(int, jkGuiHd_wasmOffered, (int n), {', '\n});').split('{').slice(1).join('{'));
-    assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 11), 1);
-    assert.equal(offered({ jkHdMenus: { pictures: { '43': PICTURES['43'] } } }, 11), 0, 'no wide set');
-    assert.equal(offered({ jkHdMenus: { pictures: { '43': PICTURES['43'], wide: PICTURES.wide.slice(1) } } }, 11), 0, 'one short');
-    assert.equal(offered({}, 11), 0, 'an older page');
+test('the box is offered only with both of the game\'s lists, and the choice is kept with the game\'s settings', () => {
+    const offered = new Function('Module', 'n', 'bMots', cut(hdc, 'EM_JS(int, jkGuiHd_wasmOffered, (int n, int bMots), {', '\n});').split('{').slice(1).join('{'));
+    assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 11, 0), 1, 'Jedi Knight');
+    assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 11, 1), 1, 'Mysteries of the Sith');
+    assert.equal(offered({ jkHdMenus: { pictures: { '43': PICTURES['43'] } } }, 11, 0), 0, 'no wide set');
+    assert.equal(offered({ jkHdMenus: { pictures: { '43': PICTURES['43'], wide: PICTURES.wide.slice(1) } } }, 11, 0), 0, 'one short');
+    assert.equal(offered({ jkHdMenus: { pictures: { '43': PICTURES['43'], wide: PICTURES.wide } } }, 11, 1), 0,
+                 'Mysteries of the Sith with only Jedi Knight\'s (the page before it had its own)');
+    assert.equal(offered({ jkHdMenus: { pictures: { 'mots-43': PICTURES['mots-43'], 'mots-wide': PICTURES['mots-wide'].slice(1) } } }, 11, 1), 0,
+                 'Mysteries of the Sith one short');
+    assert.equal(offered({}, 11, 0), 0, 'an older page');
     assert.match(html, /jkHdMenus: \{ pictures: HD_MENU_PICTURES \}/);
     assert.match(hdc, /wuRegistry_GetBool\("bHdMenus", 0\)/, 'off until ticked');
     assert.match(hdc, /wuRegistry_SaveBool\("bHdMenus", bEnabled\)/);
-    assert.match(hdc, /!Main_bMotsCompat && !Main_bDroidWorks/, 'not in Mysteries of the Sith');
+    assert.match(hdc, /return !Main_bDroidWorks && jkGuiHd_wasmOffered\(JKGUIHD_NUM_PICTURES, jkGuiHd_IsMots\(\)\);/,
+                 'Jedi Knight and Mysteries of the Sith, each with its own sets; not Droidworks');
+    assert.match(hdc, /Main_bMotsCompat \? &jkGuiHd_aPictureInfoMots\[picture\] : &jkGuiHd_aPictureInfo\[picture\]/);
+    assert.match(hdc, /Main_bMotsCompat \? jkGuiHd_aThumbsMots\[picture\] : jkGuiHd_aThumbs\[picture\]/);
+    assert.match(std3D, /std3D_wasmHdTexture\(picture, bWide, jkGuiHd_IsMots\(\)\)/);
+});
+
+test("the box's hint credits each game's pictures' makers", () => {
+    const uni = readFileSync(new URL('../../../resource/ui/openjkdf2.uni', import.meta.url), 'latin1');
+    const display = readFileSync(new URL('../../../src/Platform/SDL2/jkGUIDisplay.c', import.meta.url), 'utf8');
+    const str = key => (new RegExp('^ *"' + key + '" +0 "([^"]*)"', 'm').exec(uni) || [])[1];
+    assert.match(str('GUIEXT_EN_HD_MENUS_HINT'), /JKLE_Cougar/);
+    assert.match(str('GUIEXT_EN_HD_MENUS_HINT_MOTS'), /Shimstock.*JKLE_Cougar/);
+    assert.ok(str('GUIEXT_EN_HD_MENUS_HINT_MOTS').length <= 74, 'no longer than the longest hint before it');
+    const count = +/^MSGS (\d+)/m.exec(uni)[1];
+    assert.equal(count, uni.split('\n').filter(l => /^ *"[^"]+" +\d+ +"/.test(l)).length, 'MSGS counts every string');
+    assert.equal((display.match(/jkGuiHd_IsMots\(\) \? "GUIEXT_EN_HD_MENUS_HINT_MOTS" : "GUIEXT_EN_HD_MENUS_HINT"/g) || []).length, 2);
 });
 
 // ---- The textures (std3D_wasmHdTexture)
 
-const hdTextureBody = cut(std3D, 'EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide), {', '\n});').split('{').slice(1).join('{');
+const hdTextureBody = cut(std3D, 'EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {', '\n});').split('{').slice(1).join('{');
 assert.ok(!hdTextureBody.includes('\\'), 'no backslashes in EM_JS (emjs-escapes-test)');
 
 // A made-up browser: WebGL with Emscripten's texture table, fetch, decoding,
@@ -129,10 +163,10 @@ function browser({ failUrls = [] } = {}) {
         return later({ url: blob.url, close() { closed.push(blob.url); } });
     };
     const console = { warn() {} };
-    const fn = new Function('Module', 'GL', 'fetch', 'createImageBitmap', 'performance', 'console', 'picture', 'bWide', hdTextureBody);
+    const fn = new Function('Module', 'GL', 'fetch', 'createImageBitmap', 'performance', 'console', 'picture', 'bWide', 'bMots', hdTextureBody);
     const b = {
         Module, GL, gl, fetched, decoded, uploads, deleted, closed,
-        ask: (picture, wide) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, picture, wide ? 1 : 0),
+        ask: (picture, wide, mots) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, picture, wide ? 1 : 0, mots ? 1 : 0),
         tick: ms => { now += ms; },
         // Answers what's waiting, then lets the promises run
         async settle() {
@@ -182,6 +216,26 @@ test('another set (the window changed shape) or turning it off lets the textures
     b.Module.jkHdTex.free();
     assert.equal(b.GL.textures[wid], null, 'turned off');
     assert.deepEqual(b.Module.jkHdTex.pics, []);
+});
+
+test("Mysteries of the Sith gets its own sets, and the other game's set starts over", async () => {
+    const b = browser();
+    assert.equal(b.ask(4, false, true), 0);
+    assert.deepEqual(b.fetched, [PICTURES['mots-43'][4]], 'its 4:3 set');
+    await b.settle();
+    const id = b.ask(4, false, true);
+    assert.ok(id > 0);
+    assert.equal(b.ask(4, true, true), 0, 'its wide set starts over');
+    assert.equal(b.GL.textures[id], null);
+    assert.equal(b.fetched.at(-1), PICTURES['mots-wide'][4]);
+    for (let i = 0; i < 30; i++) { await b.settle(); b.ask(4, true, true); }
+    assert.equal(b.fetched.filter(u => u.startsWith('rooms/hdmenu-mots-wide-')).length, 11, 'the whole wide set, once each');
+    assert.ok(b.fetched.every(u => u.startsWith('rooms/hdmenu-mots-')), "none of Jedi Knight's");
+    const wid = b.ask(4, true, true);
+    assert.ok(wid > 0);
+    assert.equal(b.ask(4, true, false), 0, "Jedi Knight's wide set starts over");
+    assert.equal(b.GL.textures[wid], null);
+    assert.equal(b.fetched.at(-1), PICTURES.wide[4]);
 });
 
 test('lost graphics: the textures are made again from the files already fetched', async () => {
