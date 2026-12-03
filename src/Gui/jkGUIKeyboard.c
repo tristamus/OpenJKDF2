@@ -46,12 +46,34 @@ static jkGuiElement jkGuiKeyboard_aElements[19] =
 
 static jkGuiMenu jkGuiKeyboard_menu = {jkGuiKeyboard_aElements, 0, 225, 255, 15, 0, 0, jkGui_stdBitmaps, jkGui_stdFonts, (intptr_t)jkGuiKeyboard_listbox_paddings, jkGuiKeyboard_sub_4123C0, "thermloop01.wav", "thrmlpu2.wav", 0, 0, 0, 0, 0, 0};
 
+static void jkGuiKeyboard_UpdateCaptureUi(jkGuiMenu *pMenu, BOOL bCapturing)
+{
+    jkGuiKeyboard_aElements[11].bIsVisible = bCapturing ? 1 : 0;
+    jkGuiKeyboard_aElements[12].bIsVisible = bCapturing ? 0 : 1;
+    jkGuiKeyboard_aElements[13].bIsVisible = bCapturing ? 0 : 1;
+    if ( bCapturing )
+    {
+        jkGuiKeyboard_aElements[14].bIsVisible = 0;
+    }
+    else
+    {
+        jkGuiKeyboardEntry *pEntry = (jkGuiKeyboardEntry *)jkGuiRend_GetId(
+            &jkGuiKeyboard_darrEntries,
+            jkGuiKeyboard_aElements[12].selectedTextEntry);
+        jkGuiKeyboard_aElements[14].bIsVisible = (pEntry && pEntry->dxKeyNum != -1) ? 1 : 0;
+    }
+    jkGuiKeyboard_aElements[15].bIsVisible = bCapturing ? 0 : 1;
+    jkGuiKeyboard_aElements[16].bIsVisible = bCapturing ? 0 : 1;
+    jkGuiKeyboard_aElements[17].bIsVisible = bCapturing ? 0 : 1;
+    jkGuiRend_MenuSetReturnKeyShortcutElement(pMenu, bCapturing ? NULL : &jkGuiKeyboard_aElements[15]);
+    jkGuiRend_MenuSetEscapeKeyShortcutElement(pMenu, bCapturing ? NULL : &jkGuiKeyboard_aElements[16]);
+}
+
 const char* jkGuiKeyboard_DIKNumToStr(uint32_t idx, char bIsIdxAxis)
 {
     BOOL v2; // eax
     const char *pOutStr; // eax
     int v4; // ecx
-    const stdControlDikStrToNum *v5; // eax
 
     if ( (bIsIdxAxis & 1) != 0 )
     {
@@ -66,16 +88,15 @@ const char* jkGuiKeyboard_DIKNumToStr(uint32_t idx, char bIsIdxAxis)
     }
     else
     {
-        v4 = 0;
-        v5 = stdControl_aDikNumToStr;
-        while ( idx != v5->val )
+        pOutStr = "KEY_UNKNOWN";
+        for ( v4 = 0; v4 < JK_TOTAL_NUM_KEYS; ++v4 )
         {
-            ++v5;
-            ++v4;
-            if ( v5 >= (stdControlDikStrToNum *)stdControl_aAxisNames )
-                return "KEY_UNKNOWN";
+            if ( stdControl_aDikNumToStr[v4].pStr && idx == stdControl_aDikNumToStr[v4].val )
+            {
+                pOutStr = stdControl_aDikNumToStr[v4].pStr;
+                break;
+            }
         }
-        pOutStr = stdControl_aDikNumToStr[v4].pStr;
     }
     return pOutStr;
 }
@@ -158,6 +179,7 @@ void jkGuiKeyboard_sub_411F40(jkGuiElement *pElement, Darray *pDarr)
     v3 = 0;
     v21 = -1;
     v20 = 0;
+    jkGuiKeyboard_sub_411E40(pDarr);
     jkGuiRend_DarrayFreeEntry(pDarr);
     sithControl_EnumBindings(jkGuiKeyboard_EnumBindings, 1, 0, 0, pDarr);
     if ( pDarr->total > 0 )
@@ -219,7 +241,7 @@ LABEL_14:
     jkGuiRend_DarrayReallocStr(v2, 0, 0);
     jkGuiRend_SetClickableString(pElement, v2);
     v18 = (jkGuiKeyboardEntry *)jkGuiRend_GetId(&jkGuiKeyboard_darrEntries, jkGuiKeyboard_aElements[12].selectedTextEntry);
-    if ( v18 )
+    if ( v18 && !jkGuiKeyboard_bOnceIdk )
         jkGuiRend_SetVisibleAndDraw(&jkGuiKeyboard_aElements[14], &jkGuiKeyboard_menu, v18->dxKeyNum != -1);
 }
 
@@ -230,7 +252,6 @@ int jkGuiKeyboard_EnumBindings(int32_t inputFuncIdx, const char *pInputFuncStr, 
     BOOL v10; // eax
     const char *v11; // ecx
     int v12; // ecx
-    const stdControlDikStrToNum *v13; // eax
     jkGuiKeyboardEntry *v14; // eax
     const char *v16; // [esp-8h] [ebp-240h]
     char16_t *v17; // [esp+14h] [ebp-224h]
@@ -264,21 +285,16 @@ int jkGuiKeyboard_EnumBindings(int32_t inputFuncIdx, const char *pInputFuncStr, 
                 }
                 else
                 {
-                    v12 = 0;
-                    v13 = stdControl_aDikNumToStr;
-                    while ( a5 != v13->val )
+                    v11 = "KEY_UNKNOWN";
+                    for ( v12 = 0; v12 < JK_TOTAL_NUM_KEYS; ++v12 )
                     {
-                        ++v13;
-                        ++v12;
-                        if ( v13 >= &stdControl_aDikNumToStr[148] )
+                        if ( stdControl_aDikNumToStr[v12].pStr && a5 == stdControl_aDikNumToStr[v12].val )
                         {
-                            v11 = "KEY_UNKNOWN";
-                            goto LABEL_25;
+                            v11 = stdControl_aDikNumToStr[v12].pStr;
+                            break;
                         }
                     }
-                    v11 = stdControl_aDikNumToStr[v12].pStr;
                 }
-LABEL_25:
                 v9 = jkStrings_GetUniStringWithFallback(v11);
             }
             jk_snwprintf(wStr, 0xFFu, u"%ls%ls\t%ls", v17, v8, v9);
@@ -319,7 +335,7 @@ int jkGuiKeyboard_AddControlClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, in
     if ( jkGuiKeyboard_dword_555DE0 )
     {
         stdControl_SetActivation(1);
-        stdControl_bControlsActive = 0;
+        stdControl_bControlsActive = 1;
     }
     else
     {
@@ -338,6 +354,9 @@ int jkGuiKeyboard_AddControlClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, in
     __wcsncpy(v9, v6, v7 - v6);
     v8 = jkStrings_GetUniStringWithFallback("GUI_HIT_KEY_TO_ATTACH");
     jk_snwprintf(jkGuiKeyboard_wstr_555E18, 0x100u, v8, v9);
+    jkGuiKeyboard_UpdateCaptureUi(pMenu, 1);
+    jkGuiRend_Paint(pMenu);
+    jkGuiRend_SetCursorVisible(0);
 
     return 0;
 }
@@ -377,6 +396,7 @@ void jkGuiKeyboard_sub_4123C0(jkGuiMenu *pMenu)
                 goto LABEL_27;
             jkGuiKeyboard_bOnceIdk = 0;
             stdControl_SetActivation(0);
+            jkGuiRend_SetCursorVisible(1);
             if ( jkGuiKeyboard_darrEntries.total - 1 <= 0 )
                 goto LABEL_23;
             while ( 1 )
@@ -416,36 +436,52 @@ LABEL_23:
                     v8 = jkStrings_GetUniStringWithFallback("ERROR");
                     jkGuiDialog_ErrorDialog(v8, v9);
                 }
-                jkGuiRend_Paint(&jkGuiKeyboard_menu);
 LABEL_27:
                 stdControl_FinishRead();
-                stdControl_bControlsActive = jkGuiKeyboard_dword_555DE0 == 0;
-                if ( jkGuiKeyboard_dword_555DE0 )
-                    stdControl_SetActivation(0);
-                else
-                    stdControl_Close();
                 jkGuiKeyboard_bOnceIdk = 0;
+                if ( jkGuiKeyboard_dword_555DE0 )
+                {
+                    stdControl_SetActivation(0);
+                    stdControl_bControlsActive = 0;
+                }
+                else
+                {
+                    stdControl_Close();
+                }
+                jkGuiKeyboard_UpdateCaptureUi(pMenu, 0);
+                jkGuiRend_Paint(pMenu);
+                jkGuiRend_SetCursorVisible(1);
                 return;
             }
-            jkGuiRend_Paint(&jkGuiKeyboard_menu);
-            stdControl_SetActivation(1);
-            if ( jkGuiKeyboard_dword_555DE0 )
-                stdControl_bControlsActive = 0;
-            v4 = v11;
             jkGuiKeyboard_bOnceIdk = 1;
-            v1 = 0;
+            jkGuiKeyboard_UpdateCaptureUi(pMenu, 1);
+            jkGuiRend_Paint(pMenu);
+            jkGuiRend_SetCursorVisible(0);
+            if ( jkGuiKeyboard_dword_555DE0 )
+                stdControl_SetActivation(1);
+            stdControl_bControlsActive = 1;
+            stdControl_ReadControls();
+            stdControl_FinishRead();
+            stdControl_Flush();
+#ifdef SDL2_RENDER
+            stdControl_IgnoreHeldKeys();
+#endif
+            return;
         }
         v11 = ++v4;
     }
     while ( v4 < JK_NUM_KEYS );
     stdControl_FinishRead();
-    stdControl_bControlsActive = jkGuiKeyboard_dword_555DE0 == 0;
     if ( !jkGuiKeyboard_bOnceIdk )
+    {
+        if ( jkGuiKeyboard_dword_555DE0 )
+            stdControl_bControlsActive = 0;
         goto LABEL_35;
+    }
+    stdControl_bControlsActive = 1;
     if ( jkGuiKeyboard_aElements[12].bIsVisible )
     {
-        jkGuiKeyboard_aElements[11].bIsVisible = 1;
-        jkGuiKeyboard_aElements[12].bIsVisible = 0;
+        jkGuiKeyboard_UpdateCaptureUi(pMenu, 1);
         jkGuiRend_Paint(pMenu);
         jkGuiRend_SetCursorVisible(0);
         return;
@@ -455,8 +491,7 @@ LABEL_27:
 LABEL_35:
         if ( jkGuiKeyboard_aElements[11].bIsVisible )
         {
-            jkGuiKeyboard_aElements[11].bIsVisible = 0;
-            jkGuiKeyboard_aElements[12].bIsVisible = 1;
+            jkGuiKeyboard_UpdateCaptureUi(pMenu, 0);
             jkGuiRend_Paint(pMenu);
             jkGuiRend_SetCursorVisible(1);
         }
@@ -487,9 +522,17 @@ int jkGuiKeyboard_CancelClicked(jkGuiElement *pElement, jkGuiMenu *pMenu, int32_
     }
     jkGuiKeyboard_bOnceIdk = 0;
     if ( jkGuiKeyboard_dword_555DE0 )
+    {
         stdControl_SetActivation(0);
+        stdControl_bControlsActive = 0;
+    }
     else
+    {
         stdControl_Close();
+    }
+    jkGuiKeyboard_UpdateCaptureUi(pMenu, 0);
+    jkGuiRend_Paint(pMenu);
+    jkGuiRend_SetCursorVisible(1);
     return 0;
 }
 
@@ -539,16 +582,34 @@ int jkGuiKeyboard_Show()
     jkGuiKeyboard_bOnceIdk = 0;
     jkGuiKeyboard_dword_555E10 = 105;
     jkGuiRend_DarrayNewStr(&jkGuiKeyboard_darrEntries, 100, 1);
-    jkGuiKeyboard_sub_411F40(&jkGuiKeyboard_aElements[12], &jkGuiKeyboard_darrEntries);
     jkGuiKeyboard_aElements[12].selectedTextEntry = 0;
+    jkGuiKeyboard_sub_411F40(&jkGuiKeyboard_aElements[12], &jkGuiKeyboard_darrEntries);
     jkGui_sub_412E20(&jkGuiKeyboard_menu, 100, 104, 104);
     jkGui_sub_412E20(&jkGuiKeyboard_menu, 105, 108, 105);
-    jkGuiRend_MenuSetReturnKeyShortcutElement(&jkGuiKeyboard_menu, &jkGuiKeyboard_aElements[15]);
-    jkGuiRend_MenuSetEscapeKeyShortcutElement(&jkGuiKeyboard_menu, &jkGuiKeyboard_aElements[16]);
+    jkGuiKeyboard_UpdateCaptureUi(&jkGuiKeyboard_menu, 0);
     jkGuiRend_ElementSetClickShortcutScancode(&jkGuiKeyboard_aElements[13], VK_INSERT);
     jkGuiRend_ElementSetClickShortcutScancode(&jkGuiKeyboard_aElements[14], VK_DELETE);
     jkGuiSetup_sub_412EF0(&jkGuiKeyboard_menu, 1);
     v0 = jkGuiRend_DisplayAndReturnClicked(&jkGuiKeyboard_menu);
+    if ( jkGuiKeyboard_bOnceIdk )
+    {
+        jkGuiKeyboard_bOnceIdk = 0;
+        if ( jkGuiKeyboard_dword_555DE0 )
+        {
+            stdControl_SetActivation(0);
+            stdControl_bControlsActive = 0;
+        }
+        else
+        {
+            stdControl_Close();
+        }
+        jkGuiKeyboard_UpdateCaptureUi(&jkGuiKeyboard_menu, 0);
+        jkGuiRend_SetCursorVisible(1);
+    }
+    else if ( jkGuiKeyboard_dword_555DE0 )
+    {
+        stdControl_bControlsActive = 0;
+    }
     if ( v0 == 1 )
         jkPlayer_WriteConf(jkPlayer_playerShortName);
     else
