@@ -475,6 +475,11 @@ void rdModel3_FreeEntryGeometryOnly(rdModel3 *model)
         model->aHierarchyNodes = NULL;
     }
 }
+// sithModel_Load preloads a model's materials (PR #160); nothing to load here.
+void rdModel3_PreloadMaterials(rdModel3 *model)
+{
+    (void)model;
+}
 void sithWorld_UpdateLoadProgress(flex_t p)
 {
     (void)p;
