@@ -263,6 +263,15 @@ static int rp_is_player_alive(const SithThing* pThing)
 static void rp_get_display_name(char* outBuf, size_t outSize)
 {
     const char* name = s_cvarRpName[0] ? s_cvarRpName : "Kyle";
+    /* Added: in a multiplayer game, a player who hasn't set /rpname goes by
+     * their own player name, so not everyone shows up as "Kyle". */
+    char mpName[64];
+    if (sithNet_isMulti && !strcmp(name, "Kyle") && sithPlayer_g_pLocalPlayer &&
+        sithPlayer_g_pLocalPlayer->player_name[0]) {
+        stdString_WcharToChar(mpName, sithPlayer_g_pLocalPlayer->player_name, (int)sizeof(mpName) - 1);
+        mpName[sizeof(mpName) - 1] = 0;
+        if (mpName[0]) name = mpName;
+    }
     const char* title = s_cvarRpTitle[0] ? s_cvarRpTitle : "";
     if (title[0]) {
         snprintf(outBuf, outSize, "[%.31s] %.48s", title, name);
