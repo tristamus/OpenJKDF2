@@ -892,6 +892,26 @@ LABEL_81:
         }
     }
 
+    // Restore ordinary attached children when the parent's movement
+    // was completely blocked. The children may have moved before
+    // the parent's collision was resolved.
+    if (v5->moveType == SITH_MT_PHYSICS && v64 == 0.0)
+    {
+        for (i = v5->pAttachedThing; i; i = i->pNextAttachedThing)
+        {
+            if ((i->attach_flags & SITH_ATTACH_THING) == 0)
+                continue;
+            if (i->attach_flags & SITH_ATTACH_NOMOVE)
+                continue;
+
+            rdMatrix_TransformVector34(&i->position, &i->field_4C, &v5->orient);
+            rdVector_Add3Acc(&i->position, &v5->position);
+
+            if (i->sector != v5->sector)
+                sithThing_SetSector(i, v5->sector, 0);
+        }
+    }
+
     for ( i = v5->pAttachedThing; i; i = i->pNextAttachedThing )
     {
         if (!(i->attach_flags & SITH_ATTACH_NOMOVE)) continue;

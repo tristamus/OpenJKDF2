@@ -128,6 +128,13 @@ void jkGuiDisplay_Startup()
     jkGuiDisplay_aElementsAdvanced[10].rect.y = 150;
     jkGuiDisplay_aElementsAdvanced[11].rect.y = 190;
 #endif
+    // Added: the HD menu pictures' credit (jkGUIHd.h): Mysteries of the Sith's set is Shimstock's,
+    // based on JKLE_Cougar's; Jedi Knight's was provided by JKLE_Cougar
+#ifdef QOL_IMPROVEMENTS
+    jkGuiDisplay_aElementsAdvanced[11].origHintText = jkGuiHd_IsMots() ? "GUIEXT_EN_HD_MENUS_HINT_MOTS" : "GUIEXT_EN_HD_MENUS_HINT";
+#else
+    jkGuiDisplay_aElementsAdvanced[11].hintText = jkGuiHd_IsMots() ? "GUIEXT_EN_HD_MENUS_HINT_MOTS" : "GUIEXT_EN_HD_MENUS_HINT";
+#endif
     jkGui_InitMenu(&jkGuiDisplay_menu, jkGui_stdBitmaps[JKGUI_BM_BK_SETUP]);
     jkGui_InitMenu(&jkGuiDisplay_menuAdvanced, jkGui_stdBitmaps[JKGUI_BM_BK_SETUP]);
     jkGuiDisplay_aElements[24].wstr = render_level;
@@ -184,7 +191,8 @@ int jkGuiDisplay_ShowAdvanced()
     jkGui_sub_412E20(&jkGuiDisplay_menuAdvanced, 100, 104, 100);
     jkGuiDisplay_aElementsAdvanced[9].selectedTextEntry = jkPlayer_bEnableJkgm;
     jkGuiDisplay_aElementsAdvanced[10].selectedTextEntry = jkPlayer_bEnableTexturePrecache;
-    // Added: in the browser build, in Jedi Knight, with the page's pictures (jkGuiHd_IsOffered)
+    // Added: in the browser build, in Jedi Knight or Mysteries of the Sith, with the page's pictures
+    // for that game (jkGuiHd_IsOffered)
     jkGuiDisplay_aElementsAdvanced[11].bIsVisible = jkGuiHd_IsOffered();
     jkGuiDisplay_aElementsAdvanced[11].selectedTextEntry = jkGuiHd_IsEnabled();
     

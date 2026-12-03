@@ -63,6 +63,8 @@ static int stdComm_WSRelay_TakeMotion(SithThing *p, SithMessage *msg)
     return 0;
 }
 #define rdVector_Zero3(v) (*(v) = (rdVector3){0})
+#define rdMatrix_Copy34(dst, src) (*(dst) = *(src))
+#define rdMatrix_Normalize34(m) ((void)(m))
 #define rdMatrix_ExtractAngles34(m, v) rdVector_Zero3(v)
 #define rdMatrix_BuildRotate34(m, v) ((void)(m), (void)(v))
 #define sithThing_SetSector(p, s, flags) ((p)->sector = (s))

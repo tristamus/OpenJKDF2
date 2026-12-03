@@ -1,4 +1,4 @@
-MSGS 137          # <--- DON'T FORGET TO UPDATE THIS COUNT
+MSGS 138          # <--- DON'T FORGET TO UPDATE THIS COUNT
 
 #  "<key>"     <unused number>   "<string>"
 
@@ -57,6 +57,7 @@ MSGS 137          # <--- DON'T FORGET TO UPDATE THIS COUNT
    "GUIEXT_EN_TEXTURE_PRECACHE_HINT"      0 "Load all material textures ahead-of-time instead of just-in-time?"
    "GUIEXT_EN_HD_MENUS"                   0 "HD Menus and Backgrounds"
    "GUIEXT_EN_HD_MENUS_HINT"              0 "Sharper HD menu backgrounds, provided by JKLE_Cougar. Downloaded once."
+   "GUIEXT_EN_HD_MENUS_HINT_MOTS"         0 "Shimstock's HD menu backgrounds, based on JKLE_Cougar's. Downloaded once."
 
 # TWL-only for now
    "GUIEXT_EN_EMISSIVE_TEXTURES"          0 "Enable emissive textures"

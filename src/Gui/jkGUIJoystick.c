@@ -113,22 +113,22 @@ static jkGuiJoystickEntry jkGuiJoystick_aEntries[JKGUIJOYSTICK_NUM_ENTRIES] =
     { KEY_JOY2_B14,     "KEY_JOY2_B14",     0xA0D, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
     { KEY_JOY2_B15,     "KEY_JOY2_B15",     0xA0E, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
     { KEY_JOY2_B16,     "KEY_JOY2_B16",     0xA0F, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B17,     "KEY_JOY2_B17",     0x210, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B18,     "KEY_JOY2_B18",     0x211, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B19,     "KEY_JOY2_B19",     0x212, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B20,     "KEY_JOY2_B20",     0x213, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B21,     "KEY_JOY2_B21",     0x214, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B22,     "KEY_JOY2_B22",     0x215, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B23,     "KEY_JOY2_B23",     0x216, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B24,     "KEY_JOY2_B24",     0x217, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B25,     "KEY_JOY2_B25",     0x218, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B26,     "KEY_JOY2_B26",     0x219, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B27,     "KEY_JOY2_B27",     0x21A, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B28,     "KEY_JOY2_B28",     0x21B, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B29,     "KEY_JOY2_B29",     0x21C, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B30,     "KEY_JOY2_B30",     0x21D, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B31,     "KEY_JOY2_B31",     0x21E, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
-    { KEY_JOY2_B32,     "KEY_JOY2_B32",     0x21F, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B17,     "KEY_JOY2_B17",     0xA10, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B18,     "KEY_JOY2_B18",     0xA11, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B19,     "KEY_JOY2_B19",     0xA12, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B20,     "KEY_JOY2_B20",     0xA13, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B21,     "KEY_JOY2_B21",     0xA14, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B22,     "KEY_JOY2_B22",     0xA15, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B23,     "KEY_JOY2_B23",     0xA16, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B24,     "KEY_JOY2_B24",     0xA17, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B25,     "KEY_JOY2_B25",     0xA18, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B26,     "KEY_JOY2_B26",     0xA19, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B27,     "KEY_JOY2_B27",     0xA1A, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B28,     "KEY_JOY2_B28",     0xA1B, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B29,     "KEY_JOY2_B29",     0xA1C, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B30,     "KEY_JOY2_B30",     0xA1D, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B31,     "KEY_JOY2_B31",     0xA1E, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
+    { KEY_JOY2_B32,     "KEY_JOY2_B32",     0xA1F, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
 #endif
 
     { KEY_JOY2_HLEFT,   "KEY_JOY2_HLEFT",   0x900, INPUT_FUNC_FORWARD, 0u, NULL, 0,  0 },
@@ -930,24 +930,39 @@ void jkGuiJoystick_MenuTick(jkGuiMenu *pMenu)
 #endif
 
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CONTROLS_LIST].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_ADD_CONTROL].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_EDIT_CONTROL].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_REMOVE_CONTROL].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CAPTURE].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CALIBRATE_JOYSTICK].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_OK].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CANCEL].bIsVisible = 0;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_RESTORE_DEFAULTS].bIsVisible = 0;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_DISABLE_JOYSTICK].bIsVisible = 0;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_REVERSE_AXIS].bIsVisible = 0;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CONTROL_RAW].bIsVisible = 0;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_SENSITIVITY].bIsVisible = 0;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_SENSITIVITY_TEXT].bIsVisible = 0;
+            jkGuiRend_MenuSetReturnKeyShortcutElement(pMenu, NULL);
+            jkGuiRend_MenuSetEscapeKeyShortcutElement(pMenu, NULL);
             v3 = jkStrings_GetUniStringWithFallback("GUI_CAPTURE_TEXT");
             _wcsncpy(jkGuiJoystick_awTmp, v3, 0xFFu);
             jkGuiJoystick_awTmp[255] = 0;
             if ( jkGuiJoystick_dword_557078 )
             {
                 stdControl_SetActivation(1);
-                stdControl_bControlsActive = 0;
+                stdControl_bControlsActive = 1;
             }
             else
             {
                 stdControl_Open();
             }
+            stdControl_ReadControls();
+            stdControl_FinishRead();
             stdControl_Flush();
+#ifdef SDL2_RENDER
+            stdControl_IgnoreHeldKeys();
+#endif
             v4 = &jkGuiJoystick_aEntries[0];
             memset(jkGuiJoystick_aUnk1, 0, sizeof(jkGuiJoystick_aUnk1));
             do
@@ -981,6 +996,10 @@ void jkGuiJoystick_MenuTick(jkGuiMenu *pMenu)
 #endif
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CONTROLS_LIST].bIsVisible = 1;
             jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_DISABLE_JOYSTICK].bIsVisible = 1;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_OK].bIsVisible = jkGuiJoystick_darray2.total != 1;
+            jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CANCEL].bIsVisible = 1;
+            jkGuiRend_MenuSetReturnKeyShortcutElement(pMenu, &jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_OK]);
+            jkGuiRend_MenuSetEscapeKeyShortcutElement(pMenu, &jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CANCEL]);
             jkGuiJoystick_Draw(pMenu, 0);
             v5 = &jkGuiJoystick_aEntries[0];
             do
@@ -992,7 +1011,10 @@ void jkGuiJoystick_MenuTick(jkGuiMenu *pMenu)
             }
             while ( v5 < &jkGuiJoystick_aEntries[JKGUIJOYSTICK_NUM_ENTRIES] );
             if ( jkGuiJoystick_dword_557078 )
+            {
                 stdControl_SetActivation(0);
+                stdControl_bControlsActive = 0;
+            }
             else
                 stdControl_Close();
             v1 = jkGuiJoystick_bIsCapturingInputs;
@@ -1062,7 +1084,8 @@ void jkGuiJoystick_MenuTick(jkGuiMenu *pMenu)
         v2 = 0;
     }
     stdControl_FinishRead();
-    stdControl_bControlsActive = jkGuiJoystick_dword_557078 == 0;
+    if ( !jkGuiJoystick_bIsCapturingInputs && jkGuiJoystick_dword_557078 )
+        stdControl_bControlsActive = 0;
     if ( !v21 )
     {
         jkGuiRend_UpdateAndDrawClickable(&jkGuiJoystick_aElements[29], pMenu, 1);
@@ -1129,6 +1152,15 @@ int32_t jkGuiJoystick_Show()
     jkGuiRend_MenuSetEscapeKeyShortcutElement(&jkGuiJoystick_menu, &jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CANCEL]);
     jkGuiSetup_sub_412EF0(&jkGuiJoystick_menu, 1);
     v0 = jkGuiRend_DisplayAndReturnClicked(&jkGuiJoystick_menu);
+    if ( jkGuiJoystick_bIsCapturingInputs || jkGuiJoystick_dword_5576F4 )
+    {
+        jkGuiJoystick_bIsCapturingInputs = 0;
+        jkGuiJoystick_MenuTick(&jkGuiJoystick_menu);
+    }
+    else if ( jkGuiJoystick_dword_557078 )
+    {
+        stdControl_bControlsActive = 0;
+    }
     if ( jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CONTROLS_LIST].bIsVisible )
     {
         v1 = jkGuiJoystick_aEntries[jkGuiRend_GetId(&jkGuiJoystick_darray2, jkGuiJoystick_aElements[JKGUIJOYSTICK_IDX_CONTROLS_LIST].selectedTextEntry)].pControlEntry;
