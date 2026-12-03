@@ -11,6 +11,7 @@
 #include "World/jkPlayer.h"
 #include "General/stdBitmap.h"
 #include "Gui/jkGUIHd.h"
+#include "Gui/jkGUIHdFont.h"
 #include "stdPlatform.h"
 
 #include "jk.h"
@@ -1526,7 +1527,7 @@ static void std3D_PresentSWWorld(void)
 // window's sides), and the menu then draws over it with shaders/menuhd, which leaves out each
 // pixel that still has the background's value. Until a picture has come, the game's own shows.
 
-// The textures of the HD pictures, made in JS from the files the page names
+// The textures of the HD pictures (kind 0), made in JS from the files the page names
 // (Module.jkHdMenus.pictures, index.html's HD_MENU_PICTURES: the 43 and wide sets for Jedi Knight,
 // mots-43 and mots-wide for Mysteries of the Sith, bMots): fetched and decoded one at a
 // time, the one asked for first, then the rest of the set so the other menus have theirs when
@@ -1535,13 +1536,17 @@ static void std3D_PresentSWWorld(void)
 // without fetching. Only menu frames ask, so nothing is fetched or decoded during play. A
 // file that can't be had is asked for again later, up to 4 times. Returns the GL texture name
 // (Emscripten's table, GL.textures, as glGenTextures fills it), or 0 while it isn't there.
-EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
-  var hd = Module.jkHdMenus, set = (bMots ? 'mots-' : '') + (bWide ? 'wide' : '43');
-  var list = hd && hd.pictures && hd.pictures[set], gl = Module.ctx;
+// Kind 1: the HD fonts' atlases (Module.jkHdMenus.fonts, index.html's HD_MENU_FONTS, jkGUIHdFont.h),
+// the same way but each only once a menu shows its letters, with mipmaps (drawn smaller than
+// they are on most screens) and their colours as they are in the file (not multiplied by their
+// alpha: the clear pixels around the letters have the letters' colours).
+EM_JS(int, std3D_wasmHdTexture, (int kind, int picture, int bWide, int bMots), {
+  var hd = Module.jkHdMenus, set = kind ? 'mots' : (bMots ? 'mots-' : '') + (bWide ? 'wide' : '43');
+  var sets = hd && (kind ? hd.fonts : hd.pictures), list = sets && sets[set], gl = Module.ctx;
   if (!list || !list[picture] || !gl || gl.isContextLost()) return 0;
-  var t = Module.jkHdTex;
+  var key = kind ? 'jkHdFontTex' : 'jkHdTex', t = Module[key];
   if (!t) {
-    t = Module.jkHdTex = { set: null, pics: [], rebuilds: 0, busy: null };
+    t = Module[key] = { kind: kind, set: null, pics: [], rebuilds: 0, busy: null };
     t.drop = function(p) {
       var gl = Module.ctx;
       if (p.id && GL.textures[p.id] && gl && !gl.isContextLost()) gl.deleteTexture(GL.textures[p.id]);
@@ -1570,6 +1575,10 @@ EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.bitmap);
+      if (t.kind) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
       gl.bindTexture(gl.TEXTURE_2D, was);
       if (pbo) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, pbo);
       p.id = id;
@@ -1579,7 +1588,7 @@ EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
     t.next = function(first) {
       if (t.busy) return;
       var now = performance.now();
-      for (var k = -1; k < t.pics.length; k++) {
+      for (var k = -1; k < (t.kind ? 0 : t.pics.length); k++) {
         var p = t.pics[k < 0 ? first : k];
         if (!p || p.id || p.bitmap || p.tries >= 4 || p.retryAt > now) continue;
         var job = t.busy = {};
@@ -1589,13 +1598,13 @@ EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
         });
         got.then(function(blob) {
           p.blob = blob;
-          return createImageBitmap(blob);
+          return t.kind ? createImageBitmap(blob, { premultiplyAlpha: 'none' }) : createImageBitmap(blob);
         }).then(function(bitmap) {
           if (t.busy === job) p.bitmap = bitmap; else bitmap.close();
         }, function(e) {
           p.tries++;
           p.retryAt = performance.now() + 20000 * p.tries;
-          console.warn('OpenJKDF2: HD menu picture ' + p.url + ': ' + (e && e.message || e));
+          console.warn('OpenJKDF2: HD menu ' + (t.kind ? 'font ' : 'picture ') + p.url + ': ' + (e && e.message || e));
         }).then(function() {
           if (t.busy === job) t.busy = null;
         });
@@ -1625,6 +1634,7 @@ EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {
 // for the textures to be made again from. Turning the box off lets the files go too (jkGUIHd.c).
 EM_JS(void, std3D_wasmHdFree, (), {
   if (Module.jkHdTex) Module.jkHdTex.free(true);
+  if (Module.jkHdFontTex) Module.jkHdFontTex.free(true);
 });
 
 static GLuint std3D_hdProgram = 0;
@@ -1737,7 +1747,7 @@ static int std3D_HdMenuDraw(int bBuildMulti, float menu_x, float menu_w, float m
     float part[4];
     if (!jkGuiHd_GetPictureInfo(picture, bWide, &picW, &picH, part) || part[2] <= 0 || part[3] <= 0)
         return 0;
-    int texId = std3D_wasmHdTexture(picture, bWide, jkGuiHd_IsMots());
+    int texId = std3D_wasmHdTexture(0, picture, bWide, jkGuiHd_IsMots());
     if (texId <= 0 || !std3D_HdLoadProgram())
         return 0;
 
@@ -1827,6 +1837,135 @@ static int std3D_HdMenuDraw(int bBuildMulti, float menu_x, float menu_w, float m
     glActiveTexture(GL_TEXTURE0 + 0);
     glUseProgram(programMenu);
     return 1;
+}
+
+// Added: HD menu fonts (jkGUIHdFont.h). Around the menu buffer's upload in std3D_DrawMenu, the
+// letters it shows of the covered fonts are taken out of it (std3D_HdFontBegin, what was under
+// them goes up instead) and put back (std3D_HdFontEnd); once the menu is drawn, they're drawn
+// over it from the HD fonts (std3D_HdFontDraw), in their places on the 640x480 menu.
+#define STD3D_HDFONT_MAX_QUADS (2048)
+static jkGuiHdFontQuad std3D_hdFontQuads[STD3D_HDFONT_MAX_QUADS];
+static int std3D_hdFontNumQuads = 0;
+static int std3D_hdFontTex[JKGUIHDFONT_NUM_FONTS];
+static D3DVERTEX std3D_hdFontVerts[STD3D_HDFONT_MAX_QUADS * 4];
+static rdTri std3D_hdFontTris[STD3D_HDFONT_MAX_QUADS * 2];
+
+static uint8_t* std3D_HdFontMenu(int* pPitch)
+{
+    SDL_Surface* pSurf = Video_menuBuffer.sdlSurface;
+    if (!pSurf || !pSurf->pixels || Video_menuBuffer.format.width < 640 || Video_menuBuffer.format.height < 480
+        || pSurf->w < 640 || pSurf->h < 480)
+        return NULL;
+    int pitch = (int)Video_menuBuffer.format.rowSize;
+    if (pitch < 640 || (long long)pitch * 479 + 640 > (long long)pSurf->pitch * pSurf->h)
+        pitch = pSurf->pitch;
+    *pPitch = pitch;
+    return (uint8_t*)pSurf->pixels;
+}
+
+static int std3D_HdFontBegin(void)
+{
+    std3D_hdFontNumQuads = 0;
+    int pitch = 0;
+    uint8_t* pMenu = std3D_HdFontMenu(&pitch);
+    if (!pMenu)
+        return 0;
+    uint32_t fonts = jkGuiHdFont_Find(pMenu, pitch);
+    if (!fonts || !std3D_HdLoadProgram())
+        return 0;
+    int any = 0;
+    for (int i = 0; i < JKGUIHDFONT_NUM_FONTS; i++)
+    {
+        std3D_hdFontTex[i] = (fonts & (1u << i)) ? std3D_wasmHdTexture(1, i, 0, 1) : 0;
+        any |= std3D_hdFontTex[i] > 0;
+    }
+    if (!any)
+        return 0;
+    std3D_hdFontNumQuads = jkGuiHdFont_Begin(pMenu, pitch, std3D_hdFontTex, std3D_hdFontQuads, STD3D_HDFONT_MAX_QUADS);
+    return std3D_hdFontNumQuads;
+}
+
+static void std3D_HdFontEnd(void)
+{
+    int pitch = 0;
+    uint8_t* pMenu = std3D_HdFontMenu(&pitch);
+    if (pMenu)
+        jkGuiHdFont_End(pMenu, pitch);
+}
+
+static void std3D_HdFontDraw(float menu_x, float menu_w, float menu_h)
+{
+    if (std3D_hdFontNumQuads <= 0 || !std3D_HdLoadProgram())
+        return;
+    glUseProgram(std3D_hdProgram);
+    {
+        float scaleX = 1.0 / ((double)Window_xSize / 2.0);
+        float scaleY = 1.0 / ((double)Window_ySize / 2.0);
+        float width = Window_xSize, height = Window_ySize;
+        float d3dmat[16] = {
+            scaleX, 0, 0, 0,
+            0, -scaleY, 0, 0,
+            0, 0, 1, 0,
+            -(width / 2) * scaleX, (height / 2) * scaleY, -1, 1
+        };
+        glUniformMatrix4fv(std3D_hdUniMvp, 1, GL_FALSE, d3dmat);
+    }
+    std3D_SetWindowViewport();
+    glUniform1i(std3D_hdUniTex, 3);
+    glUniform1i(std3D_hdUniMode, 2);
+    glUniform1i(std3D_hdUniHoles, 0);
+    glEnableVertexAttribArray(std3D_hdAttrCoord3d);
+    glEnableVertexAttribArray(std3D_hdAttrColor);
+    glEnableVertexAttribArray(std3D_hdAttrUv);
+    // The letters' edges blend into what's under them; the window's alpha stays as it is
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+
+    float kx = menu_w / 640.0f, ky = menu_h / 480.0f;
+    for (int f = 0; f < JKGUIHDFONT_NUM_FONTS; f++)
+    {
+        int atlasW = 0, atlasH = 0;
+        if (std3D_hdFontTex[f] <= 0 || !jkGuiHdFont_GetAtlasSize(f, &atlasW, &atlasH))
+            continue;
+        int n = 0;
+        for (int k = 0; k < std3D_hdFontNumQuads; k++)
+        {
+            const jkGuiHdFontQuad* q = &std3D_hdFontQuads[k];
+            if (q->font != f)
+                continue;
+            float x0 = menu_x + q->x * kx, y0 = q->y * ky;
+            float x1 = x0 + q->w * kx, y1 = y0 + q->h * ky;
+            float u0 = (float)q->u / atlasW, v0 = (float)q->v / atlasH;
+            float u1 = (float)(q->u + q->uw) / atlasW, v1 = (float)(q->v + q->vh) / atlasH;
+            D3DVERTEX* v = &std3D_hdFontVerts[n * 4];
+            memset(v, 0, sizeof(D3DVERTEX) * 4);
+            v[0].x = x0; v[0].y = y0; v[0].tu = u0; v[0].tv = v0;
+            v[1].x = x0; v[1].y = y1; v[1].tu = u0; v[1].tv = v1;
+            v[2].x = x1; v[2].y = y1; v[2].tu = u1; v[2].tv = v1;
+            v[3].x = x1; v[3].y = y0; v[3].tu = u1; v[3].tv = v0;
+            for (int i = 0; i < 4; i++)
+                v[i].color = 0xFFFFFFFF;
+            rdTri* t = &std3D_hdFontTris[n * 2];
+            t[0].v1 = n * 4 + 1; t[0].v2 = n * 4 + 0; t[0].v3 = n * 4 + 2;
+            t[1].v1 = n * 4 + 0; t[1].v2 = n * 4 + 3; t[1].v3 = n * 4 + 2;
+            n++;
+        }
+        if (!n)
+            continue;
+        glActiveTexture(GL_TEXTURE0 + 3);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)std3D_hdFontTex[f]);
+        glActiveTexture(GL_TEXTURE0 + 0);
+        std3D_HdDrawTris(std3D_hdFontVerts, n * 4, std3D_hdFontTris, n * 2);
+    }
+
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisableVertexAttribArray(std3D_hdAttrUv);
+    glDisableVertexAttribArray(std3D_hdAttrColor);
+    glDisableVertexAttribArray(std3D_hdAttrCoord3d);
+    glActiveTexture(GL_TEXTURE0 + 3);
+    glBindTexture(GL_TEXTURE_2D, blank_tex);
+    glActiveTexture(GL_TEXTURE0 + 0);
+    glUseProgram(programMenu);
+    std3D_hdFontNumQuads = 0;
 }
 #endif
 
@@ -2109,7 +2248,16 @@ void std3D_DrawMenu()
     glBindTexture(GL_TEXTURE_2D, blank_tex);
     
     glActiveTexture(GL_TEXTURE0 + 0);
+#ifdef ARCH_WASM
+    // Added: HD menu fonts (jkGUIHdFont.h): the letters they cover go up as what's under them
+    int bHdFonts = hdMode && GL_tmpTrisAmt > 0 && std3D_HdFontBegin();
+    glActiveTexture(GL_TEXTURE0 + 0);
+#endif
     std3D_UploadBuffer("menu", &Video_menuTexId, &Video_menuTexW, &Video_menuTexH, &Video_menuBuffer); // Added: was glTexSubImage2D at the buffer's size
+#ifdef ARCH_WASM
+    if (bHdFonts)
+        std3D_HdFontEnd();
+#endif
 
     //GLushort data_elements[32 * 3];
     glActiveTexture(GL_TEXTURE0 + 1);
@@ -2215,6 +2363,12 @@ void std3D_DrawMenu()
     glDisableVertexAttribArray(programMenu_attribute_v_uv);
     glDisableVertexAttribArray(programMenu_attribute_v_color);
     glDisableVertexAttribArray(programMenu_attribute_coord3d);
+
+#ifdef ARCH_WASM
+    // Added: HD menu fonts (jkGUIHdFont.h), over the menu
+    if (bHdFonts)
+        std3D_HdFontDraw(menu_x, menu_w, menu_h);
+#endif
 
     std3D_DrawMapOverlay();
     std3D_DrawUIRenderList();

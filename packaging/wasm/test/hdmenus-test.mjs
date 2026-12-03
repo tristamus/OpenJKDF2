@@ -1,6 +1,7 @@
 // Tests for the HD menu pictures (Setup > Display > Advanced > HD Menus and
-// Backgrounds, src/Gui/jkGUIHd.h): the files the page names, what the engine
-// knows of them, and how the engine fetches them and makes their textures
+// Backgrounds, src/Gui/jkGUIHd.h) and Mysteries of the Sith's HD menu fonts
+// (src/Gui/jkGUIHdFont.h): the files the page names, what the engine knows of
+// them, and how the engine fetches them and makes their textures
 // (std3D_wasmHdTexture in src/Platform/GL/std3D.c). In Node:
 // node packaging/wasm/test/hdmenus-test.mjs
 //
@@ -16,6 +17,8 @@ const std3D = readFileSync(new URL('../../../src/Platform/GL/std3D.c', import.me
 const data = readFileSync(new URL('../../../src/Gui/jkGUIHd_data.h', import.meta.url), 'utf8');
 const motsData = readFileSync(new URL('../../../src/Gui/jkGUIHd_motsdata.h', import.meta.url), 'utf8');
 const hdc = readFileSync(new URL('../../../src/Gui/jkGUIHd.c', import.meta.url), 'utf8');
+const fontData = readFileSync(new URL('../../../src/Gui/jkGUIHdFont_motsdata.h', import.meta.url), 'utf8');
+const fontc = readFileSync(new URL('../../../src/Gui/jkGUIHdFont.c', import.meta.url), 'utf8');
 function cut(text, from, to) {
     const a = text.indexOf(from), b = text.indexOf(to, a);
     assert.ok(a >= 0 && b > a, 'has ' + from);
@@ -26,6 +29,8 @@ const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 
 const PICTURES = new Function(cut(html, '      var HD_MENU_PICTURES = {', '\n      };\n') + '\n      };\nreturn HD_MENU_PICTURES;')();
+const FONTS = new Function(cut(html, '      var HD_MENU_FONTS = {', '\n      };\n') + '\n      };\nreturn HD_MENU_FONTS;')();
+const FONT_NAMES = ['small0', 'small1', 'med0', 'med1', 'med2', 'large0', 'large1', 'large2'];
 const NAMES = ['bkmain', 'bksingle', 'bkmulti', 'bksetup', 'bkesc', 'bkloading', 'bkfieldlog', 'bkforce', 'bktally',
                'bkbuildmulti', 'bkbuildload'];
 
@@ -103,14 +108,14 @@ test('the box is offered only with both of the game\'s lists, and the choice is 
     assert.equal(offered({ jkHdMenus: { pictures: { 'mots-43': PICTURES['mots-43'], 'mots-wide': PICTURES['mots-wide'].slice(1) } } }, 11, 1), 0,
                  'Mysteries of the Sith one short');
     assert.equal(offered({}, 11, 0), 0, 'an older page');
-    assert.match(html, /jkHdMenus: \{ pictures: HD_MENU_PICTURES \}/);
+    assert.match(html, /jkHdMenus: \{ pictures: HD_MENU_PICTURES, fonts: HD_MENU_FONTS \}/);
     assert.match(hdc, /wuRegistry_GetBool\("bHdMenus", 0\)/, 'off until ticked');
     assert.match(hdc, /wuRegistry_SaveBool\("bHdMenus", bEnabled\)/);
     assert.match(hdc, /return !Main_bDroidWorks && jkGuiHd_wasmOffered\(JKGUIHD_NUM_PICTURES, jkGuiHd_IsMots\(\)\);/,
                  'Jedi Knight and Mysteries of the Sith, each with its own sets; not Droidworks');
     assert.match(hdc, /Main_bMotsCompat \? &jkGuiHd_aPictureInfoMots\[picture\] : &jkGuiHd_aPictureInfo\[picture\]/);
     assert.match(hdc, /Main_bMotsCompat \? jkGuiHd_aThumbsMots\[picture\] : jkGuiHd_aThumbs\[picture\]/);
-    assert.match(std3D, /std3D_wasmHdTexture\(picture, bWide, jkGuiHd_IsMots\(\)\)/);
+    assert.match(std3D, /std3D_wasmHdTexture\(0, picture, bWide, jkGuiHd_IsMots\(\)\)/);
 });
 
 test("the box's hint credits each game's pictures' makers", () => {
@@ -127,7 +132,7 @@ test("the box's hint credits each game's pictures' makers", () => {
 
 // ---- The textures (std3D_wasmHdTexture)
 
-const hdTextureBody = cut(std3D, 'EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {', '\n});').split('{').slice(1).join('{');
+const hdTextureBody = cut(std3D, 'EM_JS(int, std3D_wasmHdTexture, (int kind, int picture, int bWide, int bMots), {', '\n});').split('{').slice(1).join('{');
 assert.ok(!hdTextureBody.includes('\\'), 'no backslashes in EM_JS (emjs-escapes-test)');
 
 // A made-up browser: WebGL with Emscripten's texture table, fetch, decoding,
@@ -140,7 +145,7 @@ function browser({ failUrls = [] } = {}) {
     const gl = {
         TEXTURE_2D: 1, TEXTURE_BINDING_2D: 2, PIXEL_UNPACK_BUFFER_BINDING: 3, PIXEL_UNPACK_BUFFER: 4,
         TEXTURE_MIN_FILTER: 5, TEXTURE_MAG_FILTER: 6, LINEAR: 7, TEXTURE_WRAP_S: 8, TEXTURE_WRAP_T: 9, CLAMP_TO_EDGE: 10,
-        RGBA: 11, UNSIGNED_BYTE: 12,
+        RGBA: 11, UNSIGNED_BYTE: 12, LINEAR_MIPMAP_LINEAR: 13,
         lost: false, bound: 'was', pbo: null,
         isContextLost() { return this.lost; },
         createTexture() { return { t: ++textures }; },
@@ -148,25 +153,31 @@ function browser({ failUrls = [] } = {}) {
         getParameter(p) { return p === this.TEXTURE_BINDING_2D ? this.bound : this.pbo; },
         bindTexture(_, t) { this.bound = t; },
         bindBuffer(_, b) { this.pbo = b; },
-        texParameteri() {},
+        params: [],
+        texParameteri(_, p, v) { this.params.push([p, v]); },
         texImage2D(...a) { uploads.push(a[5].url); },
+        mipmaps: [],
+        generateMipmap() { this.mipmaps.push(uploads.at(-1)); },
     };
     const GL = { textures: [null], getNewId(table) { table.push(null); return table.length - 1; } };
-    const Module = { ctx: gl, jkHdMenus: { pictures: PICTURES }, jkGl: { rebuilds: 0 } };
+    const Module = { ctx: gl, jkHdMenus: { pictures: PICTURES, fonts: FONTS }, jkGl: { rebuilds: 0 } };
     const later = v => new Promise((resolve, reject) => pending.push({ resolve, reject, v }));
     const fetch = url => {
         fetched.push(url);
         return later({ ok: !failUrls.includes(url), status: failUrls.includes(url) ? 404 : 200, blob: () => Promise.resolve({ url }) });
     };
-    const createImageBitmap = blob => {
+    const decodeOptions = [];
+    const createImageBitmap = (blob, opts) => {
         decoded.push(blob.url);
+        decodeOptions.push(opts);
         return later({ url: blob.url, close() { closed.push(blob.url); } });
     };
     const console = { warn() {} };
-    const fn = new Function('Module', 'GL', 'fetch', 'createImageBitmap', 'performance', 'console', 'picture', 'bWide', 'bMots', hdTextureBody);
+    const fn = new Function('Module', 'GL', 'fetch', 'createImageBitmap', 'performance', 'console', 'kind', 'picture', 'bWide', 'bMots', hdTextureBody);
     const b = {
-        Module, GL, gl, fetched, decoded, uploads, deleted, closed,
-        ask: (picture, wide, mots) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, picture, wide ? 1 : 0, mots ? 1 : 0),
+        Module, GL, gl, fetched, decoded, decodeOptions, uploads, deleted, closed,
+        ask: (picture, wide, mots) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, 0, picture, wide ? 1 : 0, mots ? 1 : 0),
+        askFont: font => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, 1, font, 0, 1),
         tick: ms => { now += ms; },
         // Answers what's waiting, then lets the promises run
         async settle() {
@@ -274,6 +285,93 @@ test('a page without the lists, or a picture past them, gets nothing and fetches
     b.Module.jkHdMenus = { pictures: PICTURES };
     assert.equal(b.ask(11, false), 0);
     assert.deepEqual(b.fetched, []);
+});
+
+// ---- Mysteries of the Sith's HD menu fonts (jkGUIHdFont.h)
+
+// The header's fonts: name, strip size, check, atlas size, letters (and their table)
+function fontInfo() {
+    const table = cut(fontData, 'jkGuiHdFont_aInfoMots[JKGUIHDFONT_NUM_FONTS] = {', '\n};');
+    return [...table.matchAll(/\{ "(\w+)", (\d+), (\d+), 0x([0-9a-f]{8})u, (\d+), (\d+), (\d+), jkGuiHdFont_aGlyphsMots_(\w+) \}/g)]
+        .map(m => {
+            const glyphs = [...cut(fontData, `jkGuiHdFont_aGlyphsMots_${m[8]}[`, '\n};').matchAll(/\{(\d+),(\d+),(\d+),(\d+)\}/g)]
+                .map(g => g.slice(1).map(Number));
+            const declared = +new RegExp(`jkGuiHdFont_aGlyphsMots_${m[8]}\\[(\\d+)\\]`).exec(fontData)[1];
+            return { name: m[1], strip: [+m[2], +m[3]], atlas: [+m[5], +m[6]], count: +m[7], table: m[8], glyphs, declared };
+        });
+}
+
+test("the page names Mysteries of the Sith's 8 HD fonts in the engine's order, named by their content", () => {
+    assert.deepEqual(Object.keys(FONTS), ['mots']);
+    const count = +/#define JKGUIHDFONT_NUM_FONTS \((\d+)\)/.exec(readFileSync(new URL('../../../src/Gui/jkGUIHdFont.h', import.meta.url), 'utf8'))[1];
+    assert.equal(count, FONT_NAMES.length);
+    assert.equal(FONTS.mots.length, FONT_NAMES.length);
+    FONTS.mots.forEach((url, i) => {
+        const m = /^rooms\/hdfont-mots-([a-z0-9]+)\.([0-9a-f]{8})\.webp$/.exec(url);
+        assert.ok(m, url);
+        assert.equal(m[1], FONT_NAMES[i]);
+        const file = new URL('../' + url, import.meta.url);
+        assert.ok(existsSync(file), url + ' is there');
+        assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8), m[2], url + "'s name matches its content");
+    });
+});
+
+test('each HD font is 4 times its strip, its letters in order, each inside the atlas the page names', () => {
+    const fonts = fontInfo();
+    assert.deepEqual(fonts.map(f => f.name), FONT_NAMES);
+    fonts.forEach((f, i) => {
+        assert.equal(f.table, f.name);
+        assert.equal(f.glyphs.length, f.count, f.name + ': its letters');
+        assert.equal(f.declared, f.count);
+        const size = webpSize(readFileSync(new URL('../' + FONTS.mots[i], import.meta.url)));
+        assert.deepEqual(size, f.atlas, f.name + ": the atlas's size");
+        assert.ok(f.atlas[0] <= 4096, f.name + ': no wider than 4096 (graphics cards)');
+        let lastEnd = 0;
+        for (const [x, w, ax, ay] of f.glyphs) {
+            assert.ok(x >= lastEnd && w > 0 && x + w <= f.strip[0], f.name + ': letters left to right, not overlapping, in the strip');
+            lastEnd = x + w;
+            assert.ok(ax >= 8 && ay >= 8 && ax + w * 4 + 8 <= f.atlas[0] && ay + f.strip[1] * 4 + 8 <= f.atlas[1], f.name + ': a letter in the atlas, 8 clear pixels round it');
+        }
+    });
+    assert.match(fontData, /#define JKGUIHDFONT_MOTS_PALETTE_CHECK \(0x[0-9a-f]{8}u\)/);
+});
+
+test('the fonts are offered only with the page\'s list of 8', () => {
+    const offered = new Function('Module', 'n', cut(fontc, 'EM_JS(int, jkGuiHdFont_wasmOffered, (int n), {', '\n});').split('{').slice(1).join('{'));
+    assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: FONTS } }, 8), 1);
+    assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 8), 0);
+    assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: { mots: FONTS.mots.slice(1) } } }, 8), 0);
+    assert.equal(offered({}, 8), 0);
+});
+
+test('a font is fetched only when asked for, with mipmaps and its colours as they are, apart from the pictures', async () => {
+    const b = browser();
+    assert.equal(b.askFont(6), 0, 'nothing yet');
+    assert.deepEqual(b.fetched, [FONTS.mots[6]], 'the one asked for, alone');
+    await b.settle();
+    const id = b.askFont(6);
+    assert.ok(id > 0);
+    assert.deepEqual(b.decodeOptions, [{ premultiplyAlpha: 'none' }], 'decoded with its colours not multiplied by its alpha');
+    assert.deepEqual(b.gl.mipmaps, [FONTS.mots[6]], 'with mipmaps');
+    assert.ok(b.gl.params.some(([p, v]) => p === b.gl.TEXTURE_MIN_FILTER && v === b.gl.LINEAR_MIPMAP_LINEAR));
+    for (let i = 0; i < 10; i++) { await b.settle(); b.askFont(6); }
+    assert.deepEqual(b.fetched, [FONTS.mots[6]], 'not the rest of the fonts');
+    assert.equal(b.ask(0, true, true), 0, 'a picture');
+    assert.equal(b.fetched.at(-1), PICTURES['mots-wide'][0], 'comes as before');
+    assert.equal(b.askFont(6), id, 'the font stays');
+    await b.settle();
+    assert.ok(b.ask(0, true, true) > 0);
+    assert.deepEqual(b.decodeOptions.at(-1), undefined, 'pictures decoded as before');
+    assert.equal(b.gl.mipmaps.length, 1, 'pictures without mipmaps');
+    b.Module.jkHdFontTex.free();
+    assert.equal(b.GL.textures[id], null, 'turned off');
+    assert.equal(b.askFont(9), 0, 'no such font');
+});
+
+test('the box turned off lets the fonts go too, and lost graphics take their textures', () => {
+    assert.match(hdc, /Module\.jkHdFontTex && Module\.jkHdFontTex\.free\) Module\.jkHdFontTex\.free\(\);/);
+    assert.match(hdc, /jkGuiHdFont_Forget\(\);/);
+    assert.match(std3D, /if \(Module\.jkHdFontTex\) Module\.jkHdFontTex\.free\(true\);/);
 });
 
 let failed = 0;

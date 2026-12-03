@@ -4,7 +4,7 @@
 # "Jedi Knight Hi-Res Backgrounds" (provided by JKLE_Cougar) for Jedi Knight, "MotS Hi-Res
 # Backgrounds" (Shimstock's, based on JKLE_Cougar's) for Mysteries of the Sith. Each has a "4 to 3" and a "2.39 to 1" folder with the
 # 11 PNGs below, named like the game's ui/bm/bk*.bm (no bkDialog; the MotS zip's extra
-# 2.39 to 1/bkEsc1.png, a redrawn bkEsc, and its sft/ folder, HD menu fonts, aren't used). Needs
+# 2.39 to 1/bkEsc1.png, a redrawn bkEsc, isn't used; its sft/ folder, HD menu fonts, is make-hd-fonts.py's). Needs
 # Python 3 with Pillow (WebP) and numpy.
 #
 #   python3 -I packaging/wasm/make-hd-menus.py <zip> <repo root> [jk|mots]

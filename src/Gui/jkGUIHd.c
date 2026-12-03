@@ -1,4 +1,5 @@
 #include "Gui/jkGUIHd.h"
+#include "Gui/jkGUIHdFont.h"
 
 #include "General/stdBitmap.h"
 #include "Gui/jkGUI.h"
@@ -97,9 +98,11 @@ EM_JS(int, jkGuiHd_wasmOffered, (int n, int bMots), {
   return p && Array.isArray(p[g + '43']) && p[g + '43'].length === n && Array.isArray(p[g + 'wide']) && p[g + 'wide'].length === n ? 1 : 0;
 });
 
-// Turned off: the pictures' textures and files go (Module.jkHdTex, std3D.c).
+// Turned off: the pictures' and HD fonts' textures and files go (Module.jkHdTex and
+// Module.jkHdFontTex, std3D.c).
 EM_JS(void, jkGuiHd_wasmFree, (), {
   if (Module.jkHdTex && Module.jkHdTex.free) Module.jkHdTex.free();
+  if (Module.jkHdFontTex && Module.jkHdFontTex.free) Module.jkHdFontTex.free();
 });
 
 int jkGuiHd_IsOffered(void)
@@ -132,7 +135,10 @@ void jkGuiHd_SetEnabled(int bEnabled)
     wuRegistry_SaveBool("bHdMenus", bEnabled);
     stdPlatform_Printf("OpenJKDF2: HD menu pictures turned %s\n", bEnabled ? "on" : "off");
     if (!bEnabled)
+    {
         jkGuiHd_wasmFree();
+        jkGuiHdFont_Forget();
+    }
 }
 
 int jkGuiHd_GetPictureInfo(int picture, int bWide, int* pW, int* pH, float aPart[4])

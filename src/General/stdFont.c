@@ -9,7 +9,21 @@
 #include "World/jkPlayer.h"
 #include "General/stdString.h"
 
+#if defined(ARCH_WASM) && defined(SDL2_RENDER)
+#include "Gui/jkGUIHdFont.h"
+#endif
+
 #define INT_FLOAT_SCALED(x, s) ((int)((flex_t)(x) * (flex_t)(s))) // FLEXTODO
+
+// Added: copies a letter of the font (rect, in its strip) to blit_x, blit_y of vbuf. The browser
+// build's HD menu fonts note each one first (jkGUIHdFont.h).
+static int stdFont_CopyGlyph(tVBuffer *vbuf, stdFont *font, tVBuffer *pStrip, unsigned int blit_x, int blit_y, rdRect *rect, int alpha)
+{
+#if defined(ARCH_WASM) && defined(SDL2_RENDER)
+    jkGuiHdFont_NoteGlyph(vbuf, font, (int)blit_x, blit_y, rect, alpha);
+#endif
+    return stdDisplay_VBufferCopy(vbuf, pStrip, blit_x, blit_y, rect, alpha);
+}
 
 // Un-inlined: Find the charset containing a character, falling back to the font's default character.
 // Returns the charset, or NULL if not found. *pChar may be changed to the default character on fallback.
@@ -263,7 +277,7 @@ LABEL_21:
             }
             if ( (int)(v9 + v16) < (int)(blit_x + a5) )
             {
-                stdDisplay_VBufferCopy(vbuf, a2a, v9, blit_y, &a5a, alpha_maybe);
+                stdFont_CopyGlyph(vbuf, font, a2a, v9, blit_y, &a5a, alpha_maybe); // Added: was stdDisplay_VBufferCopy
                 v13 = a5a.width + font->marginY;
                 goto LABEL_26;
             }
@@ -378,7 +392,7 @@ LABEL_19:
                             v17 = v16 - a4;
                             if ( rect.height >= v17 )
                                 rect.height = v17;
-                            stdDisplay_VBufferCopy(a1, v10, v9, a4, &rect, a7);
+                            stdFont_CopyGlyph(a1, a2, v10, v9, a4, &rect, a7); // Added: was stdDisplay_VBufferCopy
                             v13 = rect.width + a2->marginY;
                         }
                         v9 += v13;
@@ -597,7 +611,7 @@ LABEL_51:
                                 rect.height = vbuf2->format.height;
                                 if (rect.height >= v28 )
                                     rect.height = v28;
-                                stdDisplay_VBufferCopy(paintSurface, vbuf2, v24, a3, &rect, a7);
+                                stdFont_CopyGlyph(paintSurface, font, vbuf2, v24, a3, &rect, a7); // Added: was stdDisplay_VBufferCopy
                                 v24 += rect.width + font->marginY;
                             }
                             ++v23;
@@ -1161,7 +1175,7 @@ LABEL_24:
             }
             if ( (int)(v9 + v17) < (int)(v8 + x_max) )
             {
-                stdDisplay_VBufferCopy(a1, v10, v9, blit_y, &a5a, alpha_maybe);
+                stdFont_CopyGlyph(a1, a2, v10, v9, blit_y, &a5a, alpha_maybe); // Added: was stdDisplay_VBufferCopy
                 v14 = a5a.width + a2->marginY;
                 goto LABEL_29;
             }
@@ -1345,7 +1359,7 @@ void stdFont_sub_435190(tVBuffer *vbuf, stdFont *font, int destX, int destY, uin
     srcRect.y = 0;
     srcRect.width = glyphWidth;
     srcRect.height = fontSurf->format.height;
-    stdDisplay_VBufferCopy(vbuf, fontSurf, destX, destY, &srcRect, alpha);
+    stdFont_CopyGlyph(vbuf, font, fontSurf, destX, destY, &srcRect, alpha); // Added: was stdDisplay_VBufferCopy
 }
 
 int stdFont_Write(const char *fpath, stdFont *font)

@@ -7,6 +7,8 @@
 //   frames) is drawn as the plain menu shader draws it (menu_f.glsl). Index 0, which that
 //   shader leaves out to show the black under it, is drawn black over the picture (or, with
 //   holes, left out: the 3D view).
+// mode 2, HD menu fonts (jkGUIHdFont.h, std3D_HdFontDraw): tex is an HD font's atlas (RGBA, its
+//   colours not multiplied by its alpha), drawn over the menu as it is.
 uniform sampler2D tex;
 uniform sampler2D orig;
 uniform sampler2D displayPalette;
@@ -24,6 +26,11 @@ float origAt(ivec2 p)
 
 void main(void)
 {
+    if (mode == 2)
+    {
+        fragColor = texture(tex, f_uv) * f_color;
+        return;
+    }
     if (mode == 0)
     {
         if (holes != 0)
