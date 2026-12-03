@@ -138,6 +138,7 @@ int jkGuiPlayer_sub_410640(Darray *array, jkGuiElement *element)
     char16_t tmp[256]; // [esp+1C4h] [ebp-200h] BYREF
 
     v2 = 0;
+    element->selectedTextEntry = 0;
     stdString_WcharToChar(a1a, jkPlayer_playerShortName, 31);
     a1a[31] = 0;
     jkGuiRend_DarrayFreeEntry(array);
@@ -226,10 +227,11 @@ void jkGuiPlayer_ShowNewPlayer(int a1)
     char v20[128]; // [esp+F4h] [ebp-580h] BYREF
     char v21[128]; // [esp+174h] [ebp-500h] BYREF
     char PathName[128]; // [esp+1F4h] [ebp-480h] BYREF
+    char16_t prevShortName[32];
     char16_t a2[256]; // [esp+274h] [ebp-400h] BYREF
     char16_t v24[256]; // [esp+474h] [ebp-200h] BYREF
 
-    jkPlayer_playerShortName[0] = 0; // Added
+    stdString_SafeWStrCopy(prevShortName, jkPlayer_playerShortName, 32);
 
     v15 = 0; 
     jkGuiRend_DarrayNewStr(&a1a, 5, 1);
@@ -259,6 +261,7 @@ void jkGuiPlayer_ShowNewPlayer(int a1)
             v15 = 1;
             v2 = 2;
         }
+        a2[0] = 0;
         v3 = jkGuiRend_GetStringEntry(&a1a, jkGuiPlayer_menuSelectElements[2].selectedTextEntry);
         if ( v3 && v3->str )
         {
@@ -270,6 +273,8 @@ void jkGuiPlayer_ShowNewPlayer(int a1)
         switch ( v2 )
         {
             case -1:
+                if ( prevShortName[0] && jkPlayer_ReadConf(prevShortName) )
+                    continue;
                 if ( !jkPlayer_ReadConf(a2) )
                 {
 #ifdef QOL_IMPROVEMENTS
@@ -326,10 +331,17 @@ void jkGuiPlayer_ShowNewPlayer(int a1)
                 v10 = jkStrings_GetUniStringWithFallback("GUI_REMOVE");
                 if ( jkGuiDialog_YesNoDialog(v10, v24) )
                 {
+                    char prevNarrow[32];
                     stdString_WcharToChar(v20, a2, 127);
                     v20[127] = 0;
+                    stdString_WcharToChar(prevNarrow, prevShortName, 31);
+                    prevNarrow[31] = 0;
+                    if ( !__strcmpi(v20, prevNarrow) )
+                    {
+                        prevShortName[0] = 0;
+                        jkPlayer_playerShortName[0] = 0;
+                    }
                     stdFnames_MakePath(PathName, 128, "player", v20);
-                    stdString_snprintf(PathName, 128, "player%c%s", LEC_PATH_SEPARATOR_CHR, v20);
                     stdFileUtil_Deltree(PathName);
                 }
                 v14 = 1;

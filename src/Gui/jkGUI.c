@@ -392,7 +392,8 @@ void jkGui_Shutdown()
 
     stdString_WcharToChar(playerShortName, jkPlayer_playerShortName, 31);
     playerShortName[31] = 0;
-    wuRegistry_SaveStr("playerShortName", playerShortName);
+    if ( jkPlayer_bHasLoadedSettingsOnce && playerShortName[0] )
+        wuRegistry_SaveStr("playerShortName", playerShortName);
 
 #ifndef SDL2_RENDER
     stdDisplay_422A50();

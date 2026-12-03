@@ -37,7 +37,9 @@
 #include "jk.h"
 #include "Win95/Window.h"
 #include "General/stdJSON.h"
+#include "Platform/wuRegistry.h"
 #include "Platform/std3D.h"
+#include "Main/Main.h"
 #include "Main/sithCvar.h"
 #include "Dss/sithMulti.h" // Added: sithMulti_IsSpectating
 #include "Platform/Networking/WSRelay/stdComm_WSRelay.h" // Added: stdComm_WSRelay_PovWaggle
@@ -548,6 +550,19 @@ LABEL_7:
         }
     }
     jkPlayer_WriteConf(name);
+    if ( v11 && !sithControl_IsOpen() )
+        sithControl_Open();
+#ifdef QOL_IMPROVEMENTS
+    jkPlayer_bHasLoadedSettingsOnce = 1;
+    if ( !Main_bDedicatedServer
+#ifdef PLATFORM_WSRELAY
+         && !stdComm_WSRelay_bViewer
+#endif
+         && a1[0] )
+    {
+        wuRegistry_SaveStr("playerShortName", a1);
+    }
+#endif
 }
 
 // MOTS altered
@@ -860,6 +875,14 @@ int jkPlayer_ReadConf(char16_t *name)
         std3D_UpdateSettings();
 
         jkPlayer_bHasLoadedSettingsOnce = 1;
+        if ( !Main_bDedicatedServer
+#ifdef PLATFORM_WSRELAY
+             && !stdComm_WSRelay_bViewer
+#endif
+             && v6[0] )
+        {
+            wuRegistry_SaveStr("playerShortName", v6);
+        }
 #endif
         
         stdConffile_Close();
