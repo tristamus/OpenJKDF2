@@ -717,6 +717,32 @@ await test('Cancel while a level comes in stops it and keeps the library open', 
     assert.equal(await call(page, 'take'), '');
 });
 
+await test('a refused GPU preference still lets the level preview draw', async () => {
+    const { page } = await game();
+    try {
+        await page.evaluate(() => {
+            const getContext = HTMLCanvasElement.prototype.getContext;
+            window.previewPreferences = [];
+            HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+                if (this.id === 'jk-lib-3d' && type === 'webgl2') {
+                    window.previewPreferences.push(attrs.powerPreference || 'default');
+                    if (attrs.powerPreference === 'high-performance')
+                        throw new Error('preferred adapter unavailable');
+                }
+                return getContext.call(this, type, attrs);
+            };
+        });
+        await open(page);
+        await pick(page, 501);
+        await keep(page, 'preview', 1, 475, 105, 154, 115);
+        await page.waitForFunction(() => Module.jkPreview3d._V.renderer || Module.jkPreview3d._V.failedGl);
+        assert.deepEqual(await page.evaluate(() => window.previewPreferences), ['high-performance', 'default']);
+        assert.ok(await page.evaluate(() => !!Module.jkPreview3d._V.renderer));
+    } finally {
+        await page.close();
+    }
+});
+
 await test('the 3D view in the Overview\'s frame: the level\'s own textures exact, the game\'s from the player\'s files', async () => {
     await open(page);
     await pick(page, 503);

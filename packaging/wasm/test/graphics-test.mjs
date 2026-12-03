@@ -23,8 +23,8 @@ const timedCode = cut('      // Timed once, when the page opens', '        </scr
 
 // A browser whose WebGL 2 draws with `renderer`, or has none (null). With
 // caveat set, asking for a context that needs the graphics card fails.
-function browser({ renderer = null, caveat = false, ua = 'Mozilla/5.0 Chrome/155.0.0.0', brands = [], brave = false } = {}) {
-    const lost = [];
+function browser({ renderer = null, caveat = false, refuseHighPerf = false, ua = 'Mozilla/5.0 Chrome/155.0.0.0', brands = [], brave = false } = {}) {
+    const lost = [], asked = [];
     const gl = () => ({
         UNMASKED_RENDERER_WEBGL: 0x9246,
         RENDERER: 0x1F01,
@@ -38,7 +38,9 @@ function browser({ renderer = null, caveat = false, ua = 'Mozilla/5.0 Chrome/155
     const document = {
         createElement() {
             return { getContext(kind, attrs) {
+                asked.push(attrs);
                 if (renderer === null) return null;
+                if (attrs && attrs.powerPreference === 'high-performance' && refuseHighPerf) return null;
                 if (attrs && attrs.failIfMajorPerformanceCaveat && caveat) return null;
                 return gl();
             } };
@@ -48,7 +50,7 @@ function browser({ renderer = null, caveat = false, ua = 'Mozilla/5.0 Chrome/155
     if (brave) navigator.brave = {};
     const fns = new Function('document', 'navigator', 'window',
         code + '\nreturn { graphicsCheck, showGfxNotice, browserKind };')(document, navigator, {});
-    return { ...fns, lost };
+    return { ...fns, lost, asked };
 }
 
 // A stand-in for the notice element: keeps the HTML it's given, and the
@@ -117,6 +119,19 @@ test('test contexts are let go', () => {
     const b = browser({ renderer: 'Mozilla' });
     b.graphicsCheck();
     assert.equal(b.lost.length, 2);
+});
+
+test('the check asks for the faster graphics card first and falls back if refused', () => {
+    const b = browser({ renderer: 'Mozilla' });
+    assert.equal(b.graphicsCheck().state, 'ok');
+    assert.deepEqual(b.asked, [
+        { powerPreference: 'high-performance' },
+        { powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true },
+    ]);
+    const fb = browser({ renderer: 'ANGLE (Intel, Intel(R) UHD Graphics 620)', refuseHighPerf: true });
+    assert.equal(fb.graphicsCheck().state, 'ok');
+    assert.deepEqual(fb.asked, [{ powerPreference: 'high-performance' }, undefined]);
+    assert.equal(fb.lost.length, 1);
 });
 
 test('the browser is told apart', () => {

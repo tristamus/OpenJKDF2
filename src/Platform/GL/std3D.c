@@ -1304,12 +1304,16 @@ void std3D_DrawMapOverlay();
 void std3D_DrawUIRenderList();
 
 #ifdef ARCH_WASM
-// Added: for 4 s after the window changes size (as the box on a viewing page goes full screen),
-// what GL says before and after the menu and overlay uploads and at the end of the frame, and
-// once, 2 s in, what the middle of the frame holds. Kit 163's box watching an SBX-MotS v3 match
-// drew white from going full screen on, with an upload failing every frame ("offset overflows
-// texture dimensions"); this says where if it happens again. Only then: asking GL for its error
-// waits on the GPU process.
+// Added: opt-in diagnostic for 4 s after the window changes size (set Module.jkGlSizeWatch = true
+// before resizing): logs GL errors before and after the menu and overlay uploads and at the end of
+// the frame, and once, 2 s in, reads back the middle pixel. Kit 163's box watching an SBX-MotS v3
+// match drew white from going full screen on, with an upload failing every frame ("offset overflows
+// texture dimensions", fixed by std3D_UploadBuffer below). Off by default because glGetError() and
+// glReadPixels() synchronously wait on the browser's GPU process.
+EM_JS(int, std3D_wasmSizeWatchEnabled, (), {
+    return (typeof Module !== 'undefined' && Module.jkGlSizeWatch) ? 1 : 0;
+});
+
 static int std3D_wasmSizeFrames = 0, std3D_wasmSizeW = 0, std3D_wasmSizeH = 0, std3D_wasmSizeSaid = 0;
 
 static void std3D_WasmSizeCheck(const char* pWhere, int w, int h, int texW, int texH)
@@ -1329,7 +1333,7 @@ static void std3D_WasmSizeWatch(void)
     int bFirst = !std3D_wasmSizeW;
     std3D_wasmSizeW = Window_xSize;
     std3D_wasmSizeH = Window_ySize;
-    if (bFirst) return;
+    if (bFirst || !std3D_wasmSizeWatchEnabled()) return;
     std3D_wasmSizeFrames = 240;
     std3D_wasmSizeSaid = 0;
     stdPlatform_Printf("std3D: the window is %dx%d now; menu buffer %dx%d (texture %dx%d), overlay buffer %dx%d (texture %dx%d), overlay drawn %d/%d\n",

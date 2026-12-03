@@ -3569,8 +3569,15 @@
       // as with Firefox's fingerprinting protection) is checked another way.
       var NAMED_GL = /ANGLE|NVIDIA|GeForce|Quadro|AMD|Radeon|Intel|Apple|Adreno|Mali|PowerVR|Mesa|Direct3D|OpenGL|Metal|Vulkan/i;
 
-      function webgl2(attrs) {
+      function webgl2Raw(attrs) {
         try { return document.createElement('canvas').getContext('webgl2', attrs); } catch (e) { return null; }
+      }
+
+      // Match the game canvas: ask for the faster graphics card first on dual-GPU
+      // systems, falling back to default attributes if the browser refuses it.
+      function webgl2(attrs) {
+        return webgl2Raw(Object.assign({ powerPreference: 'high-performance' }, attrs)) ||
+               webgl2Raw(attrs);
       }
 
       // Lets go of a test context now rather than when it's collected, as
