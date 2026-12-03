@@ -113,6 +113,18 @@ test('the box is offered only with both of the game\'s lists, and the choice is 
     assert.match(std3D, /std3D_wasmHdTexture\(picture, bWide, jkGuiHd_IsMots\(\)\)/);
 });
 
+test("the box's hint credits each game's pictures' makers", () => {
+    const uni = readFileSync(new URL('../../../resource/ui/openjkdf2.uni', import.meta.url), 'latin1');
+    const display = readFileSync(new URL('../../../src/Platform/SDL2/jkGUIDisplay.c', import.meta.url), 'utf8');
+    const str = key => (new RegExp('^ *"' + key + '" +0 "([^"]*)"', 'm').exec(uni) || [])[1];
+    assert.match(str('GUIEXT_EN_HD_MENUS_HINT'), /JKLE_Cougar/);
+    assert.match(str('GUIEXT_EN_HD_MENUS_HINT_MOTS'), /Shimstock.*JKLE_Cougar/);
+    assert.ok(str('GUIEXT_EN_HD_MENUS_HINT_MOTS').length <= 74, 'no longer than the longest hint before it');
+    const count = +/^MSGS (\d+)/m.exec(uni)[1];
+    assert.equal(count, uni.split('\n').filter(l => /^ *"[^"]+" +\d+ +"/.test(l)).length, 'MSGS counts every string');
+    assert.equal((display.match(/jkGuiHd_IsMots\(\) \? "GUIEXT_EN_HD_MENUS_HINT_MOTS" : "GUIEXT_EN_HD_MENUS_HINT"/g) || []).length, 2);
+});
+
 // ---- The textures (std3D_wasmHdTexture)
 
 const hdTextureBody = cut(std3D, 'EM_JS(int, std3D_wasmHdTexture, (int picture, int bWide, int bMots), {', '\n});').split('{').slice(1).join('{');

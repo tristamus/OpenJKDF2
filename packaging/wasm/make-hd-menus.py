@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Makes the HD menu pictures (Setup > Display > Advanced > HD Menus and Backgrounds), which the
-# game fetches from beside the page when the box is ticked, from a game's "Hi-Res Backgrounds" zip
-# (both provided by JKLE_Cougar): "Jedi Knight Hi-Res Backgrounds" for Jedi Knight, "MotS Hi-Res
-# Backgrounds" for Mysteries of the Sith. Each has a "4 to 3" and a "2.39 to 1" folder with the
+# game fetches from beside the page when the box is ticked, from a game's "Hi-Res Backgrounds" zip:
+# "Jedi Knight Hi-Res Backgrounds" (provided by JKLE_Cougar) for Jedi Knight, "MotS Hi-Res
+# Backgrounds" (Shimstock's, based on JKLE_Cougar's) for Mysteries of the Sith. Each has a "4 to 3" and a "2.39 to 1" folder with the
 # 11 PNGs below, named like the game's ui/bm/bk*.bm (no bkDialog; the MotS zip's extra
 # 2.39 to 1/bkEsc1.png, a redrawn bkEsc, and its sft/ folder, HD menu fonts, aren't used). Needs
 # Python 3 with Pillow (WebP) and numpy.
