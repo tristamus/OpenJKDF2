@@ -235,17 +235,23 @@ void sithDSSThing_UpdateState(SithThing *pThing, int toID, int outstream)
             NETMSG_PUSHS32(pThing->weaponParams.flags);
             break;
         case SITH_THING_ITEM:
+        {
             NETMSG_PUSHS32(pThing->itemParams.flags);
             if (pThing->itemParams.flags & SITH_ITEM_BACKPACK)
             {
-                NETMSG_PUSHS16(pThing->itemParams.numBins);
-                for (int i = 0; i < pThing->itemParams.numBins; i++)
+                const int capacity = (int)(sizeof(pThing->itemParams.contents) / sizeof(pThing->itemParams.contents[0]));
+                int numBins = pThing->itemParams.numBins;
+                if (numBins < 0) numBins = 0;
+                if (numBins > capacity) numBins = capacity;
+                NETMSG_PUSHS16(numBins);
+                for (int i = 0; i < numBins; i++)
                 {
                     NETMSG_PUSHS16(pThing->itemParams.contents[i].binIdx);
                     NETMSG_PUSHF32(pThing->itemParams.contents[i].value);
                 }
             }
             break;
+        }
         default:
             break;
     }
@@ -352,23 +358,26 @@ int sithDSSThing_ProcessStateUpdate(SithMessage *pMsg)
             pThing->weaponParams.flags = NETMSG_POPS32();
             break;
         case SITH_THING_ITEM:
-            pThing->itemParams.flags = NETMSG_POPS32();
-            if (pThing->itemParams.flags & SITH_ITEM_BACKPACK)
+        {
+            const uint32_t itemFlags = NETMSG_POPS32();
+            if (itemFlags & SITH_ITEM_BACKPACK)
             {
-                // Added: the count comes from the network, so check it before filling
-                // the array. Ported from OpenJKDF2-MotS-Fixes by Andrei Kiralv/Darkahn and
-                // Coda Lilitari.
+                // Added: the count comes from the network, so check it before changing
+                // backpack state or filling the array. Ported from OpenJKDF2-MotS-Fixes by
+                // Andrei Kiralv/Darkahn and Coda Lilitari.
                 int numBins = NETMSG_POPS16();
                 if (numBins < 0 || numBins > (int)(sizeof(pThing->itemParams.contents) / sizeof(pThing->itemParams.contents[0])))
                     return 0;
                 pThing->itemParams.numBins = numBins;
-                for (int i = 0; i < pThing->itemParams.numBins; i++)
+                for (int i = 0; i < numBins; i++)
                 {
                     pThing->itemParams.contents[i].binIdx = NETMSG_POPS16();
                     pThing->itemParams.contents[i].value = NETMSG_POPF32();
                 }
             }
+            pThing->itemParams.flags = itemFlags;
             break;
+        }
         default:
             break;
     }
@@ -1260,12 +1269,27 @@ int sithDSSThing_ProcessFullDescription(SithMessage *pMsg)
 
     thing = &sithWorld_g_pCurrentWorld->aThings[idx];
     sithThing_Reset(thing);
-    v8 = NETMSG_POPS16();
+    v8 = (uint16_t)NETMSG_POPS16();
 
-    if ( v8 >= sithWorld_g_pCurrentWorld->numThingTemplates )
+    SithThing* pTemplate = NULL;
+    // Added: Fix MotS restart/spectator crash caused by 0x8000 static-world template indices
+    if (v8 == 0)
+    {
+        if (sithWorld_g_pCurrentWorld->numThingTemplates > 0)
+            pTemplate = &sithWorld_g_pCurrentWorld->aThingTemplates[0];
+    }
+    else
+    {
+        pTemplate = sithTemplate_GetTemplateByIndex(v8);
+    }
+
+    if (!pTemplate)
+    {
+        stdPlatform_Printf("RESTORE ERROR: Could not resolve template %u for thing %d\n", (unsigned int)v8, idx);
         return 0;
+    }
 
-    sithThing_SetThingBasedOn(thing, &sithWorld_g_pCurrentWorld->aThingTemplates[v8]);
+    sithThing_SetThingBasedOn(thing, pTemplate);
 
     thing->signature = NETMSG_POPS32();
     thing->guid = NETMSG_POPS32();
@@ -1399,7 +1423,7 @@ int sithDSSThing_ProcessFullDescription(SithMessage *pMsg)
         else if (!thing->trackParams.sizeFrames && thing->trackParams.loadedFrames < 0) {
             stdPlatform_Printf("OpenJKDF2: Serialized thing has underflowed trackParams.loadedFrames 0x%x, size 0x%x, recovering?\n", thing->trackParams.loadedFrames, thing->trackParams.sizeFrames);
 #ifdef SITH_DEBUG_STRUCT_NAMES
-            stdPlatform_Printf("OpenJKDF2: Template ID %x, %s\n", v8, sithWorld_g_pCurrentWorld->aThingTemplates[v8].aName);
+            stdPlatform_Printf("OpenJKDF2: Template ID %x, %s\n", v8, pTemplate->aName);
 #endif
             thing->trackParams.loadedFrames = thing->trackParams.sizeFrames;
         }
@@ -1645,9 +1669,9 @@ void sithDSSThing_Take(SithThing *pItem, SithThing *pThing, int outstream)
     }
     pActor2 = sithThing_GetGuidThing(sithComm_netMsgTmp.pktData[1]);
     // Fixed: MoTS item cogs call TakeItem(item, -1), so there's no actor. JKM.EXE hands
-    // the host's own take to ProcessTake, which has no actor check; requiring one here
-    // meant other players never heard that the host took an item and kept seeing it.
-    if ( pItemThing2 && (pActor2 || Main_bMotsCompat) )
+    // the host's own take to ProcessTake, which honors this sentinel; require actorId == -1
+    // so stale/destroyed actor GUIDs cannot falsely trigger a host take.
+    if ( pItemThing2 && (pActor2 || (Main_bMotsCompat && actorId == -1)) )
     {
         if ( sithComm_netMsgTmp.netMsg.cogMsgId != DSS_TAKEITEM1 )
         {

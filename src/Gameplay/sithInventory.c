@@ -1054,7 +1054,8 @@ void sithInventory_PickupBackpack(SithThing *pPlayerThing, SithThing *pBackpackT
     SITH_ASSERTREL(pBackpackThing->type == SITH_THING_ITEM);
     SITH_ASSERTREL((pBackpackThing->itemParams.flags & SITH_ITEM_BACKPACK));
 
-    for (int i = 0; i < pBackpackThing->itemParams.numBins; i++)
+    const int numBins = sithInventory_GetNumBackpackItems(pBackpackThing);
+    for (int i = 0; i < numBins; i++)
     {
         SithBackpackItem* item = &pBackpackThing->itemParams.contents[i];
 
@@ -1077,7 +1078,7 @@ int sithInventory_GetBackpackItemID(SithThing *pBackpackThing, signed int itemNu
     SITH_ASSERTREL(pBackpackThing->type == SITH_THING_ITEM);
     SITH_ASSERTREL((pBackpackThing->itemParams.flags & SITH_ITEM_BACKPACK));
 
-    if ( itemNum < 0 || itemNum >= pBackpackThing->itemParams.numBins ) // Added: negative check
+    if ( itemNum < 0 || itemNum >= sithInventory_GetNumBackpackItems(pBackpackThing) ) // Added: negative check
         return -1;
     else
         return pBackpackThing->itemParams.contents[itemNum].binIdx;
@@ -1089,7 +1090,7 @@ flex_t sithInventory_GetBackpackItemValue(SithThing *pBackpackThing, signed int 
     SITH_ASSERTREL(pBackpackThing->type == SITH_THING_ITEM);
     SITH_ASSERTREL((pBackpackThing->itemParams.flags & SITH_ITEM_BACKPACK));
 
-    if ( itemNum < 0 || itemNum >= pBackpackThing->itemParams.numBins ) // Added: negative check
+    if ( itemNum < 0 || itemNum >= sithInventory_GetNumBackpackItems(pBackpackThing) ) // Added: negative check
         return -1.0;
     else
         return pBackpackThing->itemParams.contents[itemNum].value;
@@ -1101,6 +1102,11 @@ int sithInventory_GetNumBackpackItems(SithThing *pBackpackThing)
     SITH_ASSERTREL(pBackpackThing->type == SITH_THING_ITEM);
     SITH_ASSERTREL((pBackpackThing->itemParams.flags & SITH_ITEM_BACKPACK));
 
+    const int capacity = (int)(sizeof(pBackpackThing->itemParams.contents) / sizeof(pBackpackThing->itemParams.contents[0]));
+    if (pBackpackThing->itemParams.numBins < 0)
+        return 0;
+    if (pBackpackThing->itemParams.numBins > capacity)
+        return capacity;
     return pBackpackThing->itemParams.numBins;
 }
 
@@ -1156,9 +1162,9 @@ int sithInventory_HandleInvSkillKeys(SithThing *player, flex_t deltaSecs)
 
     if ( (player->actorParams.flags & SITH_AF_CONTROLSDISABLED) != 0 )
     {
-        v2 = &sithInventory_powerKeybinds[0];
-        do
+        for (int i = 0; i < SITHINVENTORY_NUM_HOTKEYS; i++)
         {
+            v2 = &sithInventory_powerKeybinds[i];
             if ( v2->enabled == 1 )
                 v3 = v2->binding;
             else
@@ -1177,9 +1183,7 @@ int sithInventory_HandleInvSkillKeys(SithThing *player, flex_t deltaSecs)
                         sithCog_SendMessage(v4, SITH_MESSAGE_DEACTIVATED, SENDERTYPE_0, v3, SENDERTYPE_THING, v1->idx, SENDERTYPE_0);
                 }
             }
-            v2++;
         }
-        while ( (intptr_t)v2 < (intptr_t)&sithInventory_powerKeybinds[SITHINVENTORY_NUM_HOTKEYS] );
         if ( sithInventory_g_bSendDeactivateMessage == 1 )
         {
             sithInventory_g_bSendDeactivateMessage = 0;
@@ -1326,10 +1330,11 @@ int sithInventory_HandleInvSkillKeys(SithThing *player, flex_t deltaSecs)
             }
         }
 
-        v40 = 0;
-        v20 = &sithInventory_powerKeybinds[0];
-        do
+        // Indexed bounds avoid the old decompiler artifact (`&powerKeybinds[N].idk`)
+        // that executed an extra iteration and polled INPUT_FUNC_USELASTSELECTED.
+        for (v40 = 0; v40 < SITHINVENTORY_NUM_HOTKEYS; v40++)
         {
+            v20 = &sithInventory_powerKeybinds[v40];
             if ( v20->enabled == 1 )
             {
                 int v21 = sithControl_GetKey(v40 + INPUT_FUNC_ACTIVATE0, &keyRead) == 0;
@@ -1390,15 +1395,15 @@ int sithInventory_HandleInvSkillKeys(SithThing *player, flex_t deltaSecs)
                         sithInventory_8339EC = 1;
                         if ( (v25 & 8) != 0 )
                         {
-                            if (!sithThing_MotsTick(11, 0, (flex_t)v23)) goto skip_cog; // FLEXTODO
+                            if (!sithThing_MotsTick(11, 0, (flex_t)v23)) continue; // FLEXTODO
                             sithInventory_SelectPower(v1, v23);
-                            if (!sithThing_MotsTick(13, 1, (flex_t)v23)) goto skip_cog; // FLEXTODO
+                            if (!sithThing_MotsTick(13, 1, (flex_t)v23)) continue; // FLEXTODO
                         }
                         else if ( (v25 & 2) != 0 )
                         {
-                            if (!sithThing_MotsTick(10, 0, (flex_t)v23)) goto skip_cog; // FLEXTODO
+                            if (!sithThing_MotsTick(10, 0, (flex_t)v23)) continue; // FLEXTODO
                             sithInventory_SelectItem(v1, v23);
-                            if (!sithThing_MotsTick(12, 1, (flex_t)v23)) goto skip_cog; // FLEXTODO
+                            if (!sithThing_MotsTick(12, 1, (flex_t)v23)) continue; // FLEXTODO
                         }
 
                         if ( sithTime_g_secGameTime >= (flex_d_t)v1->actorParams.pPlayer->aItems[v23].binWait && v23 >= 0 )
@@ -1430,11 +1435,7 @@ int sithInventory_HandleInvSkillKeys(SithThing *player, flex_t deltaSecs)
                     }
                 }
             }
-skip_cog:
-            v20++;
-            ++v40;
         }
-        while ( (intptr_t)v20 < (intptr_t)&sithInventory_powerKeybinds[SITHINVENTORY_NUM_HOTKEYS].idk );
 
         sithControl_GetKey(INPUT_FUNC_NEXTINV, &keyRead);
         while (keyRead--)
@@ -1584,16 +1585,18 @@ int sithInventory_KeybindInit()
     int v0; // ebx
 
     v0 = 0;
-    for (int i = 0; i < SITHINVENTORY_NUM_HOTKEYS; i++)
+    for (int i = 0; i < SITHINVENTORY_NUM_POWERKEYBINDS; i++)
     {
         sithInventory_powerKeybinds[i].enabled = 0;
+        sithInventory_powerKeybinds[i].binding = 0;
+        sithInventory_powerKeybinds[i].idk = 0;
     }
 
     for (int i = 0; i < SITHBIN_NUMBINS; i++)
     {
         if ( (sithInventory_g_aTypes[i].flags & 0x100) != 0 )
         {
-            sithControl_RegisterKeyFunction(v0 + 42);
+            sithControl_RegisterKeyFunction(v0 + INPUT_FUNC_ACTIVATE0);
             sithInventory_powerKeybinds[v0].enabled = 1;
             sithInventory_powerKeybinds[v0].binding = i;
             sithInventory_powerKeybinds[v0].idk = 0;

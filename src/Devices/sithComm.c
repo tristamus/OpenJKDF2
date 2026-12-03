@@ -26,7 +26,7 @@ int sithComm_Startup()
 {
     if (sithMessage_bSturtup)
         return 0;
-    _memset(sithMessage_aTypeFuncs, 0, sizeof(cogMsg_Handler) * 65);  // TODO define
+    _memset(sithMessage_aTypeFuncs, 0, sizeof(cogMsg_Handler) * SITH_NUM_DSS_HANDLERS);
     _memset(sithComm_aMsgPairs, 0, sizeof(sithCogMsg_Pair) * 0x80); // TODO define
     sithComm_dword_847E84 = 0;
     sithComm_msgId = 1;
@@ -116,7 +116,8 @@ static int sithComm_EnsureMsgTmpBuf(void)
 
 void sithMessage_RegisterFunction(int type, cogMsg_Handler pFunc)
 {
-    sithMessage_aTypeFuncs[type] = pFunc;
+    if (type >= 0 && type < SITH_NUM_DSS_HANDLERS)
+        sithMessage_aTypeFuncs[type] = pFunc;
 }
 
 // MOTS altered
@@ -317,7 +318,8 @@ LABEL_22:
                     if ( stdComm_WSRelay_HoldForTimeline(&sithComm_netMsgTmp) )
                         goto LABEL_25;
 #endif
-                    if ( v2 < (unsigned int)DSS_MAX )
+                    // sithMessage_aTypeFuncs has SITH_NUM_DSS_HANDLERS (65) entries, one fewer than DSS_MAX
+                    if ( v2 < 65u )
                     {
                         if ( sithMessage_aTypeFuncs[v2] )
                         {
@@ -427,7 +429,7 @@ int sithMessage_Process(SithMessage *pMessage)
 
     int msgId = pMessage->netMsg.cogMsgId;
 
-    if ( (signed int)(uint16_t)msgId < 65 && sithMessage_aTypeFuncs[msgId])
+    if ( msgId >= 0 && msgId < 65 && sithMessage_aTypeFuncs[msgId])
         result = sithMessage_aTypeFuncs[msgId](pMessage);
     else
         result = 1;
