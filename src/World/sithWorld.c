@@ -122,7 +122,17 @@ int sithWorld_Startup()
 void sithWorld_Shutdown()
 {
     if ( sithWorld_g_pCurrentWorld )
+    {
+#ifdef NO_JK_MMAP
+        /* Normal close already releases the world. The shutdown fallback must
+         * also detach model and sound pages before the world address can be reused. */
+        if (sithWorld_g_pCurrentWorld->aModels)
+            sithModel_FreeWorldModels(sithWorld_g_pCurrentWorld);
+        if (sithWorld_g_pCurrentWorld->sounds)
+            sithSound_FreeWorldSounds(sithWorld_g_pCurrentWorld);
+#endif
         SITH_FREE(sithWorld_g_pCurrentWorld);
+    }
     if ( sithWorld_g_pStaticWorld ) {
         //SITH_FREE(sithWorld_g_pStaticWorld); // Added: Actually free everything
         sithWorld_FreeEntry(sithWorld_g_pStaticWorld); // Added: Actually free everything
@@ -925,7 +935,9 @@ void sithWorld_GetMemoryUsage(SithWorld *pWorld, int *aMemUsed, int *aCount)
     aCount[6] = pWorld->numSoundsLoaded;
     for (int i = 0; i < pWorld->numSoundsLoaded; i++)
     {
-        aMemUsed[6] += pWorld->sounds[i].bufferBytes + sizeof(sithSound);
+        sithSound *sound = sithSound_GetWorldSoundByIndex(pWorld, i);
+        if (sound)
+            aMemUsed[6] += sound->bufferBytes + sizeof(sithSound);
     }
     aCount[8] = pWorld->numCogScripts;
     for (int i = 0; i < pWorld->numCogScripts; i++)
@@ -940,7 +952,9 @@ void sithWorld_GetMemoryUsage(SithWorld *pWorld, int *aMemUsed, int *aCount)
     aCount[10] = pWorld->numModels;
     for (int i = 0; i < pWorld->numModels; i++)
     {
-        aMemUsed[10] += sithModel_GetModelMemUsage(&pWorld->aModels[i]);
+        rdModel3 *model = sithModel_GetWorldModelByIndex(pWorld, i);
+        if (model)
+            aMemUsed[10] += sithModel_GetModelMemUsage(model);
     }
     aCount[11] = pWorld->numKeyframes;
     for (int i = 0; i < pWorld->numKeyframes; i++)
