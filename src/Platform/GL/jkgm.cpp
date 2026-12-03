@@ -654,20 +654,29 @@ void jkgm_populate_shortcuts(tVBuffer *vbuf, rdDDrawSurface *texture, rdMaterial
 
     texture->cache_entry = NULL;
 
-    // Added: the checksum reads every pixel of the texture, so it's only
-    // worked out when the name has no entry. The browser build matches by
-    // name only.
-    if (jkgm_cache.find(cache_key) != jkgm_cache.end()) {
-        texture->skip_jkgm = 0;
+#ifdef ARCH_WASM
+    // Added: the checksum reads every pixel of the texture, so the browser
+    // build matches by name only.
+    auto path_it = jkgm_cache.find(cache_key);
+    if (path_it != jkgm_cache.end()) {
+        texture->cache_entry = &path_it->second;
     }
-#ifndef ARCH_WASM
-    else if (jkgm_cache_hash.find(jkgm_get_tex_hash(vbuf, texture, material, is_alpha_tex)) != jkgm_cache_hash.end()) {
-        texture->skip_jkgm = 0;
+#else
+    // Original texture signature takes precedence over path/cel metadata so JK
+    // and MotS textures that share a filename select distinct replacements, and
+    // find() avoids inserting a blank entry into jkgm_cache on hash matches.
+    auto hash_it = jkgm_cache_hash.find(jkgm_get_tex_hash(vbuf, texture, material, is_alpha_tex));
+    if (hash_it != jkgm_cache_hash.end()) {
+        texture->cache_entry = &hash_it->second;
+    }
+    else {
+        auto path_it = jkgm_cache.find(cache_key);
+        if (path_it != jkgm_cache.end()) {
+            texture->cache_entry = &path_it->second;
+        }
     }
 #endif
-    else {
-        texture->skip_jkgm = 1;
-    }
+    texture->skip_jkgm = (texture->cache_entry == NULL);
 
     // Also preload non-PNG textures
     if (texture->skip_jkgm) {
@@ -679,8 +688,6 @@ void jkgm_populate_shortcuts(tVBuffer *vbuf, rdDDrawSurface *texture, rdMaterial
         }
         return;
     }
-
-    texture->cache_entry = &jkgm_cache[cache_key];
 
     rdTexture *pRdTexture = &material->textures[cel];
     //pRdTexture->has_jkgm_override = 1;

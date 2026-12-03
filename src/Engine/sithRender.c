@@ -301,6 +301,71 @@ int sithRender_Open()
     return 1;
 }
 
+#ifdef JKM_LIGHTING
+typedef struct sithRender_MeshLightBinding
+{
+    rdMesh* pMesh;
+    flex_t* pMono;
+    flex_t* pRed;
+    flex_t* pGreen;
+    flex_t* pBlue;
+} sithRender_MeshLightBinding;
+
+typedef struct SithRenderArchBuffer
+{
+    struct SithRenderArchBuffer* next;
+    size_t capacity;
+    int inUse;
+    sithRender_MeshLightBinding bindings[];
+} SithRenderArchBuffer;
+
+static SithRenderArchBuffer* sithRender_archBuffers = NULL;
+
+static SithRenderArchBuffer* sithRender_AcquireArchBuffer(size_t count)
+{
+    SithRenderArchBuffer** grow = NULL;
+    for (SithRenderArchBuffer** slot = &sithRender_archBuffers; *slot; slot = &(*slot)->next) {
+        SithRenderArchBuffer* buffer = *slot;
+        if (buffer->inUse) continue;
+        if (buffer->capacity >= count) {
+            buffer->inUse = 1;
+            return buffer;
+        }
+        grow = slot;
+    }
+    if (count > (SIZE_MAX - sizeof(SithRenderArchBuffer)) / sizeof(sithRender_MeshLightBinding)) return NULL;
+    /* HostServices.alloc accepts uint32_t bytes, even on a 64-bit host. */
+    if (count > (UINT32_MAX - sizeof(SithRenderArchBuffer)) / sizeof(sithRender_MeshLightBinding)) return NULL;
+    SithRenderArchBuffer* buffer = (SithRenderArchBuffer*)SITH_ALLOC(
+        sizeof(*buffer) + count * sizeof(buffer->bindings[0]));
+    if (!buffer) return NULL;
+    buffer->capacity = count;
+    buffer->inUse = 1;
+    if (grow) {
+        SithRenderArchBuffer* old = *grow;
+        buffer->next = old->next;
+        *grow = buffer;
+        SITH_FREE(old);
+    }
+    else {
+        buffer->next = sithRender_archBuffers;
+        sithRender_archBuffers = buffer;
+    }
+    return buffer;
+}
+
+static void sithRender_FreeArchLightingBuffers(void)
+{
+    for (SithRenderArchBuffer** slot = &sithRender_archBuffers; *slot;) {
+        SithRenderArchBuffer* buffer = *slot;
+        /* A nested callback must not invalidate an enclosing draw's snapshot. */
+        if (buffer->inUse) { slot = &buffer->next; continue; }
+        *slot = buffer->next;
+        SITH_FREE(buffer);
+    }
+}
+#endif
+
 void sithRender_Close()
 {
     // Added: Light debug
@@ -314,11 +379,16 @@ void sithRender_Close()
         SITH_FREE(sithRender_aVertDynamicRGB);
     sithRender_aVertDynamicRGB = NULL;
     sithRender_numVertDynamicRGB = 0;
+#ifdef JKM_LIGHTING
+    sithRender_FreeArchLightingBuffers();
+#endif
 }
 
 void sithRender_Shutdown()
 {
-    ;
+#ifdef JKM_LIGHTING
+    sithRender_FreeArchLightingBuffers();
+#endif
 }
 
 void sithRender_SetRenderFlags(int flags)
@@ -1767,20 +1837,6 @@ rdClipFrustum sithRender_absoluteMaxFrustum = {
 // scratch leaked and the base was later freed twice. It also used the ARCH data
 // without checking it fits the model. Ported from OpenJKDF2-MotS-Fixes by Andrei
 // Kiralv/Darkahn and Coda Lilitari.
-typedef struct sithRender_MeshLightBinding
-{
-    rdMesh* pMesh;
-    flex_t* pMono;
-    flex_t* pRed;
-    flex_t* pGreen;
-    flex_t* pBlue;
-} sithRender_MeshLightBinding;
-
-static sithRender_MeshLightBinding* sithRender_aMeshLightBindings = NULL;
-static size_t sithRender_numMeshLightBindingsAlloc = 0;
-static flex_t* sithRender_aZeroLights = NULL; // Added: an all-zero base light, read only
-static int sithRender_numZeroLights = 0;
-
 static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
 {
     if (pThing->renderData.type != RD_THING_MODEL3)
@@ -1793,6 +1849,8 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
     size_t numMeshes = 0;
     for (uint32_t k = 0; k < pModel->numGeos; k++) {
         if (pModel->aGeos[k].numMeshes && !pModel->aGeos[k].aMeshes)
+            return 0;
+        if (pModel->aGeos[k].numMeshes > SIZE_MAX / sizeof(sithRender_MeshLightBinding) - numMeshes)
             return 0;
         numMeshes += pModel->aGeos[k].numMeshes;
     }
@@ -1831,36 +1889,18 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
     // JK mode only: MotS levels keep JKM.EXE's mono unless their render flags ask for color.
     int bForcedRGB = 0;
     if (!bRGB && pArch && !Main_bMotsCompat && LIKELY(rdroid_curAcceleration)) {
-        // In colour mode each channel is the ARCH colour plus the mesh's lit slot, and that slot starts
-        // from the mesh's own base light (rdLight_CalcVertexIntensities), which for these models is the
-        // mono copy of the same light: it would be counted twice. The base is bound to zeros for this
-        // draw, so the slot carries only the dynamic lights.
-        int maxVertices = 0;
-        for (uint32_t k = 0; k < pModel->numGeos; k++) {
-            for (uint32_t j = 0; j < pModel->aGeos[k].numMeshes; j++) {
-                if (pModel->aGeos[k].aMeshes[j].numVertices > maxVertices)
-                    maxVertices = pModel->aGeos[k].aMeshes[j].numVertices;
-            }
-        }
-        if (maxVertices > sithRender_numZeroLights) {
-            flex_t* pNew = (flex_t*)SITH_REALLOC(sithRender_aZeroLights, maxVertices * sizeof(flex_t));
-            if (!pNew)
-                return sithRender_RenderThing(pThing);
-            memset(pNew, 0, maxVertices * sizeof(flex_t));
-            sithRender_aZeroLights = pNew;
-            sithRender_numZeroLights = maxVertices;
-        }
-        rdSetVertexColorMode(1);
         bRGB = 1;
         bForcedRGB = 1;
     }
 
-    if (numMeshes > sithRender_numMeshLightBindingsAlloc) {
-        sithRender_MeshLightBinding* pNew = (sithRender_MeshLightBinding*)SITH_REALLOC(sithRender_aMeshLightBindings, numMeshes * sizeof(sithRender_MeshLightBinding));
-        if (!pNew)
-            return 0;
-        sithRender_aMeshLightBindings = pNew;
-        sithRender_numMeshLightBindingsAlloc = numMeshes;
+    sithRender_MeshLightBinding local[32];
+    sithRender_MeshLightBinding* saved = local;
+    SithRenderArchBuffer* overflow = NULL;
+    if (numMeshes > sizeof(local) / sizeof(local[0])) {
+        overflow = sithRender_AcquireArchBuffer(numMeshes);
+        if (!overflow)
+            return 0; /* Fail before changing vertex color mode or any model binding. */
+        saved = overflow->bindings;
     }
 
     size_t slot = 0;
@@ -1868,12 +1908,10 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
         rdGeoset* pGeoset = &pModel->aGeos[k];
         for (uint32_t j = 0; j < pGeoset->numMeshes; j++) {
             rdMesh* pMesh = &pGeoset->aMeshes[j];
-            sithRender_MeshLightBinding* pSaved = &sithRender_aMeshLightBindings[slot++];
-            pSaved->pMesh = pMesh;
-            pSaved->pMono = pMesh->vertices_i;
-            pSaved->pRed = pMesh->paRedIntensities;
-            pSaved->pGreen = pMesh->paGreenIntensities;
-            pSaved->pBlue = pMesh->paBlueIntensities;
+            saved[slot++] = (sithRender_MeshLightBinding){
+                pMesh, pMesh->vertices_i,
+                pMesh->paRedIntensities, pMesh->paGreenIntensities, pMesh->paBlueIntensities
+            };
 
             if (!bRGB) {
                 pMesh->vertices_i = pArch->aMeshes[j].aMono;
@@ -1883,10 +1921,13 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
                 pMesh->paGreenIntensities = pArch ? pArch->aMeshes[j].aGreen : pMesh->vertices_i;
                 pMesh->paBlueIntensities = pArch ? pArch->aMeshes[j].aBlue : pMesh->vertices_i;
                 if (bForcedRGB)
-                    pMesh->vertices_i = sithRender_aZeroLights;
+                    pMesh->vertices_i = NULL;
             }
         }
     }
+
+    if (bForcedRGB)
+        rdSetVertexColorMode(1);
 
     int result = sithRender_RenderThing(pThing);
 
@@ -1894,12 +1935,14 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
         rdSetVertexColorMode(0);
 
     for (size_t j = 0; j < slot; j++) {
-        sithRender_MeshLightBinding* pSaved = &sithRender_aMeshLightBindings[j];
+        sithRender_MeshLightBinding* pSaved = &saved[j];
         pSaved->pMesh->vertices_i = pSaved->pMono;
         pSaved->pMesh->paRedIntensities = pSaved->pRed;
         pSaved->pMesh->paGreenIntensities = pSaved->pGreen;
         pSaved->pMesh->paBlueIntensities = pSaved->pBlue;
     }
+    if (overflow)
+        overflow->inUse = 0;
     return result;
 }
 #endif
@@ -1988,6 +2031,9 @@ void sithRender_RenderSectors()
         }
         else if (bGlowWorldRGB) { // Added
             rdSetVertexColorMode(1);
+        }
+        else {
+            rdSetVertexColorMode(0);
         }
     }
     else

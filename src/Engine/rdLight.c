@@ -103,7 +103,7 @@ flex_t rdLight_CalcVertexIntensities(rdLight **apLights, rdVector3 *aLightPos,
     vertexIter = aVertices;
     for (j = 0; j < numVertices; j++)
     {
-        *outLights = *idkIter;
+        *outLights = idkIter ? *idkIter : 0.0;
         meshLightIter = apLights;
         for (i = 0; i < numLights; i++)
         {
@@ -124,7 +124,7 @@ flex_t rdLight_CalcVertexIntensities(rdLight **apLights, rdVector3 *aLightPos,
 
         ++vertexIter;
         ++outLights;
-        ++idkIter;
+        if (idkIter) ++idkIter;
         ++vertexNormals;
     }
     return 0.0;
@@ -154,7 +154,7 @@ flex_t rdLight_CalcVertexIntensities(rdLight **apLights, rdVector3 *aLightPos,
         vertexIter = aVertices;
         for (j = 0; j < numVertices; j++)
         {
-            *outLights = *idkIter;
+            *outLights = idkIter ? *idkIter : 0.0;
             meshLightIter = apLights;
             for (i = 0; i < numLights; i++)
             {
@@ -175,7 +175,7 @@ flex_t rdLight_CalcVertexIntensities(rdLight **apLights, rdVector3 *aLightPos,
 
             ++vertexIter;
             ++outLights;
-            ++idkIter;
+            if (idkIter) ++idkIter;
             ++vertexNormals;
         }
         return 0.0;
@@ -202,8 +202,9 @@ flex_t rdLight_CalcVertexIntensities(rdLight **apLights, rdVector3 *aLightPos,
     for (int vertIdx = 0; vertIdx < numVertices; vertIdx++)
     {
         // Fixed: start each vertex from its own light, as JKM.EXE does (0x450814).
-        // Fix ported from OpenJKDF2-MotS-Fixes by Andrei Kiralv/Darkahn and Coda Lilitari.
-        *outLights = *aVertexColors++;
+        // RGB draws add their static channels after this calculation; a null base
+        // requests dynamic-only scratch lighting.
+        *outLights = aVertexColors ? *aVertexColors++ : 0.0;
 
         meshLightIter = apLights;
         aVertexNormal = aLightPos;
