@@ -21,6 +21,7 @@
 #include "Main/jkGame.h"
 #include "General/stdPalEffects.h"
 #include "General/stdString.h"
+#include "Gameplay/jkRoleplay.h"
 #include "General/stdFnames.h"
 #include "General/stdMath.h"
 #include "Dss/sithDSSThing.h"
@@ -375,6 +376,7 @@ void sithPlayer_KillPlayer(SithThing *pPlayerThing)
     SithPlayer *v1; // edi
     char v4[128]; // [esp+8h] [ebp-80h] BYREF
 
+    jkRoleplay_OnPlayerDeath(pPlayerThing);
     v1 = pPlayerThing->actorParams.pPlayer;
 
     if ( pPlayerThing == sithPlayer_g_pLocalPlayerThing)
@@ -404,6 +406,7 @@ void sithPlayer_PlayerKilledAction(SithThing *pPlayerThing, SithThing *pSrcThing
 {
     SithPlayer *v5; // edi
 
+    jkRoleplay_OnPlayerDeath(pPlayerThing);
     v5 = pPlayerThing->actorParams.pPlayer;
     pPlayerThing->physicsParams.flags &= ~(SITH_PF_800|SITH_PF_100);
     pPlayerThing->physicsParams.flags |= SITH_PF_ALIGNSURFACE|SITH_PF_USEGRAVITY;
@@ -503,6 +506,7 @@ void sithPlayer_NewPlayer(SithThing *pPlayer)
 
     SITH_ASSERTREL(pPlayer); // Added: ported J3D assert
 
+    jkRoleplay_OnPlayerRespawn(pPlayer);
 #ifdef PLATFORM_WSRELAY
     sithDuel_Respawn(pPlayer);
 #endif

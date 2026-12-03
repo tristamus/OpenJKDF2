@@ -39,6 +39,7 @@
 #include "World/jkPlayer.h"
 #include "Cog/sithCog.h"
 #include "Devices/sithComm.h"
+#include "Gameplay/jkRoleplay.h"
 #include "stdPlatform.h"
 #include "jk.h"
 
@@ -473,6 +474,7 @@ int sithUpdate()
         //sithAI_AIList();
         
         sithConsole_Flush();
+        jkRoleplay_Tick(sithTime_g_frameTimeFlex);
         sithMulti_Update(sithTime_g_frameTime);
 #ifdef PLATFORM_WSRELAY
         // Added: Hit what you see: where this game's player ended the frame,

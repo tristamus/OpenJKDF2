@@ -20,6 +20,7 @@
 #include "World/sithWeapon.h"
 #include "Main/Main.h"
 #include "Dw/dwCog.h"
+#include "Gameplay/jkRoleplay.h"
 #include "jk.h"
 #include "Engine/sithInterp.h"
 
@@ -48,6 +49,11 @@ void sithPlayerActions_Activate(SithThing *thing)
     if ( !sithNet_isMulti || lastDoorOpenTime + 250 <= sithTime_g_clockTime )
     {
         lastDoorOpenTime = sithTime_g_clockTime;
+
+        /* Roleplay Mod: if already in a locked pose (sit/sleep/etc.), Activate stands up cleanly */
+        if ( jkRoleplay_PreActivate(thing) )
+            return;
+
         _memcpy(&out, &thing->orient, sizeof(out));
         rdVector_Copy3(&thingPos, &thing->position);
         if ( thing->type == SITH_THING_ACTOR || thing->type == SITH_THING_PLAYER )
@@ -58,6 +64,14 @@ void sithPlayerActions_Activate(SithThing *thing)
         v4 = sithCollision_FindSectorInRadius(thing->sector, &thing->position, &thingPos, 0.0);
         if ( v4 )
         {
+            int rpHandledByCog = 0;
+            SithThing* rpBestThing = NULL;
+            rdVector3 rpBestThingPos;
+            SithSurface* rpBestSurf = NULL;
+            rdVector3 rpBestSurfPos;
+            rdVector_Zero3(&rpBestThingPos);
+            rdVector_Zero3(&rpBestSurfPos);
+
             v5 = sithPuppet_PlayMode(thing, SITH_ANIM_ACTIVATE, 0);
             if ( sithMessage_g_outputstream && v5 >= 0 )
                 sithDSSThing_PlayKeyMode(thing, SITH_ANIM_ACTIVATE, thing->renderData.puppet->aTracks[v5].field_130, -1, 255);
@@ -77,6 +91,12 @@ void sithPlayerActions_Activate(SithThing *thing)
                         sithCollision_DecreaseStackLevel();
                         return;
                     }
+                    if (!rpBestSurf && searchResult->surface && searchResult->surface->surfaceInfo.face.normal.z > 0.92f)
+                    {
+                        rpBestSurf = searchResult->surface;
+                        rdVector_Copy3(&rpBestSurfPos, &thingPos);
+                        rdVector_ScaleAdd3Acc(&rpBestSurfPos, &out.lvec, searchResult->distance);
+                    }
                 }
                 else if ( (searchResult->type & SITHCOLLISION_THING) != 0 )
                 {
@@ -87,14 +107,47 @@ void sithPlayerActions_Activate(SithThing *thing)
                         jk_printf("OpenJKDF2: Debug thing %s\n", v7->aName);
 #endif
 #endif
+                    if ( v7 && jkRoleplay_IsDoorLocked(v7) )
+                    {
+                        sithCollision_DecreaseStackLevel();
+                        return;
+                    }
+                    if ( v7 && jkRoleplay_ShouldInterceptCapturedThing(v7) )
+                    {
+                        rpBestThing = v7;
+                        rdVector_Copy3(&rpBestThingPos, &thingPos);
+                        rdVector_ScaleAdd3Acc(&rpBestThingPos, &out.lvec, searchResult->distance);
+                        break;
+                    }
                     if ( v7->type != SITH_THING_ITEM && v7->type != SITH_THING_WEAPON && (v7->flags & SITH_TF_CAPTURED) != 0 )
                     {
                         sithCog_ThingSendMessage(searchResult->pThingCollided, thing, SITH_MESSAGE_ACTIVATE);
+                        rpHandledByCog = 1;
                         break;
+                    }
+                    if ( !rpBestThing && v7 && v7->type != SITH_THING_ITEM && v7->type != SITH_THING_WEAPON )
+                    {
+                        rpBestThing = v7;
+                        rdVector_Copy3(&rpBestThingPos, &thingPos);
+                        rdVector_ScaleAdd3Acc(&rpBestThingPos, &out.lvec, searchResult->distance);
                     }
                 }
             }
             sithCollision_DecreaseStackLevel();
+
+            if ( !rpHandledByCog )
+            {
+                jkRoleplay_TryActivateFallback(
+                    thing,
+                    rpBestThing,
+                    rpBestThing ? &rpBestThingPos : NULL,
+                    rpBestSurf,
+                    rpBestSurf ? &rpBestSurfPos : NULL,
+                    &thingPos,
+                    &out.lvec,
+                    v4
+                );
+            }
         }
     }
 }

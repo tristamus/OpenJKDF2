@@ -82,6 +82,7 @@ static int sithDuel_Command(stdDebugConsoleCmd *command, const char *args)
     commands++;
     return 1;
 }
+static int jkRoleplay_TrySlashChat(const char *line) { (void)line; return 0; }
 #endif
 
 #include "control-functions.inc"

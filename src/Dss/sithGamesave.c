@@ -16,6 +16,7 @@
 #include "World/sithSurface.h"
 #include "Gameplay/sithEvent.h"
 #include "Gameplay/sithTime.h"
+#include "Gameplay/jkRoleplay.h"
 #include "Engine/sithAnimClass.h"
 #include "General/sithStrTable.h"
 #include "General/stdPalEffects.h"
@@ -251,6 +252,7 @@ int sithGamesave_RestoreFile(char *fpath)
     {
         if ( !_strcmp(SrcStr, sithWorld_g_pCurrentWorld->map_jkl_fname) )
         {
+            jkRoleplay_OnLevelReset();
             sithWorld_ResetGeoresource(sithWorld_g_pCurrentWorld);
             goto LABEL_11;
         }
@@ -642,7 +644,9 @@ int sithGamesave_Process()
         else
             sithGamesave_SerializeInventoryOnly(4);
 #else
+        jkRoleplay_BeforeSave();
         sithGamesave_SaveCurrentWorld(4);
+        jkRoleplay_AfterSave();
 #endif
         if ( sithGamesave_func1 )
             sithGamesave_func1();

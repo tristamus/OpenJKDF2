@@ -26,6 +26,7 @@
 #include "Devices/sithConsole.h"
 #include "Dss/sithDSSThing.h"
 #include "General/stdMath.h"
+#include "Gameplay/jkRoleplay.h"
 #include "jk.h"
 #ifdef PLATFORM_WSRELAY
 #include "Platform/Networking/WSRelay/stdComm_WSRelay.h"
@@ -1268,6 +1269,8 @@ int sithWeapon_ProcessWeaponControls(SithThing *pThing, flex_t secDeltaTime)
             sithControl_GetKey(inputFunc, &readInput);
             if ( readInput && sithThing_MotsTick(7,0,inputFunc))
             {
+                if ( jkRoleplay_IsHolstered(pThing) )
+                    jkRoleplay_SetHolster(pThing, 0);
                 if (!Main_bMotsCompat) {
                     if ( sithWeapon_SelectWeapon(pThing, sithInventory_SelectWeaponFollowing(inputFunc - INPUT_FUNC_ACTIVATE), 0) )
                         break;
@@ -1317,6 +1320,8 @@ int sithWeapon_ProcessWeaponControls(SithThing *pThing, flex_t secDeltaTime)
             while (readInput--)
             {
                 if (sithThing_MotsTick(7,1,1.0)) {
+                    if ( jkRoleplay_IsHolstered(pThing) )
+                        jkRoleplay_SetHolster(pThing, 0);
                     sithWeapon_SelectNextWeapon(pThing);
                 }
             }
@@ -1325,12 +1330,30 @@ int sithWeapon_ProcessWeaponControls(SithThing *pThing, flex_t secDeltaTime)
             while (readInput--)
             {
                 if (sithThing_MotsTick(7,1,-1.0)) {
+                    if ( jkRoleplay_IsHolstered(pThing) )
+                        jkRoleplay_SetHolster(pThing, 0);
                     sithWeapon_SelectPreviousWeapon(pThing);
                 }
             }
 
             if ( sithWeapon_8BD024 != -1 )
                 return 0;
+
+            /* Roleplay Mod: block weapon firing while holstered or lying asleep;
+             * seated gunplay (JKRP_POSE_SIT / JKRP_POSE_SITGROUND) fires freely! */
+            if ( jkRoleplay_ShouldBlockWeaponFire(pThing) ) {
+                for (int rpFireIdx = 0; rpFireIdx < 2; ++rpFireIdx) {
+                    if (sithWeapon_a8BD030[rpFireIdx] == 1) {
+                        sithWeapon_a8BD030[rpFireIdx] = 0;
+                        int curWeap = sithInventory_GetCurrentWeapon(pThing);
+                        sithCog* weapCog = sithInventory_GetType(curWeap)->cog;
+                        if (weapCog) {
+                            sithCog_SendMessage(weapCog, SITH_MESSAGE_DEACTIVATED, SENDERTYPE_SYSTEM, rpFireIdx, SENDERTYPE_THING, pThing->idx, 0);
+                        }
+                    }
+                }
+                return 0;
+            }
 
             v18 = sithInventory_GetCurrentWeapon(pThing);
             v19 = sithInventory_GetType(v18);

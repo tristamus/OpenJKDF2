@@ -22,6 +22,7 @@ int sithConsole_Startup(int maxCmds)
         if ( v1 )
         {
             sithConsole_maxCmds = maxCmds;
+            sithConsole_numRegisteredCmds = 0;
             _memset(sithConsole_aCmds, 0, sizeof(stdDebugConsoleCmd) * maxCmds);
             DebugGui_fnPrint = 0;
             DebugGui_fnPrintUniStr = 0;
@@ -137,6 +138,10 @@ int sithConsole_ExeCommand(const char *pLine)
     strcpy(pCmdMutable, pLine);
 
     _strtolower(pCmdMutable); // Added: mutable copy of cmd
+    if (!strncmp(pCmdMutable, "rp_", 3)) {
+        size_t cmdLen = strcspn(pCmdMutable, ", \t\n\r");
+        strcpy(pCmdMutable + cmdLen, pLine + cmdLen);
+    }
 #ifdef PLATFORM_WSRELAY
     // Added: these keep their text as typed (passwords, a command for the
     // server); everything else is lowercased as before.

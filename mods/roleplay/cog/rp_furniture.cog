@@ -1,0 +1,260 @@
+# OpenJKDF2 Roleplay Mod Toolkit: Interactive Furniture Controller
+# Target: OpenJKDF2 Roleplay Mod (JK1 + OpenJKDF2 native rp* COG verbs)
+#
+# Drop-in mapper COG for custom chairs, thrones, multi-seat benches/sofas,
+# meditation mats, and beds that need explicit seat offsets, multi-seat
+# slot spacing, custom poses, or seat sounds beyond automatic Activate-to-sit.
+#
+# Parameters in declaration order:
+#   seat0..seat3     - Up to 4 furniture 3DO things (linkid=1..4; leave unused -1)
+#   poseMode         - Native RP pose ID: 1=SIT, 2=SITGROUND, 3=SLEEP, 4=MEDITATE, 5=KNEEL
+#   numSeats         - Discrete seat slots along each furniture's right axis (1..4)
+#   seatSpacing      - JKU spacing between adjacent slots on multi-seat benches/sofas
+#   useCustomOffset  - 0=auto-solve via rpSitOnThing; 1=apply offset* & facingSign
+#   offsetRight      - Local +X (right) offset in JKU when useCustomOffset=1
+#   offsetForward    - Local +Y (forward) offset in JKU when useCustomOffset=1
+#   offsetUp         - Local +Z (up) offset in JKU when useCustomOffset=1
+#   facingSign       - 0=auto, 1=face furniture +Y (lvec), -1=face furniture -Y (-lvec)
+#   seatSound        - Optional sound played when sitting/standing (stock default)
+#   announce         - 1=print private status message to activating player, 0=silent
+
+symbols
+
+thing       seat0=-1                            linkid=1
+thing       seat1=-1                            linkid=2
+thing       seat2=-1                            linkid=3
+thing       seat3=-1                            linkid=4
+
+int         poseMode=1
+int         numSeats=1
+flex        seatSpacing=0.09
+int         useCustomOffset=0
+flex        offsetRight=0.0
+flex        offsetForward=0.0
+flex        offsetUp=0.06
+int         facingSign=0
+sound       seatSound=16metalcreak01.wav
+int         announce=1
+
+int         busy=0                              local
+int         senderId=0                          local
+int         seated=0                            local
+int         slotIdx=0                           local
+int         clampedSeats=1                      local
+int         clampedPose=1                       local
+thing       player=-1                           local
+thing       targetSeat=-1                       local
+flex        projRight=0.0                       local
+flex        halfSpan=0.0                        local
+flex        slotOffset=0.0                      local
+flex        bestDist=999.0                      local
+flex        candOffset=0.0                      local
+flex        candDist=0.0                        local
+vector      seatPos                             local
+vector      playerPos                           local
+vector      deltaVec                            local
+vector      rVec                                local
+vector      lVec                                local
+vector      uVec                                local
+vector      destPos                             local
+vector      faceVec                             local
+
+message     startup
+message     activated
+message     timer
+
+end
+
+code
+
+startup:
+    busy = 0;
+    clampedSeats = numSeats;
+    if (clampedSeats < 1) clampedSeats = 1;
+    if (clampedSeats > 4) clampedSeats = 4;
+
+    clampedPose = poseMode;
+    if (clampedPose < 1) clampedPose = 1;
+    if (clampedPose > 8) clampedPose = 1;
+
+    if (seatSpacing <= 0.0) seatSpacing = 0.09;
+    return;
+
+activated:
+    if (busy != 0) return;
+
+    senderId = GetSenderID();
+    if (senderId < 1) return;
+    if (senderId > 4) return;
+
+    targetSeat = GetSenderRef();
+    player = GetSourceRef();
+    if (targetSeat < 0) return;
+    if (player < 0) return;
+    if (GetThingType(player) != 10) return;
+    if (GetThingHealth(player) <= 0.0) return;
+
+    busy = 1;
+    KillTimerEx(1);
+    SetTimerEx(0.35, 1, 0, 0);
+
+    # If the player is already in an RP pose, stand up cleanly.
+    if (rpGetPose(player) != 0)
+    {
+        rpStandUp(player);
+        if (seatSound >= 0)
+        {
+            PlaySoundThing(seatSound, targetSeat, 0.55, 0.2, 1.5, 0x0);
+        }
+        return;
+    }
+
+    # Record the player's standing approach position BEFORE rpSitOnThing moves them.
+    playerPos = GetThingPos(player);
+
+    # First let native rpSitOnThing snap and save safe exitPos/camera state.
+    seated = rpSitOnThing(player, targetSeat);
+
+    # Apply custom seat offset, multi-seat slot spacing, or custom pose if requested
+    # (or as a clean fallback when rpSitOnThing did not recognize a custom 3DO).
+    if (useCustomOffset != 0)
+    {
+        call applyCustomPlacement;
+    }
+    else
+    {
+        if (seated == 0)
+        {
+            call applyCustomPlacement;
+        }
+        else
+        {
+            if (clampedSeats > 1)
+            {
+                call applyMultiSeatSlot;
+            }
+            if (clampedPose != 1)
+            {
+                rpSetPose(player, clampedPose);
+            }
+        }
+    }
+
+    if (seatSound >= 0)
+    {
+        PlaySoundThing(seatSound, targetSeat, 0.65, 0.2, 1.8, 0x0);
+    }
+
+    if (announce != 0)
+    {
+        jkStringClear();
+        if (clampedPose == 3)
+        {
+            jkStringConcatAsciiString("You lie down to rest.");
+        }
+        else
+        {
+            if (clampedPose == 4)
+            {
+                jkStringConcatAsciiString("You settle in to meditate.");
+            }
+            else
+            {
+                jkStringConcatAsciiString("You take a seat.");
+            }
+        }
+        jkStringOutput(player, -1);
+    }
+    return;
+
+applyMultiSeatSlot:
+    seatPos = GetThingPos(targetSeat);
+    rVec = GetThingRVec(targetSeat);
+    deltaVec = VectorSub(playerPos, seatPos);
+    projRight = VectorDot(deltaVec, rVec);
+
+    halfSpan = (clampedSeats - 1) * 0.5 * seatSpacing;
+    bestDist = 999.0;
+    slotOffset = 0.0;
+    slotIdx = 0;
+    while (slotIdx < clampedSeats)
+    {
+        candOffset = (slotIdx * seatSpacing) - halfSpan;
+        candDist = projRight - candOffset;
+        if (candDist < 0.0) candDist = 0.0 - candDist;
+        if (candDist < bestDist)
+        {
+            bestDist = candDist;
+            slotOffset = candOffset;
+        }
+        slotIdx = slotIdx + 1;
+    }
+
+    # Replace the lateral right-axis projection relative to seatPos so we do
+    # not double-add onto rpSitOnThing's own long-axis projection.
+    destPos = GetThingPos(player);
+    deltaVec = VectorSub(destPos, seatPos);
+    projRight = VectorDot(deltaVec, rVec);
+    destPos = VectorAdd(destPos, VectorScale(rVec, slotOffset - projRight));
+    SetThingPos(player, destPos);
+    return;
+
+applyCustomPlacement:
+    seatPos = GetThingPos(targetSeat);
+    rVec = GetThingRVec(targetSeat);
+    lVec = GetThingLVec(targetSeat);
+    uVec = GetThingUVec(targetSeat);
+
+    slotOffset = 0.0;
+    if (clampedSeats > 1)
+    {
+        deltaVec = VectorSub(playerPos, seatPos);
+        projRight = VectorDot(deltaVec, rVec);
+        halfSpan = (clampedSeats - 1) * 0.5 * seatSpacing;
+        bestDist = 999.0;
+        slotIdx = 0;
+        while (slotIdx < clampedSeats)
+        {
+            candOffset = (slotIdx * seatSpacing) - halfSpan;
+            candDist = projRight - candOffset;
+            if (candDist < 0.0) candDist = 0.0 - candDist;
+            if (candDist < bestDist)
+            {
+                bestDist = candDist;
+                slotOffset = candOffset;
+            }
+            slotIdx = slotIdx + 1;
+        }
+    }
+
+    destPos = seatPos;
+    destPos = VectorAdd(destPos, VectorScale(rVec, offsetRight + slotOffset));
+    destPos = VectorAdd(destPos, VectorScale(lVec, offsetForward));
+    destPos = VectorAdd(destPos, VectorScale(uVec, offsetUp));
+    SetThingPos(player, destPos);
+
+    if (facingSign > 0)
+    {
+        faceVec = lVec;
+        SetThingLook(player, faceVec);
+    }
+    else
+    {
+        if (facingSign < 0)
+        {
+            faceVec = VectorScale(lVec, -1.0);
+            SetThingLook(player, faceVec);
+        }
+    }
+
+    rpSetPose(player, clampedPose);
+    return;
+
+timer:
+    if (GetSenderID() == 1)
+    {
+        busy = 0;
+    }
+    return;
+
+end

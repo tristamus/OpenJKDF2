@@ -29,6 +29,7 @@
 #include "Gui/jkGUITitle.h"
 #include "Platform/std3D.h"
 #include "World/jkPlayer.h"
+#include "Gameplay/jkRoleplay.h"
 #include "../jk.h"
 #include "types.h"
 #include "types_enums.h"
@@ -939,6 +940,8 @@ LABEL_116:
 #endif
     }
 
+    jkRoleplay_DrawHudSoftware();
+
 #ifdef SDL2_RENDER
     stdDisplay_VBufferUnlock(Video_pCanvasOverlayMap->pVBuffer);
     stdDisplay_VBufferUnlock(Video_pCanvas->pVBuffer);
@@ -1809,6 +1812,8 @@ LABEL_116:
 #endif
     }
 
+    jkRoleplay_DrawHudGPU();
+
 #ifdef SDL2_RENDER
     stdDisplay_VBufferUnlock(Video_pCanvasOverlayMap->pVBuffer);
     stdDisplay_VBufferUnlock(Video_pCanvas->pVBuffer);
@@ -1957,7 +1962,15 @@ static int jkHud_IsRconLine(const char* pStr)
 // that line to everyone. A spectator's goes through the feed (sithMulti_SendChat).
 void jkHud_SayFromPage(const char* pStr)
 {
-    if (!pStr || !pStr[0] || !sithNet_isMulti)
+    if (!pStr || !pStr[0])
+        return;
+#ifdef PLATFORM_WSRELAY
+    if (!stdComm_WSRelay_bViewer && sithDuel_Chat(pStr))
+        return;
+#endif
+    if (jkRoleplay_TrySlashChat(pStr))
+        return;
+    if (!sithNet_isMulti)
         return;
     if (jkHud_IsRconLine(pStr))
     {
@@ -1994,6 +2007,10 @@ void jkHud_SendChat(char a1)
                 return;
             }
 #endif
+            if (jkRoleplay_TrySlashChat(jkHud_chatStr)) {
+                jkHud_idk_time();
+                return;
+            }
             if ( jkHud_dword_552D10 == -1 && sithNet_isMulti && jkHud_IsRconLine(jkHud_chatStr) )
             {
                 // Added: not to everyone (see jkHud_IsRconLine)
