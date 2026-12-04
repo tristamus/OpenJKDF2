@@ -4527,13 +4527,24 @@
         ]
       };
 
-      // Mysteries of the Sith's HD menu fonts, Shimstock's (small0, small1, med0,
-      // med1, med2, large0, large1, large2; src/Gui/jkGUIHdFont_motsdata.h), in
-      // rooms/ beside the page. Made by packaging/wasm/make-hd-fonts.py, which
-      // writes this list. Fetched with the HD pictures, only with the box
-      // ticked (std3D_wasmHdTexture in std3D.c); with no list here the menu
-      // text stays the game's own.
+      // The HD menu fonts (small0, small1, med0, med1, med2, large0, large1,
+      // large2): jk = Jedi Knight's (src/Gui/jkGUIHdFont_jkdata.h), from the
+      // "Jedi Knight Hi-Res Fonts" zip; mots = Mysteries of the Sith's, Shimstock's
+      // (src/Gui/jkGUIHdFont_motsdata.h); in rooms/ beside the page. Made by
+      // packaging/wasm/make-hd-fonts.py, which writes these lists. Fetched with
+      // the HD pictures, only with the box ticked (std3D_wasmHdTexture in
+      // std3D.c); with no list here for a game its menu text stays its own.
       var HD_MENU_FONTS = {
+        'jk': [
+          'rooms/hdfont-jk-small0.3f37f03b.webp',
+          'rooms/hdfont-jk-small1.5d366ac1.webp',
+          'rooms/hdfont-jk-med0.7cfe6e43.webp',
+          'rooms/hdfont-jk-med1.f41d2842.webp',
+          'rooms/hdfont-jk-med2.0b5fe1aa.webp',
+          'rooms/hdfont-jk-large0.36392307.webp',
+          'rooms/hdfont-jk-large1.10e33d49.webp',
+          'rooms/hdfont-jk-large2.714931f9.webp'
+        ],
         'mots': [
           'rooms/hdfont-mots-small0.bdf600b1.webp',
           'rooms/hdfont-mots-small1.68ffa350.webp',

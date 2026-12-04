@@ -4,11 +4,12 @@
 #include "types.h"
 
 // Added: HD menu fonts, the browser build only, with the HD menu pictures (jkGUIHd.h: the same
-// box, Setup > Display > Advanced > HD Menus and Backgrounds). In Mysteries of the Sith, the menu
-// text the game draws at 640x480 in its own fonts (small0, small1, med0, med1, med2, large0,
-// large1, large2) is drawn from fonts 4 times as sharp, Shimstock's, which the game fetches from
-// beside the page (index.html's HD_MENU_FONTS) when the box is ticked. Only the game's own fonts
-// in the menus' own colours are covered: other text stays as the game draws it. See
+// box, Setup > Display > Advanced > HD Menus and Backgrounds). In Jedi Knight and Mysteries of the
+// Sith, the menu text the game draws at 640x480 in its own fonts (small0, small1, med0, med1,
+// med2, large0, large1, large2) is drawn from fonts 4 times as sharp (Jedi Knight's from the
+// "Jedi Knight Hi-Res Fonts" zip, Mysteries of the Sith's Shimstock's), which the game fetches
+// from beside the page (index.html's HD_MENU_FONTS) when the box is ticked. Only the game's own
+// fonts in the menus' own colours are covered: other text stays as the game draws it. See
 // jkGUIHdFont.c.
 
 #define JKGUIHDFONT_NUM_FONTS (8)

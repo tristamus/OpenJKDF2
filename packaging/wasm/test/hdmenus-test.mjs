@@ -1,6 +1,6 @@
 // Tests for the HD menu pictures (Setup > Display > Advanced > HD Menus and
-// Backgrounds, src/Gui/jkGUIHd.h) and Mysteries of the Sith's HD menu fonts
-// (src/Gui/jkGUIHdFont.h): the files the page names, what the engine knows of
+// Backgrounds, src/Gui/jkGUIHd.h) and the HD menu fonts of Jedi Knight and
+// Mysteries of the Sith (src/Gui/jkGUIHdFont.h): the files the page names, what the engine knows of
 // them, and how the engine fetches them and makes their textures
 // (std3D_wasmHdTexture in src/Platform/GL/std3D.c). In Node:
 // node packaging/wasm/test/hdmenus-test.mjs
@@ -18,6 +18,7 @@ const data = readFileSync(new URL('../../../src/Gui/jkGUIHd_data.h', import.meta
 const motsData = readFileSync(new URL('../../../src/Gui/jkGUIHd_motsdata.h', import.meta.url), 'utf8');
 const hdc = readFileSync(new URL('../../../src/Gui/jkGUIHd.c', import.meta.url), 'utf8');
 const fontData = readFileSync(new URL('../../../src/Gui/jkGUIHdFont_motsdata.h', import.meta.url), 'utf8');
+const fontDataJk = readFileSync(new URL('../../../src/Gui/jkGUIHdFont_jkdata.h', import.meta.url), 'utf8');
 const fontc = readFileSync(new URL('../../../src/Gui/jkGUIHdFont.c', import.meta.url), 'utf8');
 function cut(text, from, to) {
     const a = text.indexOf(from), b = text.indexOf(to, a);
@@ -177,7 +178,7 @@ function browser({ failUrls = [] } = {}) {
     const b = {
         Module, GL, gl, fetched, decoded, decodeOptions, uploads, deleted, closed,
         ask: (picture, wide, mots) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, 0, picture, wide ? 1 : 0, mots ? 1 : 0),
-        askFont: font => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, 1, font, 0, 1),
+        askFont: (font, jk) => fn(Module, GL, fetch, createImageBitmap, { now: () => now }, console, 1, font, 0, jk ? 0 : 1),
         tick: ms => { now += ms; },
         // Answers what's waiting, then lets the promises run
         async settle() {
@@ -287,61 +288,87 @@ test('a page without the lists, or a picture past them, gets nothing and fetches
     assert.deepEqual(b.fetched, []);
 });
 
-// ---- Mysteries of the Sith's HD menu fonts (jkGUIHdFont.h)
+// ---- The HD menu fonts of Jedi Knight and Mysteries of the Sith (jkGUIHdFont.h)
+
+// Each game: its list in the page's HD_MENU_FONTS, its data header and the names in it
+const FONT_GAMES = [
+    { game: 'Jedi Knight', key: 'jk', data: fontDataJk, tag: 'Jk', macro: 'JK' },
+    { game: 'Mysteries of the Sith', key: 'mots', data: fontData, tag: 'Mots', macro: 'MOTS' },
+];
 
 // The header's fonts: name, strip size, check, atlas size, letters (and their table)
-function fontInfo() {
-    const table = cut(fontData, 'jkGuiHdFont_aInfoMots[JKGUIHDFONT_NUM_FONTS] = {', '\n};');
-    return [...table.matchAll(/\{ "(\w+)", (\d+), (\d+), 0x([0-9a-f]{8})u, (\d+), (\d+), (\d+), jkGuiHdFont_aGlyphsMots_(\w+) \}/g)]
+function fontInfo(g) {
+    const table = cut(g.data, `jkGuiHdFont_aInfo${g.tag}[JKGUIHDFONT_NUM_FONTS] = {`, '\n};');
+    return [...table.matchAll(new RegExp(`\\{ "(\\w+)", (\\d+), (\\d+), 0x([0-9a-f]{8})u, (\\d+), (\\d+), (\\d+), jkGuiHdFont_aGlyphs${g.tag}_(\\w+) \\}`, 'g'))]
         .map(m => {
-            const glyphs = [...cut(fontData, `jkGuiHdFont_aGlyphsMots_${m[8]}[`, '\n};').matchAll(/\{(\d+),(\d+),(\d+),(\d+)\}/g)]
-                .map(g => g.slice(1).map(Number));
-            const declared = +new RegExp(`jkGuiHdFont_aGlyphsMots_${m[8]}\\[(\\d+)\\]`).exec(fontData)[1];
-            return { name: m[1], strip: [+m[2], +m[3]], atlas: [+m[5], +m[6]], count: +m[7], table: m[8], glyphs, declared };
+            const glyphs = [...cut(g.data, `jkGuiHdFont_aGlyphs${g.tag}_${m[8]}[`, '\n};').matchAll(/\{(\d+),(\d+),(\d+),(\d+)\}/g)]
+                .map(x => x.slice(1).map(Number));
+            const declared = +new RegExp(`jkGuiHdFont_aGlyphs${g.tag}_${m[8]}\\[(\\d+)\\]`).exec(g.data)[1];
+            return { name: m[1], strip: [+m[2], +m[3]], check: m[4], atlas: [+m[5], +m[6]], count: +m[7], table: m[8], glyphs, declared };
         });
 }
 
-test("the page names Mysteries of the Sith's 8 HD fonts in the engine's order, named by their content", () => {
-    assert.deepEqual(Object.keys(FONTS), ['mots']);
-    const count = +/#define JKGUIHDFONT_NUM_FONTS \((\d+)\)/.exec(readFileSync(new URL('../../../src/Gui/jkGUIHdFont.h', import.meta.url), 'utf8'))[1];
-    assert.equal(count, FONT_NAMES.length);
-    assert.equal(FONTS.mots.length, FONT_NAMES.length);
-    FONTS.mots.forEach((url, i) => {
-        const m = /^rooms\/hdfont-mots-([a-z0-9]+)\.([0-9a-f]{8})\.webp$/.exec(url);
-        assert.ok(m, url);
-        assert.equal(m[1], FONT_NAMES[i]);
-        const file = new URL('../' + url, import.meta.url);
-        assert.ok(existsSync(file), url + ' is there');
-        assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8), m[2], url + "'s name matches its content");
-    });
+test('the page names both games\' HD fonts', () => {
+    assert.deepEqual(Object.keys(FONTS), FONT_GAMES.map(g => g.key));
 });
 
-test('each HD font is 4 times its strip, its letters in order, each inside the atlas the page names', () => {
-    const fonts = fontInfo();
-    assert.deepEqual(fonts.map(f => f.name), FONT_NAMES);
-    fonts.forEach((f, i) => {
-        assert.equal(f.table, f.name);
-        assert.equal(f.glyphs.length, f.count, f.name + ': its letters');
-        assert.equal(f.declared, f.count);
-        const size = webpSize(readFileSync(new URL('../' + FONTS.mots[i], import.meta.url)));
-        assert.deepEqual(size, f.atlas, f.name + ": the atlas's size");
-        assert.ok(f.atlas[0] <= 4096, f.name + ': no wider than 4096 (graphics cards)');
-        let lastEnd = 0;
-        for (const [x, w, ax, ay] of f.glyphs) {
-            assert.ok(x >= lastEnd && w > 0 && x + w <= f.strip[0], f.name + ': letters left to right, not overlapping, in the strip');
-            lastEnd = x + w;
-            assert.ok(ax >= 8 && ay >= 8 && ax + w * 4 + 8 <= f.atlas[0] && ay + f.strip[1] * 4 + 8 <= f.atlas[1], f.name + ': a letter in the atlas, 8 clear pixels round it');
-        }
+for (const g of FONT_GAMES) {
+    test(`the page names ${g.game}'s 8 HD fonts in the engine's order, named by their content`, () => {
+        const count = +/#define JKGUIHDFONT_NUM_FONTS \((\d+)\)/.exec(readFileSync(new URL('../../../src/Gui/jkGUIHdFont.h', import.meta.url), 'utf8'))[1];
+        assert.equal(count, FONT_NAMES.length);
+        assert.equal(FONTS[g.key].length, FONT_NAMES.length);
+        FONTS[g.key].forEach((url, i) => {
+            const m = new RegExp(`^rooms/hdfont-${g.key}-([a-z0-9]+)\\.([0-9a-f]{8})\\.webp$`).exec(url);
+            assert.ok(m, url);
+            assert.equal(m[1], FONT_NAMES[i]);
+            const file = new URL('../' + url, import.meta.url);
+            assert.ok(existsSync(file), url + ' is there');
+            assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8), m[2], url + "'s name matches its content");
+        });
     });
-    assert.match(fontData, /#define JKGUIHDFONT_MOTS_PALETTE_CHECK \(0x[0-9a-f]{8}u\)/);
+
+    test(`each of ${g.game}'s HD fonts is 4 times its strip, its letters in order, each inside the atlas the page names`, () => {
+        const fonts = fontInfo(g);
+        assert.deepEqual(fonts.map(f => f.name), FONT_NAMES);
+        fonts.forEach((f, i) => {
+            assert.equal(f.table, f.name);
+            assert.equal(f.glyphs.length, f.count, f.name + ': its letters');
+            assert.equal(f.declared, f.count);
+            const size = webpSize(readFileSync(new URL('../' + FONTS[g.key][i], import.meta.url)));
+            assert.deepEqual(size, f.atlas, f.name + ": the atlas's size");
+            assert.ok(f.atlas[0] <= 4096, f.name + ': no wider than 4096 (graphics cards)');
+            let lastEnd = 0;
+            for (const [x, w, ax, ay] of f.glyphs) {
+                assert.ok(x >= lastEnd && w > 0 && x + w <= f.strip[0], f.name + ': letters left to right, not overlapping, in the strip');
+                lastEnd = x + w;
+                assert.ok(ax >= 8 && ay >= 8 && ax + w * 4 + 8 <= f.atlas[0] && ay + f.strip[1] * 4 + 8 <= f.atlas[1], f.name + ': a letter in the atlas, 8 clear pixels round it');
+            }
+        });
+        assert.match(g.data, new RegExp(`#define JKGUIHDFONT_${g.macro}_PALETTE_CHECK \\(0x[0-9a-f]{8}u\\)`));
+    });
+}
+
+test("each game's fonts are its own: checks, colours and files differ from the other's", () => {
+    const [jk, mots] = FONT_GAMES.map(fontInfo);
+    jk.forEach((f, i) => assert.notEqual(f.check, mots[i].check, f.name));
+    const pal = g => /_PALETTE_CHECK \((0x[0-9a-f]{8})u\)/.exec(g.data)[1];
+    assert.notEqual(pal(FONT_GAMES[0]), pal(FONT_GAMES[1]));
+    FONTS.jk.forEach(u => assert.ok(!FONTS.mots.includes(u)));
+    assert.match(fontc, /jkGuiHdFont_IsMots\(\) \? &jkGuiHdFont_aInfoMots\[font\] : &jkGuiHdFont_aInfoJk\[font\]/);
+    assert.match(fontc, /jkGuiHdFont_IsMots\(\) \? JKGUIHDFONT_MOTS_PALETTE_CHECK : JKGUIHDFONT_JK_PALETTE_CHECK/);
+    assert.match(std3D, /std3D_wasmHdTexture\(1, i, 0, Main_bMotsCompat \? 1 : 0\)/);
 });
 
-test('the fonts are offered only with the page\'s list of 8', () => {
-    const offered = new Function('Module', 'n', cut(fontc, 'EM_JS(int, jkGuiHdFont_wasmOffered, (int n), {', '\n});').split('{').slice(1).join('{'));
-    assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: FONTS } }, 8), 1);
-    assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 8), 0);
-    assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: { mots: FONTS.mots.slice(1) } } }, 8), 0);
-    assert.equal(offered({}, 8), 0);
+test('the fonts are offered only with the page\'s list of 8 for the game', () => {
+    const offered = new Function('Module', 'n', 'bMots', cut(fontc, 'EM_JS(int, jkGuiHdFont_wasmOffered, (int n, int bMots), {', '\n});').split('{').slice(1).join('{'));
+    for (const bMots of [0, 1]) {
+        const key = bMots ? 'mots' : 'jk', other = bMots ? 'jk' : 'mots';
+        assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: FONTS } }, 8, bMots), 1, key);
+        assert.equal(offered({ jkHdMenus: { pictures: PICTURES } }, 8, bMots), 0);
+        assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: { [key]: FONTS[key].slice(1), [other]: FONTS[other] } } }, 8, bMots), 0);
+        assert.equal(offered({ jkHdMenus: { pictures: PICTURES, fonts: { [other]: FONTS[other] } } }, 8, bMots), 0, 'only the other game\'s');
+        assert.equal(offered({}, 8, bMots), 0);
+    }
 });
 
 test('a font is fetched only when asked for, with mipmaps and its colours as they are, apart from the pictures', async () => {
@@ -366,6 +393,19 @@ test('a font is fetched only when asked for, with mipmaps and its colours as the
     b.Module.jkHdFontTex.free();
     assert.equal(b.GL.textures[id], null, 'turned off');
     assert.equal(b.askFont(9), 0, 'no such font');
+});
+
+test("Jedi Knight's fonts come from its own list, and switching games lets the other's go", async () => {
+    const b = browser();
+    assert.equal(b.askFont(2, true), 0, 'nothing yet');
+    assert.deepEqual(b.fetched, [FONTS.jk[2]], "Jedi Knight's med0, alone");
+    await b.settle();
+    const id = b.askFont(2, true);
+    assert.ok(id > 0);
+    assert.deepEqual(b.gl.mipmaps, [FONTS.jk[2]], 'with mipmaps');
+    assert.equal(b.askFont(2), 0, "Mysteries of the Sith's: not Jedi Knight's");
+    assert.equal(b.GL.textures[id], null, "Jedi Knight's let go");
+    assert.equal(b.fetched.at(-1), FONTS.mots[2]);
 });
 
 test('the box turned off lets the fonts go too, and lost graphics take their textures', () => {

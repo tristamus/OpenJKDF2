@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
-# Makes the HD menu fonts for Mysteries of the Sith (Setup > Display > Advanced > HD Menus and
-# Backgrounds, with the HD pictures), which the game fetches from beside the page when the box is
-# ticked, from the sft/ folder of the "MotS Hi-Res Backgrounds" zip (Shimstock's, based on
-# JKLE_Cougar's): small0, small1, med0, med1, med2, large0, large1 and large2.png, each the game's
-# font strip (ui/sft/<name>.sft) drawn 4 times as large, in its colours, on a clear background.
+# Makes the HD menu fonts (Setup > Display > Advanced > HD Menus and Backgrounds, with the HD
+# pictures), which the game fetches from beside the page when the box is ticked, from the sft/
+# folder of a zip: "Jedi Knight Hi-Res Fonts" for Jedi Knight, the "MotS Hi-Res Backgrounds" zip
+# (Shimstock's, based on JKLE_Cougar's) for Mysteries of the Sith. Each has small0, small1, med0,
+# med1, med2, large0, large1 and large2.png, each the game's font strip (ui/sft/<name>.sft) drawn
+# 4 times as large, in its colours, on a clear background.
 # Needs Python 3 with Pillow (WebP) and numpy, and the game's ui/sft fonts and ui/bm/bkMain.bm,
-# read from its JKMsndLO.goo (the game's own; nothing of them is written out but where each
-# letter is in the strip, and checks).
+# read from its GOB (Jedi Knight's Resource/Res1hi.gob, Mysteries of the Sith's JKMsndLO.goo: the
+# game's own; nothing of them is written out but where each letter is in the strip, and checks).
 #
-#   python3 -I packaging/wasm/make-hd-fonts.py <zip> <JKMsndLO.goo> <repo root>
+#   python3 -I packaging/wasm/make-hd-fonts.py <zip> <Res1hi.gob or JKMsndLO.goo> <repo root> [jk|mots]
 #
-# Writes:
-# - packaging/wasm/rooms/hdfont-mots-<name>.<8 hex>.webp: each font's letters cut from its HD
+# For the game named (mots if none), writes:
+# - packaging/wasm/rooms/hdfont-<game>-<name>.<8 hex>.webp: each font's letters cut from its HD
 #   strip (one 4096-wide strip is too wide for many graphics cards) and laid out in rows at most
 #   4096 wide, PAD pixels apart, the clear pixels around each letter given its colours so the
 #   letter's edges stay its colours when drawn smaller. WebP, lossless; named by their content
-#   like the room pictures. Earlier ones there are removed.
-# - HD_MENU_FONTS in packaging/wasm/index.html: the files, in the order above.
-# - src/Gui/jkGUIHdFont_motsdata.h: for each font, its strip's size, a check of the strip (so a
-#   mod's or another language's fonts aren't covered), the atlas's size and where each letter is
-#   in the strip and in the atlas; and a check of the menu colours the fonts' colours are for
-#   (the menus' palette, entries 224 to 255).
+#   like the room pictures. That game's earlier ones there are removed.
+# - That game's list in HD_MENU_FONTS in packaging/wasm/index.html (the other game's is kept): the
+#   files, in the order above.
+# - src/Gui/jkGUIHdFont_jkdata.h (Jedi Knight) or src/Gui/jkGUIHdFont_motsdata.h (Mysteries of the
+#   Sith): for each font, its strip's size, a check of the strip (so a mod's or another language's
+#   fonts aren't covered), the atlas's size and where each letter is in the strip and in the atlas;
+#   and a check of the menu colours the fonts' colours are for (the menus' palette, entries 224 to
+#   255).
 import hashlib, io, os, re, struct, sys, zipfile
 import numpy as np
 from PIL import Image
@@ -29,7 +32,10 @@ FONTS = ['small0', 'small1', 'med0', 'med1', 'med2', 'large0', 'large1', 'large2
 SCALE = 4
 PAD = 8
 ATLAS_W = 4096
-FILE_RE = r'hdfont-mots-([a-z0-9]+)\.([0-9a-f]{8})\.webp'
+GAMES = {
+    'jk': {'header': 'jkGUIHdFont_jkdata.h', 'tag': 'Jk', 'macro': 'JK'},
+    'mots': {'header': 'jkGUIHdFont_motsdata.h', 'tag': 'Mots', 'macro': 'MOTS'},
+}
 
 
 def fnv(data, h=0x811c9dc5):
@@ -135,9 +141,14 @@ def bleed(a):
 
 
 def main():
-    if len(sys.argv) != 4:
-        sys.exit('usage: make-hd-fonts.py <zip> <JKMsndLO.goo> <repo root>')
-    zpath, goo, root = sys.argv[1:]
+    if len(sys.argv) not in (4, 5):
+        sys.exit('usage: make-hd-fonts.py <zip> <Res1hi.gob or JKMsndLO.goo> <repo root> [jk|mots]')
+    zpath, goo, root = sys.argv[1:4]
+    game = sys.argv[4] if len(sys.argv) > 4 else 'mots'
+    if game not in GAMES:
+        sys.exit(f'{game}: jk or mots')
+    G = GAMES[game]
+    file_re = r'hdfont-' + game + r'-([a-z0-9]+)\.([0-9a-f]{8})\.webp'
     z = zipfile.ZipFile(zpath)
     read = gob(goo)
     out = os.path.join(root, 'packaging', 'wasm', 'rooms')
@@ -146,7 +157,7 @@ def main():
     pal_check = fnv(pal[224 * 3:256 * 3])
 
     for f in os.listdir(out):
-        if re.fullmatch(FILE_RE, f):
+        if re.fullmatch(file_re, f):
             os.remove(os.path.join(out, f))
 
     rows, files = [], {}
@@ -184,40 +195,46 @@ def main():
         b = io.BytesIO()
         Image.fromarray(atlas, 'RGBA').save(b, 'WEBP', lossless=True, quality=100, method=6, exact=True)
         data = b.getvalue()
-        fname = f'hdfont-mots-{name}.{hashlib.sha256(data).hexdigest()[:8]}.webp'
+        fname = f'hdfont-{game}-{name}.{hashlib.sha256(data).hexdigest()[:8]}.webp'
         with open(os.path.join(out, fname), 'wb') as f:
             f.write(data)
         files[name] = 'rooms/' + fname
         rows.append((name, w, h, font_check(w, h, px, charsets), aw, ah, places))
         print(name, f'strip {w}x{h}', f'{len(places)} letters', f'atlas {aw}x{ah}', f'{len(data)} bytes', file=sys.stderr)
 
-    with open(os.path.join(root, 'src', 'Gui', 'jkGUIHdFont_motsdata.h'), 'w') as f:
-        f.write('// Made by packaging/wasm/make-hd-fonts.py with the HD fonts (packaging/wasm/rooms/hdfont-mots-*).\n')
+    T, M = G['tag'], G['macro']
+    with open(os.path.join(root, 'src', 'Gui', G['header']), 'w') as f:
+        f.write(f'// Made by packaging/wasm/make-hd-fonts.py with the HD fonts (packaging/wasm/rooms/hdfont-{game}-*).\n')
         f.write('// The menus\' colours the fonts\' colours are for: a check of the palette\'s entries 224 to 255.\n')
-        f.write(f'#define JKGUIHDFONT_MOTS_PALETTE_CHECK (0x{pal_check:08x}u)\n\n')
+        f.write(f'#define JKGUIHDFONT_{M}_PALETTE_CHECK (0x{pal_check:08x}u)\n\n')
         f.write('// Each font\'s letters: x and width in the strip, x and y in the atlas.\n')
         for name, w, h, c, aw, ah, places in rows:
-            f.write(f'static const jkGuiHdFontGlyph jkGuiHdFont_aGlyphsMots_{name}[{len(places)}] = {{\n')
+            f.write(f'static const jkGuiHdFontGlyph jkGuiHdFont_aGlyphs{T}_{name}[{len(places)}] = {{\n')
             for i in range(0, len(places), 6):
                 f.write('    ' + ' '.join(f'{{{x},{wd},{ax},{ay}}},' for x, wd, ax, ay in places[i:i + 6]) + '\n')
             f.write('};\n')
         f.write('\n// Each font: its name, its strip\'s width and height and check, the atlas\'s width and height,\n'
                 '// its letters.\n')
-        f.write('static const jkGuiHdFontInfo jkGuiHdFont_aInfoMots[JKGUIHDFONT_NUM_FONTS] = {\n')
+        f.write(f'static const jkGuiHdFontInfo jkGuiHdFont_aInfo{T}[JKGUIHDFONT_NUM_FONTS] = {{\n')
         for name, w, h, c, aw, ah, places in rows:
-            f.write(f'    {{ "{name}", {w}, {h}, 0x{c:08x}u, {aw}, {ah}, {len(places)}, jkGuiHdFont_aGlyphsMots_{name} }},\n')
+            f.write(f'    {{ "{name}", {w}, {h}, 0x{c:08x}u, {aw}, {ah}, {len(places)}, jkGuiHdFont_aGlyphs{T}_{name} }},\n')
         f.write('};\n')
 
     page = os.path.join(root, 'packaging', 'wasm', 'index.html')
     html = open(page, encoding='utf-8').read()
-    m = re.search(r"( *)var HD_MENU_FONTS = \{.*?\n *\};\n", html, re.S)
+    m = re.search(r"( *)var HD_MENU_FONTS = \{\n(.*?)\n *\};\n", html, re.S)
     if not m:
         sys.exit('index.html has no HD_MENU_FONTS')
     ind = m.group(1)
-    block = (ind + 'var HD_MENU_FONTS = {\n' + ind + "  'mots': [\n" +
-             ',\n'.join(ind + f"    '{files[n]}'" for n in FONTS) + '\n' + ind + '  ]\n' + ind + '};\n')
+    # The lists there now, by game (the other game's is kept as it is)
+    lists = {g: re.findall(r"'(rooms/[^']+)'", body)
+             for g, body in re.findall(r"'(\w+)': \[(.*?)\]", m.group(2), re.S)}
+    lists[game] = [files[n] for n in FONTS]
+    block = (ind + 'var HD_MENU_FONTS = {\n' +
+             ',\n'.join(ind + f"  '{g}': [\n" + ',\n'.join(ind + f"    '{u}'" for u in lists[g]) + '\n' + ind + '  ]'
+                         for g in GAMES if g in lists) +
+             '\n' + ind + '};\n')
     with open(page, 'w', encoding='utf-8', newline='') as f:
         f.write(html[:m.start()] + block + html[m.end():])
-
 
 main()

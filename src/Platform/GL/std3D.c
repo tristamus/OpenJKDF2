@@ -1536,12 +1536,12 @@ static void std3D_PresentSWWorld(void)
 // without fetching. Only menu frames ask, so nothing is fetched or decoded during play. A
 // file that can't be had is asked for again later, up to 4 times. Returns the GL texture name
 // (Emscripten's table, GL.textures, as glGenTextures fills it), or 0 while it isn't there.
-// Kind 1: the HD fonts' atlases (Module.jkHdMenus.fonts, index.html's HD_MENU_FONTS, jkGUIHdFont.h),
-// the same way but each only once a menu shows its letters, with mipmaps (drawn smaller than
+// Kind 1: the HD fonts' atlases (Module.jkHdMenus.fonts, index.html's HD_MENU_FONTS, jkGUIHdFont.h:
+// jk for Jedi Knight, mots for Mysteries of the Sith, bMots), the same way but each only once a menu shows its letters, with mipmaps (drawn smaller than
 // they are on most screens) and their colours as they are in the file (not multiplied by their
 // alpha: the clear pixels around the letters have the letters' colours).
 EM_JS(int, std3D_wasmHdTexture, (int kind, int picture, int bWide, int bMots), {
-  var hd = Module.jkHdMenus, set = kind ? 'mots' : (bMots ? 'mots-' : '') + (bWide ? 'wide' : '43');
+  var hd = Module.jkHdMenus, set = kind ? (bMots ? 'mots' : 'jk') : (bMots ? 'mots-' : '') + (bWide ? 'wide' : '43');
   var sets = hd && (kind ? hd.fonts : hd.pictures), list = sets && sets[set], gl = Module.ctx;
   if (!list || !list[picture] || !gl || gl.isContextLost()) return 0;
   var key = kind ? 'jkHdFontTex' : 'jkHdTex', t = Module[key];
@@ -1876,7 +1876,7 @@ static int std3D_HdFontBegin(void)
     int any = 0;
     for (int i = 0; i < JKGUIHDFONT_NUM_FONTS; i++)
     {
-        std3D_hdFontTex[i] = (fonts & (1u << i)) ? std3D_wasmHdTexture(1, i, 0, 1) : 0;
+        std3D_hdFontTex[i] = (fonts & (1u << i)) ? std3D_wasmHdTexture(1, i, 0, Main_bMotsCompat ? 1 : 0) : 0;
         any |= std3D_hdFontTex[i] > 0;
     }
     if (!any)

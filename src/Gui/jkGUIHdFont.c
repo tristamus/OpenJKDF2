@@ -26,7 +26,9 @@
 #include <emscripten.h>
 #include "SDL2_helper.h"
 
-// jkGuiHdFont_aInfoMots and JKGUIHDFONT_MOTS_PALETTE_CHECK, made by packaging/wasm/make-hd-fonts.py
+// jkGuiHdFont_aInfoJk and JKGUIHDFONT_JK_PALETTE_CHECK (Jedi Knight), jkGuiHdFont_aInfoMots and
+// JKGUIHDFONT_MOTS_PALETTE_CHECK (Mysteries of the Sith), made by packaging/wasm/make-hd-fonts.py
+#include "Gui/jkGUIHdFont_jkdata.h"
 #include "Gui/jkGUIHdFont_motsdata.h"
 
 #define JKGUIHDFONT_W (640)
@@ -50,6 +52,7 @@ typedef struct jkGuiHdFontState
 {
     const stdFont* pFont;   // the font the check was made on
     const void* pPixels;    // and its strip's pixels then
+    int bMots;              // and the game it was made for (Main_bMotsCompat)
     int bOwn;               // it's the game's own font
 } jkGuiHdFontState;
 
@@ -58,17 +61,24 @@ static int jkGuiHdFont_numNotes = 0;
 static uint8_t* jkGuiHdFont_aUnder = NULL;   // 640x480: the pixel under the letter there
 static uint8_t* jkGuiHdFont_aWritten = NULL; // 640x480: the letter's pixel there, 0 for none
 static jkGuiHdFontState jkGuiHdFont_aState[JKGUIHDFONT_NUM_FONTS];
-static int jkGuiHdFont_bOffered = -1; // -1: not asked yet
+static int jkGuiHdFont_aOffered[2] = { -1, -1 }; // Jedi Knight's, Mysteries of the Sith's; -1: not asked yet
 
-// Whether the page names the HD fonts (index.html's HD_MENU_FONTS)
-EM_JS(int, jkGuiHdFont_wasmOffered, (int n), {
-  var hd = Module.jkHdMenus, f = hd && hd.fonts;
-  return f && Array.isArray(f.mots) && f.mots.length === n ? 1 : 0;
+// Whether the page names the game's HD fonts (index.html's HD_MENU_FONTS: jk for Jedi Knight,
+// mots for Mysteries of the Sith)
+EM_JS(int, jkGuiHdFont_wasmOffered, (int n, int bMots), {
+  var hd = Module.jkHdMenus, f = hd && hd.fonts, l = f && f[bMots ? 'mots' : 'jk'];
+  return Array.isArray(l) && l.length === n ? 1 : 0;
 });
 
+static int jkGuiHdFont_IsMots(void)
+{
+    return Main_bMotsCompat ? 1 : 0;
+}
+
+// The game's HD fonts
 static const jkGuiHdFontInfo* jkGuiHdFont_Info(int font)
 {
-    return &jkGuiHdFont_aInfoMots[font];
+    return jkGuiHdFont_IsMots() ? &jkGuiHdFont_aInfoMots[font] : &jkGuiHdFont_aInfoJk[font];
 }
 
 int jkGuiHdFont_GetAtlasSize(int font, int* pW, int* pH)
@@ -80,17 +90,19 @@ int jkGuiHdFont_GetAtlasSize(int font, int* pW, int* pH)
     return 1;
 }
 
-// The box ticked, in Mysteries of the Sith, with the page's HD fonts
+// The box ticked (not in Droidworks: jkGuiHd_IsEnabled), with the page's HD fonts for the game
 static int jkGuiHdFont_IsOn(void)
 {
-    if (!Main_bMotsCompat || !jkGuiHd_IsEnabled())
+    if (!jkGuiHd_IsEnabled())
         return 0;
-    if (jkGuiHdFont_bOffered < 0)
+    int bMots = jkGuiHdFont_IsMots();
+    if (jkGuiHdFont_aOffered[bMots] < 0)
     {
-        jkGuiHdFont_bOffered = jkGuiHdFont_wasmOffered(JKGUIHDFONT_NUM_FONTS);
-        stdPlatform_Printf("OpenJKDF2: HD menu fonts %s\n", jkGuiHdFont_bOffered ? "offered" : "not offered");
+        jkGuiHdFont_aOffered[bMots] = jkGuiHdFont_wasmOffered(JKGUIHDFONT_NUM_FONTS, bMots);
+        stdPlatform_Printf("OpenJKDF2: HD menu fonts for %s %s\n", bMots ? "Mysteries of the Sith" : "Jedi Knight",
+                           jkGuiHdFont_aOffered[bMots] ? "offered" : "not offered");
     }
-    return jkGuiHdFont_bOffered;
+    return jkGuiHdFont_aOffered[bMots];
 }
 
 static const uint8_t* jkGuiHdFont_StripPixels(const stdFont* pFont, int* pW, int* pH, int* pPitch)
@@ -156,11 +168,12 @@ static int jkGuiHdFont_FontOf(const stdFont* pFont)
     if (!pPixels)
         return -1;
     jkGuiHdFontState* pState = &jkGuiHdFont_aState[font];
-    if (pState->pFont != pFont || pState->pPixels != pPixels)
+    if (pState->pFont != pFont || pState->pPixels != pPixels || pState->bMots != jkGuiHdFont_IsMots())
     {
         const jkGuiHdFontInfo* pInfo = jkGuiHdFont_Info(font);
         pState->pFont = pFont;
         pState->pPixels = pPixels;
+        pState->bMots = jkGuiHdFont_IsMots();
         pState->bOwn = w == pInfo->stripW && h == pInfo->stripH && jkGuiHdFont_Check(pFont, pPixels, w, h, pitch) == pInfo->check;
         stdPlatform_Printf("OpenJKDF2: HD menu fonts: %s is %s\n", pInfo->name,
                            pState->bOwn ? "the game's own, covered" : "not the game's own, left as it is");
@@ -350,7 +363,8 @@ void jkGuiHdFont_NoteGlyph(tVBuffer* vbuf, stdFont* pFont, int x, int y, const r
 // other colours there)
 static int jkGuiHdFont_ColoursMatch(void)
 {
-    return jkGuiHdFont_Fnv(0x811c9dc5u, &stdDisplay_masterPalette[224], 32 * sizeof(rdColor24)) == JKGUIHDFONT_MOTS_PALETTE_CHECK;
+    return jkGuiHdFont_Fnv(0x811c9dc5u, &stdDisplay_masterPalette[224], 32 * sizeof(rdColor24))
+        == (jkGuiHdFont_IsMots() ? JKGUIHDFONT_MOTS_PALETTE_CHECK : JKGUIHDFONT_JK_PALETTE_CHECK);
 }
 
 uint32_t jkGuiHdFont_Find(const uint8_t* pMenu, int pitch)
