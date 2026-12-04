@@ -123,7 +123,8 @@ test("the box's hint credits each game's pictures' makers", () => {
     const uni = readFileSync(new URL('../../../resource/ui/openjkdf2.uni', import.meta.url), 'latin1');
     const display = readFileSync(new URL('../../../src/Platform/SDL2/jkGUIDisplay.c', import.meta.url), 'utf8');
     const str = key => (new RegExp('^ *"' + key + '" +0 "([^"]*)"', 'm').exec(uni) || [])[1];
-    assert.match(str('GUIEXT_EN_HD_MENUS_HINT'), /JKLE_Cougar/);
+    assert.match(str('GUIEXT_EN_HD_MENUS_HINT'), /JKLE_Cougar.*Shimstock.*JKLE_Cougar/, "Jedi Knight's: JKLE_Cougar's pictures, Shimstock's fonts based on JKLE_Cougar's");
+    assert.ok(str('GUIEXT_EN_HD_MENUS_HINT').length <= 74, 'no longer than the longest hint before it');
     assert.match(str('GUIEXT_EN_HD_MENUS_HINT_MOTS'), /Shimstock.*JKLE_Cougar/);
     assert.ok(str('GUIEXT_EN_HD_MENUS_HINT_MOTS').length <= 74, 'no longer than the longest hint before it');
     const count = +/^MSGS (\d+)/m.exec(uni)[1];

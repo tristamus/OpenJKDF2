@@ -10,9 +10,10 @@
 // window's sides (up to 2.39:1). Jedi Knight and Mysteries of the Sith each have their own
 // pictures. Only the game's own art is covered: a background that a mod changed keeps its own
 // picture. See jkGUIHd.c.
-// Jedi Knight's HD pictures and HD menu fonts were provided by JKLE_Cougar; Mysteries of the
-// Sith's are Shimstock's, based on JKLE_Cougar's (credited in the box's hint, jkGUIDisplay.c). The
-// same box turns the HD menu fonts on (jkGUIHdFont.h).
+// Jedi Knight's HD pictures were provided by JKLE_Cougar, and its HD menu fonts are Shimstock's,
+// based on JKLE_Cougar's; Mysteries of the Sith's pictures and fonts are Shimstock's, based on
+// JKLE_Cougar's (credited in the box's hint, jkGUIDisplay.c). The same box turns the HD menu fonts
+// on (jkGUIHdFont.h).
 
 #define JKGUIHD_NUM_PICTURES (11)
 

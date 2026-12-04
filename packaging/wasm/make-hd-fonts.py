@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Makes the HD menu fonts (Setup > Display > Advanced > HD Menus and Backgrounds, with the HD
 # pictures), which the game fetches from beside the page when the box is ticked, from the sft/
-# folder of a zip: "Jedi Knight Hi-Res Fonts" for Jedi Knight, the "MotS Hi-Res Backgrounds" zip
-# (Shimstock's, based on JKLE_Cougar's) for Mysteries of the Sith. Each has small0, small1, med0,
+# folder of a zip, Shimstock's, based on JKLE_Cougar's: "Jedi Knight Hi-Res Fonts" for Jedi Knight,
+# "MotS Hi-Res Backgrounds" for Mysteries of the Sith. Each has small0, small1, med0,
 # med1, med2, large0, large1 and large2.png, each the game's font strip (ui/sft/<name>.sft) drawn
 # 4 times as large, in its colours, on a clear background.
 # Needs Python 3 with Pillow (WebP) and numpy, and the game's ui/sft fonts and ui/bm/bkMain.bm,
