@@ -1,4 +1,4 @@
-MSGS 140          # <--- DON'T FORGET TO UPDATE THIS COUNT
+MSGS 142          # <--- DON'T FORGET TO UPDATE THIS COUNT
 
 #  "<key>"     <unused number>   "<string>"
 
@@ -27,6 +27,8 @@ MSGS 140          # <--- DON'T FORGET TO UPDATE THIS COUNT
    "GUIEXT_DISABLE_WAGGLE_HINT"           0 "Disable weapon waggle when moving?"
    "GUIEXT_DISABLE_STRAFE_TILT"           0 "Disable Strafe Camera Tilt"
    "GUIEXT_DISABLE_STRAFE_TILT_HINT"      0 "Disable camera tilt when strafing?"
+   "GUIEXT_DISABLE_WEAPON_SHAKE"          0 "Disable Weapon Camera Shake"
+   "GUIEXT_DISABLE_WEAPON_SHAKE_HINT"     0 "Disable camera shake when firing weapons?"
    "GUIEXT_CROSSHAIR_SCALE"               0 "Crosshair Scale"
    "GUIEXT_CROSSHAIR_SCALE_HINT"          0 "Adjust the size of the crosshair (from 0% to 200%)"
 

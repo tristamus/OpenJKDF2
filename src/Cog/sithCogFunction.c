@@ -27,6 +27,7 @@
 #include "World/sithWorld.h"
 #include "World/sithWeapon.h"
 #include "World/jkPlayer.h"
+#include "Gameplay/sithInventory.h"
 #include "Main/jkGame.h"
 #include "General/stdFnames.h"
 #include "General/stdPalEffects.h"
@@ -911,6 +912,24 @@ void sithCogFunction_SetCameraZoom(sithCog *pCog)
     }
 }
 
+#ifdef QOL_IMPROVEMENTS
+// Added: is this cog the script of a weapon (an items.dat bin flagged as a
+// weapon: fists, saber, guns, detonators, MotS's E-Web, and any mod's own
+// weapon cogs listed there)?
+static int sithCogFunction_IsWeaponCog(sithCog *pCog)
+{
+    if (!pCog)
+        return 0;
+    for (int i = 0; i < SITHBIN_NUMBINS; i++)
+    {
+        SithInventoryType* pType = sithInventory_GetType(i);
+        if (pType && pType->cog == pCog && (pType->flags & ITEMINFO_WEAPON))
+            return 1;
+    }
+    return 0;
+}
+#endif
+
 void sithCogFunction_SetPOVShake(sithCog *pCog)
 {
     rdVector3 v3;
@@ -921,7 +940,19 @@ void sithCogFunction_SetPOVShake(sithCog *pCog)
     if ( sithCogExec_PopVector(pCog, &v3) )
     {
         if ( sithCogExec_PopVector(pCog, &v4) )
+        {
+#ifdef QOL_IMPROVEMENTS
+            // Added: Setup > Gameplay "Disable Weapon Camera Shake". Weapon
+            // cogs jolt the view each time they fire (or a saber swings);
+            // with the box ticked those jolts are dropped. Shakes from
+            // anything else (level quakes, explosions in level scripts) still
+            // play. The shake only moves this screen's camera, so aim,
+            // physics and network messages are the same either way.
+            if (jkPlayer_bDisableWeaponShake && sithCogFunction_IsWeaponCog(pCog))
+                return;
+#endif
             sithCamera_SetPOVShake(&v4, &v3, v2, a1a);
+        }
     }
 }
 

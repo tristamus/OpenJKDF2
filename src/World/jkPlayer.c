@@ -85,6 +85,7 @@ int jkPlayer_setCrosshairOnFist = 1;
 int jkPlayer_setCrosshairThirdPerson = 0; // Added: the crosshair in third person too
 int jkPlayer_bDisableWeaponWaggle = 0;
 int jkPlayer_bDisableStrafeTilt = 0; // Added: keep the first-person view level when moving sideways
+int jkPlayer_bDisableWeaponShake = 0; // Added: no view shake from your own weapons firing
 int jkPlayer_bHasLoadedSettingsOnce = 0;
 int jkPlayer_bEnableEmissiveTextures = 1;
 int jkPlayer_bEnableClassicLighting = 0;
@@ -215,6 +216,7 @@ void jkPlayer_StartupVars()
     sithCvar_RegisterBool("hud_setCrosshairThirdPerson", 0,                         &jkPlayer_setCrosshairThirdPerson,  CVARFLAG_LOCAL);
     sithCvar_RegisterBool("hud_disableWeaponWaggle",    0,                          &jkPlayer_bDisableWeaponWaggle,     CVARFLAG_LOCAL);
     sithCvar_RegisterBool("hud_disableStrafeTilt",      0,                          &jkPlayer_bDisableStrafeTilt,       CVARFLAG_LOCAL);
+    sithCvar_RegisterBool("hud_disableWeaponShake",     0,                          &jkPlayer_bDisableWeaponShake,      CVARFLAG_LOCAL);
     sithCvar_RegisterFlex("g_canonicalCogTickrate",     CANONICAL_COG_TICKRATE,     &jkPlayer_canonicalCogTickrate,     CVARFLAG_LOCAL);
     sithCvar_RegisterFlex("g_canonicalPhysTickrate",    CANONICAL_PHYS_TICKRATE,    &jkPlayer_canonicalPhysTickrate,    CVARFLAG_LOCAL);
 
@@ -272,6 +274,7 @@ void jkPlayer_ResetVars()
     jkPlayer_setCrosshairThirdPerson = 0;
     jkPlayer_bDisableWeaponWaggle = 0;
     jkPlayer_bDisableStrafeTilt = 0;
+    jkPlayer_bDisableWeaponShake = 0;
 
     jkPlayer_bHasLoadedSettingsOnce = 0;
 #endif
@@ -639,6 +642,7 @@ void jkPlayer_WriteConf(char16_t *name)
         stdJSON_SaveBool(ext_fpath, "setCrosshairThirdPerson", jkPlayer_setCrosshairThirdPerson);
         stdJSON_SaveBool(ext_fpath, "bDisableWeaponWaggle", jkPlayer_bDisableWeaponWaggle);
         stdJSON_SaveBool(ext_fpath, "bDisableStrafeTilt", jkPlayer_bDisableStrafeTilt);
+        stdJSON_SaveBool(ext_fpath, "bDisableWeaponShake", jkPlayer_bDisableWeaponShake);
 #endif
 #ifdef FIXED_TIMESTEP_PHYS
         stdJSON_SaveBool(ext_fpath, "bJankyPhysics", jkPlayer_bJankyPhysics);
@@ -856,6 +860,7 @@ int jkPlayer_ReadConf(char16_t *name)
         jkPlayer_setCrosshairThirdPerson = stdJSON_GetBool(ext_fpath, "setCrosshairThirdPerson", jkPlayer_setCrosshairThirdPerson);
         jkPlayer_bDisableWeaponWaggle = stdJSON_GetBool(ext_fpath, "bDisableWeaponWaggle", jkPlayer_bDisableWeaponWaggle);
         jkPlayer_bDisableStrafeTilt = stdJSON_GetBool(ext_fpath, "bDisableStrafeTilt", jkPlayer_bDisableStrafeTilt);
+        jkPlayer_bDisableWeaponShake = stdJSON_GetBool(ext_fpath, "bDisableWeaponShake", jkPlayer_bDisableWeaponShake);
 #endif
 #ifdef FIXED_TIMESTEP_PHYS
         jkPlayer_bJankyPhysics = stdJSON_GetBool(ext_fpath, "bJankyPhysics", jkPlayer_bJankyPhysics);

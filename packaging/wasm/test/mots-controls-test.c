@@ -122,6 +122,7 @@ int jkPlayer_setCrosshairOnFist = 1;
 int jkPlayer_setCrosshairThirdPerson = 0;
 int jkPlayer_bDisableWeaponWaggle = 0;
 int jkPlayer_bDisableStrafeTilt = 0;
+int jkPlayer_bDisableWeaponShake = 0;
 int jkPlayer_bEnableEmissiveTextures = 1;
 int jkPlayer_bEnableClassicLighting = 0;
 #ifdef FIXED_TIMESTEP_PHYS
