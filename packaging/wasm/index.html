@@ -2110,6 +2110,17 @@
         text-indent: 0;
         vertical-align: 1px;
       }
+      /* The announcement (Moderate, Antonio 2026-12-06): only the person coming in sees it, under
+         "You came in", in a band of its own with its tag, so no player's line can pass for it
+         (players can't post links, nor take "Announcement" for a name). */
+      .chat-log p.notice { margin: 4px 0; padding: 3px 8px 4px 22px; text-indent: -14px; font-weight: normal;
+                           background: #2a2306; border-left: 3px solid var(--gold); color: #f2e8c9; }
+      .chat-log p.notice .chat-tag { margin-right: 6px; }
+      .chat-log p.notice a { color: #8fc8ff; text-decoration: underline; }
+      .chat-log p.notice .only { color: #9a9a9a; }
+      .room-chat.white .chat-log p.notice { background: #fff6d5; border-left-color: #b07a00; color: #000; }
+      .room-chat.white .chat-log p.notice a { color: #0000ee; }
+      .room-chat.white .chat-log p.notice .only { color: #808080; }
       .chat-say, .chat-name { display: flex; gap: 6px; align-items: stretch; padding: 4px 6px; background-color: var(--win-grey); }
       /* The count sits in the box's bottom right corner (Antonio asked), with room kept for it on the right,
          and Send is as tall as the box. */
@@ -2214,6 +2225,20 @@
       .mod-panel button { padding: 1px 8px; border: 2px outset #fff; background: var(--win-grey); color: #000; font: 11px Verdana, sans-serif; cursor: pointer; }
       .mod-panel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
       .mod-panel .none { color: #555; font-size: 11px; }
+      .mod-panel .ann-box { position: relative; margin: 4px 0 2px; }
+      .mod-panel textarea { display: block; box-sizing: border-box; width: 100%; height: 100px; margin: 0; padding: 3px 5px 14px;
+                            resize: none; border: 2px inset #fff; background: #fff; color: #000; font: 12px/16px Verdana, Geneva, sans-serif; }
+      .mod-panel textarea:disabled { background: #e4e1db; color: #333; }
+      .mod-panel .ann-box .count { position: absolute; right: 6px; bottom: 3px; color: #808080; font-size: 10px; pointer-events: none; }
+      .mod-panel .ann-box .count.full { color: #a00; font-weight: bold; }
+      .mod-panel .ann-show { margin: 4px 0 0; }
+      .mod-panel .ann-show > span { display: block; margin: 0 0 1px; }
+      .mod-panel .ann-show label { margin: 1px 0 1px 4px; }
+      .mod-panel .ann-fix { color: #333; font-size: 11px; }
+      .mod-panel .saved { color: #555; font-size: 11px; }
+      .mod-panel .saved.unsaved { color: #7a5200; font-weight: bold; }
+      .mod-panel button.default { border-color: #000; box-shadow: inset 1px 1px #fff; font-weight: bold; }
+      .mod-panel button:disabled { color: #808080; cursor: default; }
 
       /* Classic text (Text in Chat's menu, kept in the browser): the whole
          room window as 1997 Windows drew it, every letter in whole pixels
@@ -2248,7 +2273,8 @@
       #room.classic .round, .style-2001 #room.classic .zone-button { font-family: 'Zone Room Pixel 12', Verdana, Geneva, sans-serif; }
       #room.classic .table-info, #room.classic .table-summary, #room.classic .chat-name .fine, #room.classic .chat-rule,
       #room.classic .mod-panel .fine, #room.classic .mod-panel table, #room.classic .mod-panel button,
-      #room.classic .mod-panel .none, #room.classic .watch-tag, #room.classic .watch-off { font-family: 'Zone Room Pixel 11', Verdana, Geneva, sans-serif; }
+      #room.classic .mod-panel .none, #room.classic .mod-panel textarea, #room.classic .mod-panel .ann-fix, #room.classic .mod-panel .saved,
+      #room.classic .watch-tag, #room.classic .watch-off { font-family: 'Zone Room Pixel 11', Verdana, Geneva, sans-serif; }
       #room.classic .table-info .info-clock small, #room.classic .table-info .info-note, #room.classic .table-players .host-tag,
       #room.classic .chat-say .count, #room.classic .chat-menu .head, #room.classic .mod-panel .mod-title button { font-family: 'Zone Room Pixel 10', Verdana, Geneva, sans-serif; }
       #room.classic .table-relay, #room.classic .table-info .info-sec, #room.classic .table-info th, #room.classic .chat-tag { font-family: 'Zone Room Pixel 9', Verdana, Geneva, sans-serif; }
@@ -2962,6 +2988,8 @@
         #room.classic .chat-say textarea, #room.classic .chat-name input { font-family: Verdana, Geneva, sans-serif; }
         .chat-rule { display: none; }
         .mod-panel { left: 8px !important; right: 8px; width: auto; }
+        .mod-panel textarea { height: 150px; font-size: 16px; line-height: 21px; }
+        #room.classic .mod-panel textarea { font-family: Verdana, Geneva, sans-serif; }
       }
       @media (prefers-reduced-motion: reduce) {
         .table-seats.changed { animation: none; }
@@ -14572,6 +14600,12 @@
       var CHAT_TIMES_KEY = 'jkdf2mp-chat-times';    // 'off': no times on the chat's lines (Show times in Chat's menu)
       var CHAT_STYLE_KEY = 'jkdf2mp-chat-style';    // this player's text style, one of CHAT_STYLES (none: the Zone's)
       var CHAT_OTHERS_KEY = 'jkdf2mp-chat-others';  // 'off': everyone else's lines in the Zone's style
+      var CHAT_NOTICE_KEY = 'jkdf2mp-chat-notice';  // the announcement this browser last showed (its version)
+      // The announcement (Antonio, 2026-12-06): the site owner writes it in Moderate, links
+      // allowed (the only place they are), and only the person coming into a room sees it, the
+      // first time that browser comes into any room or every time. The lobby keeps it (chat
+      // notice) and puts it in the log a page gets as it comes in; at most this long.
+      var CHAT_NOTICE_MAX = 500, CHAT_NOTICE_LINES = 6;
       // The text styles a line may have (Antonio, 2026-12-02: players' text size and weight
       // "within reason", seen by everyone): Small or Large, and Regular; the lobby takes no
       // others (jkdf2mp-bb-server's src/chat.js STYLES).
@@ -14602,11 +14636,14 @@
       // times: each line shows when it was said (Show times in Chat's menu).
       // style: this player's text style (CHAT_STYLES, '' for the Zone's), which the lobby
       // gives their lines; others: everyone else's lines in theirs.
+      // notice: the announcement shown in this room window ({v, text}, null for none), decided
+      // once for noticeRoom as the window opened; noticeDraft: the owner's words in Moderate
+      // before they're saved ({on, text, every, fix}); noticeSaving: Save on its way.
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
                        mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, times: true, style: '', others: true, ignore: [], mine: 0,
                        mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
-                       reported: {} };
+                       reported: {}, notice: null, noticeRoom: '', noticeDraft: null, noticeSaving: false };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
         chatLive.white = localStorage.getItem(CHAT_WHITE_KEY) !== 'black';
@@ -14671,6 +14708,8 @@
         if (!key || key !== chatLive.room) {
           chatLive.room = '';
           chatLive.lines = [];
+          chatLive.notice = null;
+          chatLive.noticeRoom = '';
           chatLive.who = null;
           chatLive.you = { name: '', muted: 0, mod: 0 };
           chatLive.sending = '';
@@ -14702,6 +14741,11 @@
           } else if (m[1] === 'you') chatTakeYou(v);
           else if (m[1] === 'mods') {
             chatLive.mods = v;
+            // Saved: the lobby's words from now on.
+            if (chatLive.noticeSaving) {
+              chatLive.noticeSaving = false;
+              chatLive.noticeDraft = null;
+            }
             chatRenderBox();
             chatPanelRender();
           }
@@ -14747,6 +14791,12 @@
         chatLive.whoRoom = v.room;
         chatLive.sending = '';
         chatLive.reported = {};
+        // The announcement, once as the window opens (a log again after the
+        // lobby reconnects doesn't show it again).
+        if (chatLive.noticeRoom !== v.room) {
+          chatLive.noticeRoom = v.room;
+          chatLive.notice = chatNoticeFor(v.notice);
+        }
         chatTakeYou(v.you || {}, true);
         // A moderator's key, once the lobby has this page in the room.
         if (chatLive.modKey && !chatLive.you.mod) lobbySay('chat mod ' + lookBase64(chatLive.modKey));
@@ -14765,7 +14815,8 @@
 
       function chatTakeYou(v, quiet) {
         var was = chatLive.you;
-        chatLive.you = { name: typeof v.name === 'string' ? v.name : '', muted: Number(v.muted) || 0, mod: v.mod ? 1 : 0 };
+        chatLive.you = { name: typeof v.name === 'string' ? v.name : '', muted: Number(v.muted) || 0, mod: v.mod ? 1 : 0,
+                         owner: v.mod && v.owner ? 1 : 0 };
         if (chatLive.you.name) {
           chatLive.taken = '';
           chatNameWhy.textContent = '';
@@ -14805,10 +14856,16 @@
         paused: 'The chat is paused. Only moderators can talk for now.',
         name: 'Pick a name to talk.',
         crowd: "Four names from your internet connection are already in this room's chat, so this page can read it but not talk.",
-        room: "This room doesn't have a chat."
+        room: "This room doesn't have a chat.",
+        notice: "The announcement wasn't saved: at most " + CHAT_NOTICE_MAX + ' characters on ' + CHAT_NOTICE_LINES +
+                " lines, and only the site owner's moderator link can change it."
       };
       function chatTakeNo(why, n) {
         chatSent();
+        if (why === 'notice') {
+          chatLive.noticeSaving = false;
+          chatPanelRender();
+        }
         if (why === 'empty') return;
         if (why === 'mod') {
           if (!chatLive.modKey) return;
@@ -14823,11 +14880,11 @@
           chatRenderBox();
           return;
         }
-        // A web address for a name (the game's too), or one that reads as
-        // the chat's own lines: the lobby took none.
+        // A web address for a name (the game's too), one that reads as the
+        // chat's own lines, or "Announcement": the lobby took none.
         if (why === 'badname') {
           chatLive.taken = '';
-          chatNameWhy.textContent = "That name can't be used in chat: no web addresses. Pick another one to talk.";
+          chatNameWhy.textContent = "That name can't be used in chat: no web addresses, and not \u201cAnnouncement\u201d. Pick another one to talk.";
           chatRenderBox();
           return;
         }
@@ -14897,9 +14954,53 @@
         t.dateTime = new Date(l.at).toISOString();
         return t;
       }
+      // The announcement in a room's log as it comes in: shown if it's on and
+      // either every time or this browser hasn't shown this one yet (which it
+      // then has). {v, text} or null.
+      function chatNoticeFor(n) {
+        if (!n || typeof n !== 'object' || typeof n.text !== 'string' || !n.text || !(Number(n.v) > 0)) return null;
+        var v = String(n.v), seen = '';
+        try { seen = localStorage.getItem(CHAT_NOTICE_KEY) || ''; } catch (e) {}
+        if (!n.every && seen === v) return null;
+        try { localStorage.setItem(CHAT_NOTICE_KEY, v); } catch (e) {}
+        return { v: v, text: n.text.slice(0, CHAT_NOTICE_MAX * 2) };
+      }
+
+      // The announcement's words as the log shows them: text, and links for
+      // http and https addresses alone, as written or as [words](address).
+      // Never as HTML.
+      var CHAT_LINK_RE = /\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)'"])/gi;
+      function chatLinked(text) {
+        var out = [], at = 0, m;
+        CHAT_LINK_RE.lastIndex = 0;
+        while ((m = CHAT_LINK_RE.exec(text))) {
+          if (m.index > at) out.push(document.createTextNode(text.slice(at, m.index)));
+          var url = null;
+          try { url = new URL(m[2] || m[3]); } catch (e) {}
+          if (url && (url.protocol === 'https:' || url.protocol === 'http:')) {
+            var a = el('a', null, m[1] || m[3].replace(/^https?:\/\//i, ''));
+            a.href = url.href;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer nofollow';
+            a.title = url.href;
+            out.push(a);
+          } else out.push(document.createTextNode(m[0]));
+          at = CHAT_LINK_RE.lastIndex;
+        }
+        if (at < text.length) out.push(document.createTextNode(text.slice(at)));
+        return out;
+      }
+
       function chatLineEl(l) {
         var p = el('p');
         p.dataset.id = String(l.id);
+        if (l.kind === 'notice') {
+          p.className = 'notice';
+          p.append(el('span', 'chat-tag', 'ANNOUNCEMENT'));
+          chatLinked(l.text).forEach(function(n) { p.append(n); });
+          p.append(' ', el('span', 'only', l.preview ? '(preview, only you see this)' : '(only you see this)'));
+          return p;
+        }
         if (l.kind === 'enter' || l.kind === 'exit') {
           p.className = 'came';
           if (l.at) p.append(chatTime(l));
@@ -14948,12 +15049,20 @@
         lines.forEach(function(l) {
           if (!l.old && !marked) {
             chatLog.append(chatCameMark());
+            chatNoticeAppend();
             marked = true;
           }
           chatLog.append(chatLineEl(l));
         });
-        if (!marked) chatLog.append(chatCameMark());
+        if (!marked) {
+          chatLog.append(chatCameMark());
+          chatNoticeAppend();
+        }
         if (end) chatLog.scrollTop = chatLog.scrollHeight;
+      }
+      // The announcement, under "You came in".
+      function chatNoticeAppend() {
+        if (chatLive.notice) chatLog.append(chatLineEl({ id: 'n' + chatLive.notice.v, kind: 'notice', text: chatLive.notice.text }));
       }
       function chatCameMark() {
         var p = el('p', 'mark', 'You came in at ' + chatWhen(chatLive.came));
@@ -14972,7 +15081,7 @@
             if (p) p.remove();
           });
         }
-        if (end || l.kind === 'mine' || chatSame(l.name, chatLive.you.name)) chatLog.scrollTop = chatLog.scrollHeight;
+        if (end || l.kind === 'mine' || l.kind === 'notice' || chatSame(l.name, chatLive.you.name)) chatLog.scrollTop = chatLog.scrollHeight;
       }
 
       // The panel, the box and the toolbar, as things are.
@@ -15468,6 +15577,20 @@
         p.addEventListener('change', function(ev) {
           var c = ev.target.closest('input[data-mod]');
           if (c) lobbySay('chat ' + c.dataset.mod + ' ' + (c.checked ? 'on' : 'off'));
+          var n = ev.target.closest('input[data-notice]');
+          if (n) {
+            var d = chatNoticeDraft();
+            if (n.dataset.notice === 'every') d.every = n.value === 'every';
+            else d[n.dataset.notice] = n.checked;
+            chatPanelRender();
+          }
+        });
+        // Typing the announcement: its count and Save as it goes (the panel
+        // isn't drawn again, so the caret stays where it is).
+        p.addEventListener('input', function(ev) {
+          if (!ev.target.matches('textarea[data-notice]')) return;
+          chatNoticeDraft().text = ev.target.value;
+          chatNoticeState(p);
         });
         room.append(p);
         chatPanelRender();
@@ -15489,6 +15612,8 @@
         var p = chatLive && chatLive.panel;
         if (!p) return;
         var a = document.activeElement, focus = a && p.contains(a) ? a.dataset.focus : '';
+        var sel = focus && a.tagName === 'TEXTAREA' ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
+        var scrolled = p.scrollTop;
         var mods = chatLive.mods || {};
         var mutes = Array.isArray(mods.mutes) ? mods.mutes : [];
         var reports = Array.isArray(mods.reports) ? mods.reports : [];
@@ -15561,13 +15686,109 @@
         } else rep.append(el('p', 'none', 'None'));
         var stop = el('div', 'row');
         stop.append(button('Stop moderating on this browser', 'stop'));
-        body.append(here, muted, rep, stop);
+        body.append(here, chatNoticeFieldset(button), muted, rep, stop);
         p.replaceChildren(title, body);
+        chatNoticeState(p);
         if (focus) {
           var f = p.querySelector('[data-focus="' + focus + '"]');
           if (f) f.focus();
+          if (f && sel) {
+            f.setSelectionRange(sel[0], sel[1]);
+            f.scrollTop = sel[2];
+          }
         }
+        p.scrollTop = scrolled;
       }
+
+      // The announcement as Moderate shows it: the lobby's, or the owner's
+      // words before they're saved.
+      function chatNoticeSaved() {
+        var n = chatLive.mods && chatLive.mods.notice;
+        return n && typeof n === 'object' ? { on: !!n.on, text: typeof n.text === 'string' ? n.text : '', every: !!n.every,
+                                              at: Number(n.at) || 0 } :
+                                            { on: false, text: '', every: false, at: 0 };
+      }
+      function chatNoticeDraft() {
+        if (!chatLive.noticeDraft) {
+          var n = chatNoticeSaved();
+          chatLive.noticeDraft = { on: n.on, text: n.text, every: n.every, fix: false };
+        }
+        return chatLive.noticeDraft;
+      }
+      function chatNoticeShown() {
+        var n = chatNoticeSaved(), d = chatLive.noticeDraft;
+        return d ? { on: d.on, text: d.text, every: d.every, fix: d.fix, at: n.at } : { on: n.on, text: n.text, every: n.every, fix: false, at: n.at };
+      }
+      function chatNoticeLines(text) { return text.split('\n').length; }
+      // Its count, whether it may be saved and what the line by Save says.
+      function chatNoticeState(p) {
+        var box = p.querySelector('.ann-box');
+        if (!box) return;
+        var n = chatNoticeShown(), saved = chatNoticeSaved(), d = chatLive.noticeDraft;
+        var len = Array.from(n.text).length, lines = chatNoticeLines(n.text);
+        var count = box.querySelector('.count');
+        count.textContent = lines > CHAT_NOTICE_LINES ? lines + '/' + CHAT_NOTICE_LINES + ' lines' : len + '/' + CHAT_NOTICE_MAX;
+        count.classList.toggle('full', len >= CHAT_NOTICE_MAX || lines > CHAT_NOTICE_LINES);
+        var changed = !!d && (d.on !== saved.on || d.text !== saved.text || d.every !== saved.every);
+        var save = p.querySelector('button[data-act="notice-save"]');
+        if (save) save.disabled = !changed || chatLive.noticeSaving || len > CHAT_NOTICE_MAX || lines > CHAT_NOTICE_LINES;
+        var status = p.querySelector('.ann .saved');
+        status.textContent = chatLive.noticeSaving ? 'Saving…' : changed ? 'Not saved yet' : saved.at ? 'Saved ' + chatWhen(saved.at) : '';
+        status.classList.toggle('unsaved', changed && !chatLive.noticeSaving);
+        var me = p.querySelector('button[data-act="notice-show"]');
+        if (me) me.disabled = !/\S/.test(n.text);
+      }
+      // Moderate's Announcement: for the site owner's link to change; other
+      // moderators see it as it is.
+      function chatNoticeFieldset(button) {
+        var n = chatNoticeShown(), can = !!chatLive.you.owner;
+        var f = el('fieldset', 'ann');
+        f.append(el('legend', null, 'Announcement (all three rooms)'));
+        function input(type, what, text, on, value) {
+          var label = el('label', what === 'fix' ? 'ann-fix' : null);
+          var c = el('input');
+          c.type = type;
+          c.checked = on;
+          c.disabled = !can;
+          c.dataset.notice = what;
+          c.dataset.focus = 'notice-' + what + (value ? '-' + value : '');
+          if (value) {
+            c.name = 'notice-every';
+            c.value = value;
+          }
+          label.append(c, el('span', null, text));
+          return label;
+        }
+        var box = el('div', 'ann-box'), ta = el('textarea');
+        ta.value = n.text;
+        ta.maxLength = CHAT_NOTICE_MAX;
+        ta.disabled = !can;
+        ta.dataset.notice = 'text';
+        ta.dataset.focus = 'notice-text';
+        ta.spellcheck = true;
+        ta.placeholder = 'Welcome! Links work here: https://… or [words](https://…)';
+        ta.setAttribute('aria-label', 'Announcement');
+        box.append(ta, el('span', 'count'));
+        var show = el('div', 'ann-show');
+        show.append(el('span', null, 'Show it:'),
+          input('radio', 'every', 'Only the first time they come into any room', !n.every, 'first'),
+          input('radio', 'every', 'Every time they come into a room', n.every, 'every'));
+        var row = el('div', 'row');
+        if (can) {
+          var save = button('Save', 'notice-save');
+          save.className = 'default';
+          row.append(save);
+        }
+        row.append(button('Show me', 'notice-show'), el('span', 'saved'));
+        f.append(input('checkbox', 'on', 'On: show it to each person who comes into a room', n.on), box, show);
+        if (can) f.append(input('checkbox', 'fix', 'Small fix: people who already saw it don\u2019t see it again', !!n.fix));
+        f.append(row, el('p', 'fine', can ?
+          'Only the person coming in sees it, at the bottom of the chat, once per room window they open. ' +
+          'Links work here and nowhere else: paste a web address, or write [words](https://\u2026) to show words.' :
+          "Only the site owner's moderator link can change it. Only the person coming in sees it."));
+        return f;
+      }
+
       function chatPanelClick(ev) {
         var b = ev.target.closest('button[data-act]');
         if (!b) return;
@@ -15579,6 +15800,22 @@
           chatLive.clearing = false;
           lobbySay('chat clear');
           chatPanelRender();
+        }
+        else if (act === 'notice-save') {
+          var d = chatLive.noticeDraft;
+          if (!d || !chatLive.you.owner) return;
+          var json = JSON.stringify({ on: d.on, text: d.text, every: d.every, fix: d.fix });
+          if (lobbySay('chat notice ' + lookBase64(json))) {
+            chatLive.noticeSaving = true;
+            chatPanelRender();
+          }
+        }
+        else if (act === 'notice-show') {
+          var t = chatNoticeShown().text.replace(/^\s+|\s+$/g, '');
+          if (!t) return;
+          var l = { id: 'm' + (++chatLive.mine), kind: 'notice', text: t, preview: true };
+          chatLive.lines.push(l);
+          chatAppend(l);
         }
         else if (act === 'unmute') lobbySay('chat unmute ' + id);
         else if (act === 'dismiss') lobbySay('chat dismiss ' + id);

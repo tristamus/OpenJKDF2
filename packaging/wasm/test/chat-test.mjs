@@ -52,10 +52,16 @@ const H = 3600 * 1000;
 
 // The lobby stand-in: the lobby line, then what a page's chat lines get.
 // said: every line the page sent, in order.
-function lobby({ chat = true } = {}) {
-    const lb = { said: [], ws: null, room: '', name: '', mod: false, nextId: 1000 };
+// notice: the announcement ({on, text, every, v, at}); owner: whether a
+// moderator's key is the site owner's.
+function lobby({ chat = true, notice = null, owner = true } = {}) {
+    const lb = { said: [], ws: null, room: '', name: '', mod: false, nextId: 1000, notice, owner };
+    lb.mods = () => ({ mutes: [{ id: 7, name: 'Spam_Bot_9', until: Date.now() + 2 * H, by: 'mod' }],
+                       reports: [{ id: 8, at: Date.now() - 60000, room: 'nar-shaddaa', line: 12, name: 'DarkJedi_7',
+                                   text: 'hosting CTF', by: 'Qu_Rahn' }],
+                       notice: lb.notice || { on: false, text: '', every: false, v: 0, at: 0 } });
     lb.send = (op, v) => lb.ws.send('chat ' + op + (v === undefined ? '' : typeof v === 'string' ? ' ' + v : ' ' + b64(JSON.stringify(v))));
-    lb.you = () => ({ name: lb.name, muted: 0, mod: lb.mod ? 1 : 0 });
+    lb.you = () => ({ name: lb.name, muted: 0, mod: lb.mod ? 1 : 0, ...(lb.mod && lb.owner ? { owner: 1 } : {}) });
     lb.chats = () => lb.said.filter(l => l.startsWith('chat '));
     lb.route = ws => {
         lb.ws = ws;
@@ -81,6 +87,7 @@ function lobby({ chat = true } = {}) {
                     // Yesterday whatever the time now (26 hours ago isn't, just after midnight).
                     const yesterday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime();
                     lb.send('log', { room: lb.room, slow: false, paused: false, who: { names: ['DarkJedi_7'], n: 2 }, you: lb.you(),
+                                     ...(lb.notice && lb.notice.on ? { notice: { v: lb.notice.v, text: lb.notice.text, every: lb.notice.every ? 1 : 0 } } : {}),
                                      lines: [{ id: 11, at: yesterday, name: 'Corran_H', text: 'GG last night' },
                                              { id: 12, at: now - H, name: 'DarkJedi_7', text: 'hosting CTF\nanyone?' },
                                              { id: 13, at: now - H / 2, kind: 'note', text: 'Slow mode is off.' }] });
@@ -100,9 +107,14 @@ function lobby({ chat = true } = {}) {
                 if (unb64(a[2]) !== KEY) return lb.send('no mod');
                 lb.mod = true;
                 lb.send('you', lb.you());
-                lb.send('mods', { mutes: [{ id: 7, name: 'Spam_Bot_9', until: Date.now() + 2 * H, by: 'mod' }],
-                                  reports: [{ id: 8, at: Date.now() - 60000, room: 'nar-shaddaa', line: 12, name: 'DarkJedi_7',
-                                              text: 'hosting CTF', by: 'Qu_Rahn' }] });
+                lb.send('mods', lb.mods());
+            } else if (a[1] === 'notice') {
+                if (!lb.mod || !lb.owner) return lb.send('no notice');
+                const v = JSON.parse(unb64(a[2]));
+                const was = lb.notice || { text: '', v: 0 };
+                lb.notice = { on: !!v.on, text: v.text, every: !!v.every,
+                              v: v.text !== was.text && !(v.fix && was.v) ? was.v + 1 : was.v, at: Date.now() };
+                lb.send('mods', lb.mods());
             }
         });
     };
@@ -113,12 +125,12 @@ const browser = await chromium.launch();
 
 // A page with the stand-in lobby, its player named Rogue_Nine unless
 // noName; store: more localStorage.
-async function open({ chat = true, noName = false, hash = '', store = {}, device = null } = {}) {
+async function open({ chat = true, noName = false, hash = '', store = {}, device = null, notice = null, owner = true } = {}) {
     const ctx = await browser.newContext(device ? { ...device } : { viewport: { width: 1100, height: 800 } });
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(String(e)));
-    const lb = lobby({ chat });
+    const lb = lobby({ chat, notice, owner });
     await page.routeWebSocket(/\/relay$/, lb.route);
     await page.addInitScript(([noName, store]) => {
         if (sessionStorage.getItem('chat-test-set')) return;
@@ -758,6 +770,107 @@ await test('on a phone the chat fits under the room, with the box in sight', asy
     assert.ok(box.y + box.height <= vp.height, 'the box is in the window: ' + JSON.stringify(box));
     assert.equal(await page.getAttribute('#chat-text', 'placeholder'), 'Talk to the room');
     await page.ctx.close();
+});
+
+const NOTICE = 'Welcome! Read the [Steam guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345).\n' +
+               'Discord: https://discord.gg/gdjhdcHgyX. Not links: javascript:alert(1) [x](javascript:alert(1)) <b>bold</b>';
+async function reopen(page) {
+    await page.click('#room .close');
+    await eventually(() => page.lb.room === '', 'out of the chat');
+    await openRoom(page);
+    await eventually(() => page.lb.room === 'nar-shaddaa', 'in again');
+    await page.waitForSelector('#chat-log p[data-came]');
+    await page.waitForTimeout(150);
+}
+
+await test('the announcement: under "You came in", links only for http and https, the first time on this browser or every time', async () => {
+    const page = await open({ notice: { on: true, v: 5, text: NOTICE, every: false, at: Date.now() } });
+    await openRoom(page);
+    await page.waitForSelector('#chat-log p.notice');
+    assert.equal(await page.evaluate(() => document.querySelector('#chat-log p[data-came]').nextElementSibling.className), 'notice');
+    assert.equal(await page.textContent('#chat-log p.notice'),
+                 'ANNOUNCEMENTWelcome! Read the Steam guide.\nDiscord: discord.gg/gdjhdcHgyX. Not links: javascript:alert(1) ' +
+                 '[x](javascript:alert(1)) <b>bold</b> (only you see this)');
+    const links = await page.$$eval('#chat-log p.notice a', as => as.map(a => [a.textContent, a.href, a.target, a.rel]));
+    assert.deepEqual(links, [['Steam guide', 'https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345', '_blank', 'noopener noreferrer nofollow'],
+                             ['discord.gg/gdjhdcHgyX', 'https://discord.gg/gdjhdcHgyX', '_blank', 'noopener noreferrer nofollow']]);
+    assert.equal(await page.$('#chat-log p.notice b'), null, 'never HTML');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-notice')), '5');
+    // Lines said later go under it; it isn't anyone's line (no name's menu).
+    await page.fill('#chat-text', 'thanks');
+    await page.press('#chat-text', 'Enter');
+    await page.waitForSelector('#chat-log p.me');
+    assert.equal(await page.$('#chat-log p.notice [data-chat-who]'), null);
+    // The first time only: not when the window opens again.
+    await reopen(page);
+    assert.equal(await page.$('#chat-log p.notice'), null, 'shown once on this browser');
+    // Every time: each time the window opens.
+    page.lb.notice.every = true;
+    await reopen(page);
+    await page.waitForSelector('#chat-log p.notice');
+    // New words (a new version) show once more, the first time only.
+    page.lb.notice = { on: true, v: 6, text: 'Game night Friday!', every: false, at: Date.now() };
+    await reopen(page);
+    assert.match(await page.textContent('#chat-log p.notice'), /^ANNOUNCEMENTGame night Friday!/);
+    await reopen(page);
+    assert.equal(await page.$('#chat-log p.notice'), null);
+    // Off: none.
+    page.lb.notice.every = true;
+    page.lb.notice.on = false;
+    await reopen(page);
+    assert.equal(await page.$('#chat-log p.notice'), null);
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+});
+
+await test('Moderate: the owner writes the announcement, Show me previews it, Save sends it; another moderator sees it as it is', async () => {
+    const page = await open({ hash: '#chatmod=' + KEY });
+    await page.waitForSelector('#mod-button:not([hidden])');
+    await page.click('#mod-button');
+    const legends = await page.$$eval('.mod-panel legend', ls => ls.map(l => l.textContent));
+    assert.deepEqual(legends.slice(0, 2), ['This room', 'Announcement (all three rooms)']);
+    assert.equal(await page.inputValue('.mod-panel textarea'), '');
+    assert.equal(await page.textContent('.mod-panel .ann-box .count'), '0/500');
+    assert.equal(await page.isDisabled('.mod-panel button:text("Save")'), true);
+    assert.equal(await page.isDisabled('.mod-panel button:text("Show me")'), true);
+    await page.check('.mod-panel input[data-notice=on]');
+    await page.fill('.mod-panel textarea', 'Hi there, see https://example.org/x');
+    assert.equal(await page.textContent('.mod-panel .ann .saved'), 'Not saved yet');
+    assert.equal(await page.textContent('.mod-panel .ann-box .count'), '35/500');
+    await page.click('.mod-panel button:text("Show me")');
+    await page.waitForSelector('#chat-log p.notice');
+    assert.match(await page.textContent('#chat-log p.notice'), /^ANNOUNCEMENTHi there, see example\.org\/x \(preview, only you see this\)$/);
+    await page.check('.mod-panel input[value=every]');
+    assert.equal(await page.inputValue('.mod-panel textarea'), 'Hi there, see https://example.org/x', 'the words stay');
+    await page.click('.mod-panel button:text("Save")');
+    await eventually(() => page.lb.chats().some(l => l.startsWith('chat notice ')), 'chat notice');
+    const sent = JSON.parse(unb64(page.lb.chats().find(l => l.startsWith('chat notice ')).split(' ')[2]));
+    assert.deepEqual(sent, { on: true, text: 'Hi there, see https://example.org/x', every: true, fix: false });
+    await eventually(async () => /^Saved /.test(await page.textContent('.mod-panel .ann .saved')), 'saved');
+    assert.equal(await page.isDisabled('.mod-panel button:text("Save")'), true);
+    // A new report (the panel drawn again) keeps what's being typed and where.
+    await page.fill('.mod-panel textarea', 'abc');
+    await page.focus('.mod-panel textarea');
+    await page.evaluate(() => { const t = document.querySelector('.mod-panel textarea'); t.setSelectionRange(1, 1); });
+    page.lb.send('mods', page.lb.mods());
+    await page.waitForTimeout(150);
+    assert.equal(await page.inputValue('.mod-panel textarea'), 'abc');
+    assert.deepEqual(await page.evaluate(() => { const t = document.activeElement; return [t.tagName, t.selectionStart]; }), ['TEXTAREA', 1]);
+    // Past six lines: can't be saved.
+    await page.fill('.mod-panel textarea', '1\n2\n3\n4\n5\n6\n7');
+    assert.equal(await page.textContent('.mod-panel .ann-box .count'), '7/6 lines');
+    assert.equal(await page.isDisabled('.mod-panel button:text("Save")'), true);
+    await page.ctx.close();
+    // Another moderator's key: read only.
+    const page2 = await open({ hash: '#chatmod=' + KEY, owner: false, notice: { on: true, v: 2, text: 'Be nice', every: true, at: Date.now() } });
+    await page2.waitForSelector('#mod-button:not([hidden])');
+    await page2.click('#mod-button');
+    assert.equal(await page2.inputValue('.mod-panel textarea'), 'Be nice');
+    assert.equal(await page2.isDisabled('.mod-panel textarea'), true);
+    assert.equal(await page2.$('.mod-panel button:text("Save")'), null);
+    assert.match(await page2.textContent('.mod-panel .ann .fine'), /^Only the site owner's moderator link can change it/);
+    assert.deepEqual(page2.errors, []);
+    await page2.ctx.close();
 });
 
 await browser.close();

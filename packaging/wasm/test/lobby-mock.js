@@ -234,6 +234,13 @@ window.jkLobbyMock = (function() {
     var chatIn = null;    // {room, name, mod}
     var chatId = 1;
     var chatSt = '';      // the page's text style (chat style), for its lines
+    // The announcement (chat notice), as the site owner last saved it.
+    var chatNotice = { on: true, every: false, v: 1, at: Date.now() - 3600000,
+                       text: 'Welcome to jediknight.zone! New here? Start with the [Steam guide](https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345).\n' +
+                             'Find players any time on the Jedi Knight Discord: https://discord.gg/gdjhdcHgyX' };
+    function chatLogNotice() {
+        return chatNotice.on ? { v: chatNotice.v, text: chatNotice.text, every: chatNotice.every ? 1 : 0 } : undefined;
+    }
     function chatSample(room) {
         var now = Date.now(), H = 3600 * 1000;
         var talk = {
@@ -255,7 +262,13 @@ window.jkLobbyMock = (function() {
     function chatSend(op, v) {
         if (showChat) setTimeout(function() { showChat('chat ' + op + (v === undefined ? '' : ' ' + chatB64(v))); }, 30);
     }
-    function chatYou() { return { name: chatIn.name, muted: 0, mod: chatIn.mod ? 1 : 0 }; }
+    function chatYou() { return { name: chatIn.name, muted: 0, mod: chatIn.mod ? 1 : 0, owner: chatIn.mod ? 1 : undefined }; }
+    function chatMods() {
+        return { mutes: [{ id: 5, name: 'Spam_Bot_9', until: Date.now() + 6 * 86400000, by: 'mod' }],
+                 reports: [{ id: 6, at: Date.now() - 600000, room: 'nar-shaddaa', line: 3, name: 'DarkJedi_7',
+                             text: 'red team is trash lol', by: 'Qu_Rahn' }],
+                 notice: chatNotice };
+    }
     function chatWho() {
         var names = { 'nar-shaddaa': ['Qu_Rahn', 'DarkJedi_7', 'Tusken_Raider'], 'sith-asteroid': ['MaraJade'],
                       'bespin-demo': ['Dash_R'] }[chatIn.room].slice();
@@ -273,7 +286,8 @@ window.jkLobbyMock = (function() {
             var was = chatIn;
             chatIn = { room: a[2], name: a[4] ? text(a[4]).substring(0, 15) : '', mod: !!(was && was.mod), st: chatSt };
             if (!was || was.room !== chatIn.room)
-                chatSend('log', { room: chatIn.room, lines: chatSample(chatIn.room), slow: false, paused: false, who: chatWho(), you: chatYou() });
+                chatSend('log', { room: chatIn.room, lines: chatSample(chatIn.room), slow: false, paused: false, who: chatWho(), you: chatYou(),
+                                  notice: chatLogNotice() });
             else chatSend('you', chatYou());
             chatSend('who', chatWho());
         } else if (a[1] === 'out') {
@@ -294,9 +308,12 @@ window.jkLobbyMock = (function() {
         } else if (a[1] === 'mod') {
             chatIn.mod = true;
             chatSend('you', chatYou());
-            chatSend('mods', { mutes: [{ id: 5, name: 'Spam_Bot_9', until: Date.now() + 6 * 86400000, by: 'mod' }],
-                               reports: [{ id: 6, at: Date.now() - 600000, room: 'nar-shaddaa', line: 3, name: 'DarkJedi_7',
-                                           text: 'red team is trash lol', by: 'Qu_Rahn' }] });
+            chatSend('mods', chatMods());
+        } else if (a[1] === 'notice' && chatIn.mod) {
+            var v = JSON.parse(text(a[2]));
+            chatNotice = { on: !!v.on && !!v.text.trim(), text: v.text, every: !!v.every,
+                           v: v.text !== chatNotice.text && !v.fix ? chatNotice.v + 1 : chatNotice.v, at: Date.now() };
+            chatSend('mods', chatMods());
         }
     }
     var nextId = 60;
