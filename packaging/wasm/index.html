@@ -1099,9 +1099,12 @@
       .main .features-also { margin: 10px 0 0; }
 
       /* Community: the sites and pages of the wider Jedi Knight community,
-         in two of the Features windows. Links open in a new tab, so the
-         lobby stays open. Massassi and jkdf2.net gave permission for the
-         Level and Mod Libraries, which the note under them says. */
+         in Features windows: two side by side, then Guides across the full
+         width under them (a lone half-width window would leave a gap). Links
+         open in a new tab, so the lobby stays open. Massassi and jkdf2.net
+         gave permission for the Level and Mod Libraries, which the note
+         under them says. */
+      .community .feature.wide { grid-column: 1 / -1; }
       .community .feature li { font-size: 14px; }
       #zone .community .feature li a { font-weight: bold; }
       .community .feature .what { display: block; color: var(--muted); font-size: 13px; }
@@ -4173,6 +4176,12 @@
                     <li><a href="https://www.massassi.net/" target="_blank" rel="noopener">Massassi</a><span class="what">Long running levels and mods community</span></li>
                   </ul>
                   <p class="fine">Our Level and Mod Libraries come from these two sites, with their permission.</p>
+                </div>
+                <div class="feature wide">
+                  <h3>Guides</h3>
+                  <ul>
+                    <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345" target="_blank" rel="noopener">The best way to play JK &amp; MotS today</a><span class="what">Steam Community guide to playing Jedi Knight and Mysteries of the Sith here</span></li>
+                  </ul>
                 </div>
               </div>
             </section>
