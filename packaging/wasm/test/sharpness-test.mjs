@@ -207,7 +207,7 @@ test('the page no longer sizes the canvas itself', () => {
 
 test('Graphics: a button in the phone controls, its panel, Back and a tap on the picture close it', () => {
     assert.match(html, /class="tw-b" data-tw="gfx">/);
-    assert.match(html, /<div class="tw-gfx" role="dialog" aria-label="Graphics" hidden>/);
+    assert.match(html, /<div class="tw-gfx" role="dialog" aria-label="Graphics"[^>]* hidden>/);
     assert.match(html, /if \(b\.dataset\.tw === 'gfx' && touchWatch\.live && !touchWatch\.gfx\) touchGfxOpen\(\);/);
     assert.match(html, /if \(!p\.moved && ms < TOUCH_TAP_MS && t\.gfx\) return touchGfxClose\(\);/);
     assert.match(html, /if \(t\.gfx\) touchGfxClose\(\);\n\s*\}\n\n\s*\/\/ Held upright/, 'letting go closes it');

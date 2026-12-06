@@ -27,9 +27,16 @@ const modsCode = cut('      function watchStartMods(folderMods, game) {', '     
 // One made while canMove is on can move another in as it is (moveBefore:
 // Chrome, Edge), which a frame takes without loading again (moved).
 let canMove = false;
+// Its style, with CSS variables (setProperty) kept apart: vars.
+function styleOf() {
+    const st = {};
+    Object.defineProperty(st, 'vars', { value: {} });
+    Object.defineProperty(st, 'setProperty', { value: (k, v) => { st.vars[k] = v; } });
+    return st;
+}
 function elem(tag, cls, text) {
     const e = {
-        tagName: tag.toUpperCase(), className: cls || '', textContent: text || '', dataset: {}, children: [], style: {},
+        tagName: tag.toUpperCase(), className: cls || '', textContent: text || '', dataset: {}, children: [], style: styleOf(),
         parentNode: null, removed: 0, classes: new Set(),
         classList: {
             toggle(c, on) { on ? e.classes.add(c) : e.classes.delete(c); },
@@ -62,6 +69,8 @@ function elem(tag, cls, text) {
     }
     if (tag === 'iframe') e.contentWindow = { name: 'frame' };
     e.hasAttribute = a => a in e;
+    e.querySelector = () => null;
+    e.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
     e.focus = () => { e.focused = (e.focused || 0) + 1; };
     return e;
 }

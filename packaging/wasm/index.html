@@ -223,13 +223,14 @@
         text-align: center;
       }
       /* Over the bottom of the game while it watches a match: what it says
-         (Module.jkViewNotice). It leaves the game playable underneath. */
+         (Module.jkViewNotice). It leaves the game playable underneath.
+         Between the game's gauges (gameZones' --game-gauge). */
       .view-note {
         position: fixed;
         bottom: 24px;
         left: 50%;
         z-index: 25;
-        max-width: min(640px, calc(100% - 32px));
+        max-width: min(640px, calc(100% - 2 * var(--game-gauge, 8px) - 16px));
         margin: 0;
         padding: 8px 16px;
         transform: translateX(-50%);
@@ -238,6 +239,21 @@
         font: bold 14px Verdana, Geneva, sans-serif;
         text-align: center;
         pointer-events: none;
+      }
+      /* What the game says while watching with the touch controls: on the
+         left side under the game's messages, where their hint goes (one of
+         the two at a time, viewNoteShow). The pill has the bottom. */
+      body:has(> .touch-watch:not([hidden])) > .view-note {
+        top: calc(var(--game-top, 30%) + 6px);
+        bottom: auto;
+        left: max(14px, env(safe-area-inset-left));
+        box-sizing: border-box;
+        max-width: min(300px, calc(var(--game-side-l, 40%) - 20px));
+        padding: 5px 12px;
+        border-radius: 12px;
+        transform: none;
+        font-size: 12px;
+        text-align: left;
       }
       /* Over the game while it watches a match on a phone or tablet: the
          spectator's touch controls (touchWatch, below). The buttons fade
@@ -323,16 +339,22 @@
       .touch-watch .tw-who { min-width: 0; padding: 0 6px; text-align: center; }
       .touch-watch .tw-name { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 700; letter-spacing: 0.3px; }
       .touch-watch .tw-sub { display: block; color: #bfe9ee; font-size: 9px; font-weight: 500; }
+      /* How to use them: on the left side, under the game's messages and
+         clear of its scoreboard in the middle (gameZones' --game-top and
+         --game-side-l). What they say goes where the game's own notes do
+         (.view-note, touchWatchNote). */
       .touch-watch .tw-hint {
-        top: 50%;
-        left: 50%;
-        max-width: min(420px, calc(100% - 180px));
-        padding: 6px 12px;
+        top: calc(var(--game-top, 30%) + 6px);
+        left: max(14px, env(safe-area-inset-left));
+        box-sizing: border-box;
+        max-width: min(300px, calc(var(--game-side-l, 40%) - 20px));
+        max-height: calc(100% - var(--game-top, 30%) - var(--game-gauge, 30%) - 12px);
+        overflow: hidden;
+        padding: 5px 12px;
         border-radius: 12px;
         background: rgba(8, 22, 26, 0.75);
-        transform: translate(-50%, -50%);
         font-size: 12px;
-        text-align: center;
+        text-align: left;
         text-shadow: 0 1px 2px #000;
         pointer-events: none;
       }
@@ -538,7 +560,10 @@
          Back, closes it), and the player's bar is in the middle of the picture
          beside it. */
       .touch-watch.tw-logging .tw-leave, .touch-watch.tw-logging .tw-eye, .touch-watch.tw-logging .tw-stick-rest { display: none; }
-      .touch-watch.tw-logging .tw-pill { left: calc((100% + 6px + min(430px, 52%)) / 2); max-width: calc(100% - 30px - min(430px, 52%)); }
+      .touch-watch.tw-logging .tw-pill {
+        left: calc((min(430px, 52%) + 6px + 100% - var(--game-gauge, 24px)) / 2);
+        max-width: calc(100% - min(430px, 52%) - 6px - var(--game-gauge, 24px) - 12px);
+      }
       /* Upright (kept so): the lower part of the screen. */
       @media (orientation: portrait) {
         .touch-watch .tw-log { top: 45%; right: max(6px, env(safe-area-inset-right)); width: auto; }
@@ -658,24 +683,6 @@
       .touch-watch .tw-gfx-steps button[aria-checked="true"] { border-color: var(--gold); background: rgba(255, 204, 102, 0.28); color: var(--gold); }
       .touch-watch .tw-gfx-say { margin: 8px 4px 0; color: #bfe9ee; font-weight: 500; }
       .touch-watch.tw-gfxing .tw-ui { display: none; }
-      /* A word from the page over the picture (the sharpness stepping down),
-         shown even while the buttons are faded. */
-      .touch-watch .tw-note {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        max-width: min(420px, calc(100% - 180px));
-        margin: 0;
-        padding: 6px 12px;
-        border-radius: 12px;
-        background: rgba(8, 22, 26, 0.85);
-        transform: translate(-50%, -50%);
-        font-size: 12px;
-        text-align: center;
-        text-shadow: 0 1px 2px #000;
-        pointer-events: none;
-      }
-      .touch-watch .tw-note[hidden] { display: none; }
       .touch-watch.tw-wait .tw-ui > :not(.tw-leave) { display: none; }
       @media (max-width: 600px) {
         .touch-watch .tw-pill { max-width: calc(100% - 32px); }
@@ -737,11 +744,12 @@
         font: bold 13px Arial, Helvetica, sans-serif;
         cursor: pointer;
       }
-      /* Over the top of the game when a level keeps running slowly: what
-         often causes it here. It hides itself after a while. */
+      /* Over the game when a level keeps running slowly: what often causes
+         it here. It hides itself after a while. Under the game's messages
+         (gameZones' --game-top), not over them. */
       .slow-note {
         position: fixed;
-        top: 8px;
+        top: calc(var(--game-top, 0px) + 8px);
         left: 50%;
         z-index: 26;
         box-sizing: border-box;
@@ -2585,20 +2593,23 @@
       .watch-screen.full .watch-view .watch-badge { display: none; }
       .watch-screen.full .watch-view .no-pic { font-size: clamp(15px, 2vw, 30px); }
       .watch-screen.full.idle { cursor: none; }
+      /* What Full screen shows with the match (watchHud): the bar along the
+         top above the picture (boxFit leaves it room), and the rest only
+         where the game writes nothing (gameZones, --pic-* and --game-*):
+         the scores on the right side, the latest kills and the Controls on
+         the left, the keys' hint at the bottom between the two gauges. A
+         side too narrow for them (side-narrow): they stay hidden. */
       .watch-hud { display: none; }
       .watch-screen.full .watch-hud {
         position: absolute;
         inset: 0;
         z-index: 1;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        gap: 12px;
-        padding: max(12px, 2vh) max(12px, 2vw);
+        display: block;
         pointer-events: none;
         font: clamp(12px, 1.2vw, 20px)/1.35 Verdana, Geneva, sans-serif;
       }
-      .hud-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8em; min-width: 0; }
+      .watch-hud > * { position: absolute; }
+      .hud-top { top: max(6px, 1vh); left: max(12px, 2vw); right: max(12px, 2vw); display: flex; align-items: center; gap: 0.8em; min-width: 0; }
       .hud-top .watch-badge { position: static; flex: none; display: inline-flex; font-size: 0.8em; }
       .hud-top .grow { flex: 1; }
       .hud-title { min-width: 0; padding: 0.3em 0.7em; background-color: rgba(0, 0, 0, 0.6); }
@@ -2624,26 +2635,50 @@
       }
       .hud-exit:hover { background-color: rgba(31, 95, 107, 0.85); }
       .hud-panel { padding: 0.5em 0.8em; background-color: rgba(0, 0, 0, 0.6); }
-      .hud-scores { grid-column: 2; grid-row: 2; align-self: start; width: min(24em, 36vw); max-height: 100%; overflow: hidden; }
-      .hud-kills { grid-column: 1; grid-row: 3; align-self: end; justify-self: start; max-width: min(36em, 60vw); }
+      .hud-scores, .hud-kills { box-sizing: border-box; }
+      .hud-scores {
+        top: calc(var(--pic-t, 0px) + var(--game-top, 0px) + 8px);
+        right: calc(var(--pic-r, 0px) + max(12px, 1vw));
+        width: min(24em, calc(var(--game-side-r, 36vw) - max(12px, 1vw) - 12px));
+        max-height: calc(var(--pic-h, 100%) - var(--game-top, 0px) - var(--game-gauge, 0px) - 16px);
+        overflow: hidden;
+      }
+      .hud-kills {
+        left: calc(var(--pic-l, 0px) + max(12px, 1vw));
+        bottom: calc(var(--pic-b, 0px) + var(--game-gauge, 0px) + 8px);
+        max-width: min(36em, calc(var(--game-side-l, 60vw) - max(12px, 1vw) - 12px));
+        max-height: 7em;
+        overflow: hidden;
+      }
       .watch-hud .watch-teams { margin-bottom: 0.3em; }
       #watch .watch-hud th { font-size: 0.65em; }
       #watch .watch-hud td { padding: 0.15em 0 0.15em 0.6em; }
       .watch-hud .watch-kills { font-size: 0.85em; }
-      .hud-keys { grid-column: 2; grid-row: 3; align-self: end; justify-self: end; color: #bbb; font-size: 0.75em; transition: opacity 0.3s; }
+      .hud-keys, .watch-screen.full.bare .hud-bare-hint {
+        left: calc(var(--pic-l, 0px) + var(--game-gauge, 0px) + 8px);
+        right: calc(var(--pic-r, 0px) + var(--game-gauge, 0px) + 8px);
+        bottom: calc(var(--pic-b, 0px) + 8px);
+        box-sizing: border-box;
+        width: fit-content;
+        max-width: calc(100% - var(--pic-l, 0px) - var(--pic-r, 0px) - 2 * var(--game-gauge, 0px) - 16px);
+        margin: 0 auto;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hud-keys { padding: 0.2em 0.6em; background-color: rgba(0, 0, 0, 0.45); color: #bbb; font-size: 0.75em; transition: opacity 0.3s; }
       .watch-screen.full.idle .hud-exit, .watch-screen.full.idle .hud-keys { opacity: 0; }
+      .watch-screen.full.side-narrow .hud-scores, .watch-screen.full.side-narrow .hud-kills,
+      .watch-screen.bottom-narrow .hud-keys { display: none; }
       /* Hide all (U, .bare): nothing over the match on the whole screen
-         but a small way back, in the top corner, clear of the game's own
-         gauges in the bottom ones (Antonio, 2026-11-24). */
+         but a small way back, at the bottom between the game's gauges
+         (Antonio, 2026-11-24; at first in the top corner, where the game's
+         messages reach too). */
       .hud-bare-hint { display: none; }
       .watch-screen.full.bare .watch-hud > :not(.hud-bare-hint), .watch-screen.full.bare .watch-keys,
       .watch-screen.full.bare .watch-follow { display: none; }
       .watch-screen.full.bare .hud-bare-hint {
         display: block;
-        grid-column: 1 / -1;
-        grid-row: 1;
-        align-self: start;
-        justify-self: end;
         pointer-events: auto;
         padding: 0.3em 0.7em;
         border: 0;
@@ -2658,13 +2693,11 @@
       .watch-screen.full.bare.idle .hud-bare-hint { opacity: 0.4; }
       .watch-screen.full.bare .hud-bare-hint:hover { opacity: 1; }
       /* On a narrow or upright screen (a phone), the match's name and clock
-         get lines of their own, and the scores the width. */
+         get lines of their own in the bar. */
       @media (max-width: 700px), (max-aspect-ratio: 1/1) {
-        .watch-screen.full .watch-hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; font-size: 13px; }
+        .watch-screen.full .watch-hud { font-size: 13px; }
         .hud-top { flex-wrap: wrap; row-gap: 0.5em; }
         .hud-title, .hud-clock { order: 1; flex: 1 1 100%; }
-        .hud-scores { grid-column: 1; grid-row: 2; width: auto; }
-        .hud-kills { grid-column: 1; grid-row: 4; max-width: none; }
         .hud-keys { display: none; }
       }
       @media (pointer: coarse) {
@@ -2711,20 +2744,26 @@
       .pv-screen .pv-files { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
       .pv-screen:not(.box-panel) .pv-files { display: none; }
       .watch-screen.box-panel .watch-frame { z-index: 2; }
-      /* Once its game plays the match, black around it, not the picture. */
+      /* Once its game plays the match, black around it, not the picture,
+         and none of the picture's badges over it: the toolbar says how many
+         watch, and the clock and the kills are under it (the game's own
+         messages reach both top corners). */
       .watch-screen.box-live .watch-view { background: #000 !important; }
       .watch-screen.box-live .watch-view .no-pic { visibility: hidden; }
+      .watch-screen.box-live .watch-view .watch-badge { display: none; }
       /* The box's page gave the keys back (Esc): no ring around the box. */
       .watch-screen:focus { outline: none; }
       /* The keys for watching (Controls, watchKeysPanel), over the box's
-         game once it plays the match. Clicks go through to the game. */
+         game once it plays the match, on its left side, between the game's
+         messages and its gauge (gameZones). Clicks go through to the game. */
       #watch .watch-keys {
         position: absolute;
-        right: 6px;
-        bottom: 6px;
+        box-sizing: border-box;
+        left: calc(var(--pic-l, 0px) + 6px);
+        top: calc(var(--pic-t, 0px) + var(--game-top, 0px) + 6px);
         z-index: 3;
-        max-width: calc(100% - 12px);
-        max-height: calc(100% - 40px);
+        max-width: calc(var(--game-side-l, 100%) - 12px);
+        max-height: calc(var(--pic-h, 100%) - var(--game-top, 0px) - var(--game-gauge, 0px) - 12px);
         overflow: hidden;
         padding: 6px 9px 7px;
         background-color: rgba(0, 0, 0, 0.72);
@@ -2735,17 +2774,23 @@
       }
       #watch .watch-keys.fading { opacity: 0; }
       .watch-screen:not(.box-live) .watch-keys, .watch-screen.box-panel .watch-keys,
-      .watch-screen:not(.box-live) .hud-controls { display: none; }
+      .watch-screen.side-narrow .watch-keys, .watch-screen:not(.box-live) .hud-controls { display: none; }
       /* Who the box's game follows (watchFollowLabel), in the page's own
-         letters: the game's own line is small in the box. On the whole
-         screen, in the bar along the top. */
+         letters: the game's own line is small in the box. At the bottom of
+         the picture between the game's two gauges, where players are named
+         when watching most games: at the top it covered the game's own
+         messages (Antonio, 2026-12-06). On the whole screen, in the bar
+         along the top. */
       #watch .watch-follow {
         position: absolute;
-        left: 50%;
-        top: 6px;
+        box-sizing: border-box;
+        left: calc(var(--pic-l, 0px) + var(--game-gauge, 0px) + 6px);
+        right: calc(var(--pic-r, 0px) + var(--game-gauge, 0px) + 6px);
+        bottom: calc(var(--pic-b, 0px) + 6px);
         z-index: 3;
-        max-width: max(40%, calc(100% - 300px));
-        transform: translateX(-50%);
+        width: fit-content;
+        max-width: calc(100% - var(--pic-l, 0px) - var(--pic-r, 0px) - 2 * var(--game-gauge, 0px) - 12px);
+        margin: 0 auto;
         padding: 2px 8px;
         background-color: rgba(0, 0, 0, 0.72);
         color: var(--gold);
@@ -2768,7 +2813,7 @@
       }
       #watch .watch-follow:empty, .hud-follow:empty, #watch .watch-screen.full .watch-follow,
       .watch-screen:not(.box-live) .watch-follow, .watch-screen:not(.box-live) .hud-follow,
-      .watch-screen.box-panel .watch-follow { display: none; }
+      .watch-screen.box-panel .watch-follow, .watch-screen.bottom-narrow .watch-follow { display: none; }
       #watch .watch-keys .keys-head { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; color: #fff; font-weight: bold; }
       #watch .watch-keys .keys-head span { flex: 1; }
       #watch .watch-keys .keys-hide {
@@ -2787,7 +2832,14 @@
       #watch .watch-keys th { padding-right: 12px; color: #bbb; font-weight: normal; }
       #watch .watch-keys td { color: var(--gold); }
       #watch .watch-keys .keys-note { margin-top: 3px; color: #999; font-size: 0.9em; }
-      #watch .watch-screen.full .watch-keys { right: auto; bottom: auto; left: max(12px, 2vw); top: 50%; transform: translateY(-50%); font-size: clamp(12px, 0.9vw, 16px); }
+      /* On the whole screen, the same side, the latest kills under it. */
+      #watch .watch-screen.full .watch-keys {
+        left: calc(var(--pic-l, 0px) + max(12px, 1vw));
+        top: calc(var(--pic-t, 0px) + var(--game-top, 0px) + 8px);
+        max-width: calc(var(--game-side-l, 100%) - max(12px, 1vw) - 12px);
+        max-height: calc(var(--pic-h, 100%) - var(--game-top, 0px) - var(--game-gauge, 0px) - 16px - 7em);
+        font-size: clamp(12px, 0.9vw, 16px);
+      }
       /* Its game stopped watching: why, and the way back to it. */
       .watch-view .box-note {
         position: absolute;
@@ -2810,7 +2862,21 @@
       html.watch-embed, html.watch-embed body { margin: 0; overflow: hidden; background: transparent; }
       html.watch-embed body > :not(.emscripten_border):not(#view-note):not(#picker) { display: none !important; }
       html.watch-embed:not(.embed-live) #canvas { visibility: hidden; }
-      html.watch-embed .view-note { bottom: 10px; padding: 5px 12px; font-size: 12px; }
+      /* What the box's game says: at the bottom between the game's gauges
+         (--note-side, embedZoom), above the lobby page's label of who it
+         follows (.watch-follow). These lengths are the box's, before its
+         zoom. */
+      html.watch-embed .view-note {
+        bottom: 34px;
+        left: var(--note-side, 0px);
+        right: var(--note-side, 0px);
+        width: fit-content;
+        max-width: none;
+        margin: 0 auto;
+        padding: 5px 12px;
+        transform: none;
+        font-size: 12px;
+      }
       /* The box's page is the screen's size, scaled down to the box (boxFit on
          the lobby page): what it shows over the game is as big as it would be
          in a page the box's size. */
@@ -3434,14 +3500,14 @@
     <div class="touch-watch" id="touch-watch" hidden>
       <div class="tw-pad"></div>
       <div class="tw-ui">
-        <button type="button" class="tw-b tw-leave" data-tw="leave"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#e8f7f9" stroke-width="2.4" stroke-linecap="round"/></svg></i>Leave</button>
-        <button type="button" class="tw-b tw-eye" data-tw="who" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#ffcc66"/></svg></i><span class="tw-eye-n"></span></button>
+        <button type="button" class="tw-b tw-leave" data-tw="leave" data-over-game-text="a button: they go 8 s after the last touch, and a tap on the picture brings them back"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="#e8f7f9" stroke-width="2.4" stroke-linecap="round"/></svg></i>Leave</button>
+        <button type="button" class="tw-b tw-eye" data-tw="who" data-over-game-text="a button: they go 8 s after the last touch, and a tap on the picture brings them back" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#ffcc66"/></svg></i><span class="tw-eye-n"></span></button>
         <div class="tw-pill">
           <button type="button" class="tw-b" data-tw="prev" aria-label="Player before"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="#e8f7f9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
           <span class="tw-who"><span class="tw-name">Free camera</span><span class="tw-sub"></span></span>
           <button type="button" class="tw-b" data-tw="next" aria-label="Next player"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#e8f7f9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
         </div>
-        <div class="tw-tr">
+        <div class="tw-tr" data-over-game-text="a button: they go 8 s after the last touch, and a tap on the picture brings them back">
           <button type="button" class="tw-b" data-tw="msg"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4.5 4v-4H4z" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linejoin="round"/></svg></i>Messages<b class="tw-count" hidden></b></button>
           <button type="button" class="tw-b" data-tw="scores"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 01-10 0z" fill="none" stroke="#e8f7f9" stroke-width="2"/><path d="M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3M12 13v4M8 20h8" fill="none" stroke="#e8f7f9" stroke-width="2" stroke-linecap="round"/></svg></i>Scores</button>
           <button type="button" class="tw-b" data-tw="map"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="#e8f7f9" stroke-width="1.9" stroke-linejoin="round"/></svg></i>Map</button>
@@ -3456,22 +3522,21 @@
           <button type="button" class="tw-b" data-tw="down" data-tw-hold="duck"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="#e8f7f9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>Down</button>
         </div>
         <p class="tw-hint" hidden></p>
-        <div class="tw-stick-rest" aria-hidden="true"><div class="tw-knob"></div><span>Move</span></div>
+        <div class="tw-stick-rest" aria-hidden="true" data-over-game-text="where the move stick is, under the left thumb (free camera only)"><div class="tw-knob"></div><span>Move</span></div>
       </div>
-      <div class="tw-stick" hidden><div class="tw-knob"></div></div>
-      <div class="tw-turn" role="dialog" aria-label="Turn your phone sideways" hidden>
+      <div class="tw-stick" data-over-game-text="the move stick, under the thumb" hidden><div class="tw-knob"></div></div>
+      <div class="tw-turn" role="dialog" aria-label="Turn your phone sideways" data-over-game-text="a card before watching starts" hidden>
         <svg viewBox="0 0 96 72" aria-hidden="true"><rect x="8" y="10" width="28" height="48" rx="5" fill="none" stroke="#bfe9ee" stroke-width="3"/><rect x="44" y="32" width="48" height="28" rx="5" fill="none" stroke="#ffcc66" stroke-width="3"/><path d="M30 6c14-4 30 2 38 18" fill="none" stroke="#e8f7f9" stroke-width="3" stroke-linecap="round"/><path d="M60 20l8 5 3-9" fill="none" stroke="#e8f7f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <p class="tw-turn-say">Turn your phone sideways to watch</p>
         <button type="button" class="tw-turn-go" data-tw-turn="go">Tap to turn it</button>
         <button type="button" class="tw-turn-skip" data-tw-turn="skip">Keep watching upright</button>
       </div>
-      <div class="tw-gfx" role="dialog" aria-label="Graphics" hidden>
+      <div class="tw-gfx" role="dialog" aria-label="Graphics" data-over-game-text="a window the viewer opens (Graphics)" hidden>
         <div class="tw-gfx-head"><b>Sharpness</b><span class="tw-gfx-fps"></span><button type="button" class="tw-gfx-done" data-tw-gfx="done">Done</button></div>
         <div class="tw-gfx-steps" role="radiogroup" aria-label="Sharpness"></div>
         <p class="tw-gfx-say"></p>
       </div>
-      <p class="tw-note" role="status" hidden></p>
-      <section class="tw-log" role="dialog" aria-label="Messages" hidden>
+      <section class="tw-log" role="dialog" aria-label="Messages" data-over-game-text="a window the viewer opens (Messages), on the left half (Antonio's pick, 2026-11-29)" hidden>
         <div class="tw-log-bar"><h2>Messages</h2><button type="button" class="tw-log-x" data-tw-log="close" aria-label="Close messages">&times;</button></div>
         <div class="tw-log-frame">
           <div class="tw-log-lines" role="log" aria-live="polite"></div>
@@ -7253,7 +7318,7 @@
       // lobby page (its jkWatchBoxSays) live once its game plays the match,
       // and left, with why, once it has stopped (or never could start), so
       // the box shows the match's picture again with Watch again.
-      var embedStarted = false, embedLive = false, embedPanel = false, embedZoomNow = 1;
+      var embedStarted = false, embedLive = false, embedPanel = false, embedZoomNow = 1, embedNoteSide = '';
       // How much the lobby page scales this page down (jkWatchBoxZoom), so
       // the prompt and what the game says are drawn that much bigger.
       function embedZoom() {
@@ -7261,6 +7326,14 @@
         try {
           z = Number(window.parent.jkWatchBoxZoom(window)) || 1;
         } catch (e) {}
+        // What the game says goes between its gauges (gameZones): how far
+        // in from the sides that is, before the zoom.
+        var side = typeof gameZones === 'function' ? gameZones(window.innerWidth, window.innerHeight).gauge / z + 6 : 0;
+        side = side.toFixed(1) + 'px';
+        if (side !== embedNoteSide) {
+          embedNoteSide = side;
+          document.documentElement.style.setProperty('--note-side', side);
+        }
         if (z === embedZoomNow) return;
         embedZoomNow = z;
         document.documentElement.style.setProperty('--box-zoom', String(z));
@@ -12866,6 +12939,7 @@
         if (on === undefined) on = !watchScreen.classList.contains('bare');
         watchScreen.classList.toggle('bare', !!on);
         watchAwake();
+        boxFit();
       }
       // When Full screen was last left (Esc does that, not close the page).
       var watchFullLeft = 0;
@@ -13095,6 +13169,7 @@
             var note = el('div', 'watch-view');
             note.append(el('span', 'no-pic', empty.replace(' from the list', '')));
             watchScreen.replaceChildren(note, watchHud(null, null, list));
+            boxFit();
           } else {
             watchScreen.replaceChildren();
             watchScreen.hidden = true;
@@ -13485,21 +13560,123 @@
         }
         return { w: w, h: h };
       }
+      // ---- Where the game writes over its own picture, which nothing of
+      // this page's may cover while a match is watched (Antonio, 2026-12-06:
+      // the box's "Free camera" sat on a player's chat line). The game
+      // writes:
+      //   top     its messages across the whole width, from the top down
+      //           (players' chat, kills, joins, "Free camera" / "Following",
+      //           the line being typed): 5 at most, a long one on two lines
+      //           (jkDev_BlitLogToScreenGPU, src/Main/jkDev.c);
+      //   gauge   health and shields in the bottom left corner, ammo and
+      //           force in the bottom right, with their numbers (statusLeft,
+      //           statusRight, jkHud.c);
+      //   scores  the scoreboard (Tally) and who's watching under it, in a
+      //           column a little right of the middle (jkHud_rectViewScores),
+      //           from below the messages down to the gauges.
+      // That leaves the left and the right of the picture between the
+      // messages and the gauges (the sides), and the bottom between the two
+      // gauges (the bottom), for the page: labels go there, or outside the
+      // picture. The game lays its HUD out in a frame no taller than 960 and
+      // no smaller than 640 x 480 (jkMain_FixRes, Window_KeepShape), at
+      // hud_scale 2 (jkPlayer.c); in that frame a message line is 22 tall
+      // and a gauge about 62 square, and the scoreboard starts 220 left of the
+      // middle, 120 down, and is 480 wide. test/game-text-test.mjs checks
+      // these against the engine's sources, and checks every page layout for
+      // watching against them; a thing that must sit over the game's text
+      // anyway (a window the viewer opens, the phone's buttons) says so with
+      // data-over-game-text="why".
+      var GAME_HUD_SCALE = 2, GAME_LINE = 11, GAME_LINES = 6, GAME_GAUGE = 64, GAME_SCORES = [110, 130, 60];
+      // The game's text in a picture of w x h (the game's window, in its page's
+      // pixels): top, the messages' height; gauge, a gauge corner's width and
+      // height; scoresL and scoresR, the scoreboard column's left and right
+      // edges from the picture's left; scoresTop, its top. Each with a few
+      // pixels to spare (spare).
+      function gameZones(w, h) {
+        var lw = w, lh = h;
+        if (lw > 0 && lh > 0 && (lw < 640 || lh < 480)) {
+          var k = Math.max(640 / lw, 480 / lh);
+          lw *= k;
+          lh *= k;
+        }
+        lw = Math.max(lw, 640);
+        lh = Math.max(lh, 480);
+        if (lh > 960) {
+          lw = lw * 960 / lh;
+          lh = 960;
+        }
+        var p = h / lh, u = GAME_HUD_SCALE * p, spare = 4 * p;
+        return {
+          top: 4 * p + GAME_LINES * GAME_LINE * u + spare,
+          gauge: GAME_GAUGE * u + spare,
+          scoresL: w / 2 - GAME_SCORES[0] * u - spare,
+          scoresR: w / 2 + GAME_SCORES[1] * u + spare,
+          scoresTop: GAME_SCORES[2] * u - spare,
+          spare: spare
+        };
+      }
+      // Tells host (the viewing page's box, the room window's preview, the
+      // phone's touch controls) where the game's picture is in it (l, t, w,
+      // h: from its left and top) and where in that picture its text is, as
+      // CSS variables its labels place themselves by: --pic-l, --pic-t,
+      // --pic-r, --pic-b (the picture's edges from the host's), --pic-w,
+      // --pic-h, --game-top, --game-gauge, --game-side-l (the left side's
+      // width: picture's left to the scoreboard), --game-side-r (the right
+      // side's). gw x gh is the game's window. Classes side-narrow and
+      // bottom-narrow: no room there for the page's panels, which then stay
+      // hidden rather than cover the game's text.
+      function gameZonesOn(host, l, t, w, h, gw, gh) {
+        var z = gameZones(gw, gh), s = gw ? w / gw : 1, st = host.style;
+        function px(v) { return Math.max(0, v).toFixed(1) + 'px'; }
+        var cw = host.clientWidth, ch = host.clientHeight;
+        st.setProperty('--pic-l', px(l));
+        st.setProperty('--pic-t', px(t));
+        st.setProperty('--pic-r', px(cw - l - w));
+        st.setProperty('--pic-b', px(ch - t - h));
+        st.setProperty('--pic-w', px(w));
+        st.setProperty('--pic-h', px(h));
+        st.setProperty('--game-top', px(z.top * s));
+        st.setProperty('--game-gauge', px(z.gauge * s));
+        st.setProperty('--game-side-l', px(z.scoresL * s));
+        st.setProperty('--game-side-r', px(w - z.scoresR * s));
+        host.classList.toggle('side-narrow', Math.min(z.scoresL * s, w - z.scoresR * s) < 150 ||
+                                             h - (z.top + z.gauge) * s < 120);
+        host.classList.toggle('bottom-narrow', w - 2 * z.gauge * s < 160);
+        return z;
+      }
+      // On the whole screen, the bar along the top (the match, its clock,
+      // the buttons) is above the picture, not over it (the game's messages
+      // are there); with all of it hidden (Hide all), the picture has the
+      // whole screen. 0 elsewhere.
+      function watchPicTop(host) {
+        if (host !== watchScreen || !host.classList.contains('full') || host.classList.contains('bare')) return 0;
+        var bar = host.querySelector('.watch-hud > .hud-top');
+        if (!bar) return 0;
+        var r = bar.getBoundingClientRect(), hr = host.getBoundingClientRect();
+        return r.height ? Math.max(0, Math.ceil(r.bottom - hr.top + 6)) : 0;
+      }
       // Scales the box's page to fit the box (or the screen, in full
       // screen), in the middle: all of it shows, the folder prompt too, with
       // black above and below when the screen is wider than the box. The
-      // page is told how much (jkWatchBoxZoom).
+      // page is told how much (jkWatchBoxZoom). With no box's game in it, the
+      // box's labels still keep to where a game of its size writes.
       function boxFit() {
-        var f = watchBox.frame;
-        var host = f && f.parentNode;
-        if (!host || (host !== watchScreen && host !== pvScreen)) return;
-        var cw = host.clientWidth, ch = host.clientHeight;
-        var w = watchBox.w, h = watchBox.h;
-        if (!cw || !ch || !w || !h) return;
-        var s = Math.min(cw / w, ch / h);
-        function px(v) { return (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + 'px'; }
-        f.style.transform = 'translate(' + px((cw - w * s) / 2) + ', ' + px((ch - h * s) / 2) + ') scale(' + s + ')';
-        watchBox.zoom = 1 / s;
+        [watchScreen, pvScreen].forEach(function(host) {
+          if (!host) return;
+          var f = watchBox.frame;
+          if (f && f.parentNode !== host) f = null;
+          var cw = host.clientWidth, ch = host.clientHeight;
+          var top = watchPicTop(host), ah = ch - top;
+          var w = f ? watchBox.w : cw, h = f ? watchBox.h : ah;
+          if (!cw || ah <= 0 || !w || !h) return;
+          var s = Math.min(cw / w, ah / h);
+          var l = (cw - w * s) / 2, t = top + (ah - h * s) / 2;
+          gameZonesOn(host, l, t, w * s, h * s, w, h);
+          if (!f) return;
+          function px(v) { return (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + 'px'; }
+          f.style.transform = 'translate(' + px(l) + ', ' + px(t) + ') scale(' + s + ')';
+          watchBox.zoom = 1 / s;
+        });
       }
       // The room window's preview of the match watched (renderWatchPane): the
       // box's frame shows there first, and goes on to the viewing page.
@@ -13572,6 +13749,8 @@
         if (frame) boxPlace(watchScreen);
         if (frame && watchBox.live) watchKeysShown();
         watchScreen.append.apply(watchScreen, rest);
+        // The bar on the whole screen may be another height now.
+        boxFit();
       }
       // Why the box's game stopped, and Watch again.
       function boxNote(w) {
@@ -13863,21 +14042,50 @@
         playWatched(w.g.id);
         return true;
       };
+      // Where the game writes over the whole window, when this page is the
+      // game (playing, or watching in it; not the box): for what the page
+      // puts over it (.view-note, .slow-note, the touch controls) to keep
+      // clear of.
+      var pageZonesFor = '';
+      function pageZones() {
+        if (watchEmbed) return;
+        var w = window.innerWidth, h = window.innerHeight, size = w + 'x' + h;
+        if (!w || !h || size === pageZonesFor) return;
+        pageZonesFor = size;
+        gameZonesOn(document.documentElement, 0, 0, w, h, w, h);
+      }
+      window.addEventListener('resize', pageZones);
+      pageZones();
       // What the game says while it watches (Module.jkView's say), over the
       // game for a while; the last of it goes back with the player.
       var viewNoteTimer = 0, viewNoteLast = '';
       var VIEW_NOTE_KEY = 'jkdf2mp-watch-note';
       Module.jkViewNotice = function(text) {
-        var note = document.getElementById('view-note');
         viewNoteLast = String(text || '');
         // Why its feed ended (Module.jkView's end says it): the lobby page
         // says it beside the box too (jkWatchBoxSays 'said').
         if (watchEmbed && viewNoteLast && Module.jkView && Module.jkView.ended) embedSays('said', viewNoteLast);
-        note.textContent = viewNoteLast;
-        note.hidden = !viewNoteLast;
-        clearTimeout(viewNoteTimer);
-        viewNoteTimer = setTimeout(function() { note.hidden = true; }, 10000);
+        viewNoteShow(viewNoteLast, 10000);
       };
+      // Over the game, for ms: what it says while it watches, or what the
+      // touch controls say (touchWatchNote). One at a time, in the one place
+      // clear of the game's text (.view-note), the latest.
+      function viewNoteShow(text, ms) {
+        var note = document.getElementById('view-note');
+        var t = !watchEmbed && typeof touchWatch === 'object' && touchWatch && touchWatch.shown ? touchWatch : null;
+        // With the touch controls' Messages open, it's a line there instead,
+        // where it's read; otherwise it takes the place of their hint.
+        if (t && text && t.saying) {
+          Module.jkLogLine(0, text);
+          note.hidden = true;
+          return;
+        }
+        if (t && text) touchWatchHintOff();
+        note.textContent = text;
+        note.hidden = !text;
+        clearTimeout(viewNoteTimer);
+        viewNoteTimer = setTimeout(function() { note.hidden = true; }, ms);
+      }
       // The game stopped watching (the match ended, the player left it, or it
       // couldn't be watched): back to the viewing page on that match, as
       // Quit goes back to the lobby (jkQuitToLobby), saying why.
@@ -15630,7 +15838,6 @@
       touchWatch.hint = touchWatch.root.querySelector('.tw-hint');
       touchWatch.form = touchWatch.root.querySelector('.tw-say');
       touchWatch.panel = touchWatch.root.querySelector('.tw-gfx');
-      touchWatch.note = touchWatch.root.querySelector('.tw-note');
       touchWatch.input = touchWatch.form.querySelector('.tw-say-text');
       touchWatch.input.maxLength = TOUCH_SAY_MAX;
       touchWatch.nameInput = touchWatch.form.querySelector('.tw-say-name');
@@ -15679,6 +15886,7 @@
           if (!live) touchWatchLetGo(true);
           touchWatchWake();
         }
+        if (shown) pageZones();
         touchWatchTurn();
         // How to use them, once the phone is sideways (or kept upright).
         if (t.live && !t.upright) touchWatchHint();
@@ -15772,6 +15980,7 @@
         if (n >= TOUCH_HINTS_MAX) return;
         try { localStorage.setItem(TOUCH_HINTS_KEY, String(n + 1)); } catch (e) {}
         touchWatchHintText();
+        document.getElementById('view-note').hidden = true;
         t.hint.hidden = false;
         t.hintTimer = setTimeout(touchWatchHintOff, TOUCH_HINT_MS);
       }
@@ -16142,10 +16351,7 @@
       function touchWatchNote(text) {
         var t = touchWatch;
         if (!t.shown) return;
-        t.note.textContent = text;
-        t.note.hidden = false;
-        clearTimeout(t.noteTimer);
-        t.noteTimer = setTimeout(function() { t.note.hidden = true; }, 7000);
+        viewNoteShow(text, 7000);
       }
 
       // ---- Messages: every line the game shows while it watches, in a Zone
@@ -17489,6 +17695,7 @@
         var note = document.createElement('div');
         note.className = 'slow-note';
         note.setAttribute('role', 'status');
+        note.setAttribute('data-over-game-text', 'a notice with a close button, gone by itself: under the game\'s messages');
         note.innerHTML = slowNoteHtml(fps, causes);
         var close = document.createElement('button');
         close.type = 'button';

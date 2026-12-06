@@ -308,7 +308,7 @@ test("how many watch shows beside Leave, its names for a screen reader, and a ta
     who(1, null);
     assert.equal(attrs['aria-label'], '1 watching. Show the scores');
     assert.match(html, /Module\.jkWatchersChanged = touchWatchWho;/);
-    assert.match(html, /class="tw-b tw-eye" data-tw="who" hidden>/);
+    assert.match(html, /class="tw-b tw-eye" data-tw="who"[^>]* hidden>/);
     assert.match(html, /else if \(name === 'scores' \|\| name === 'who'\) touchTap\('tally'\);/);
     // A name typed in the message box is told at once, a message or not.
     assert.match(cut('      function touchNameSave() {', '      function touchSayCount() {'), /Module\.jkView\.sendName\(\);/);
