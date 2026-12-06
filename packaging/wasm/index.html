@@ -761,6 +761,17 @@
         font: 14px/1.4 Arial, Helvetica, sans-serif;
       }
       .slow-note[hidden] { display: none; }
+      /* With the touch controls: right of where their hint and the game's
+         notes go (the left side) and left of their buttons on the right,
+         so it covers neither (beta, 2026-12-06: it sat on "Catching up"). */
+      body:has(> .touch-watch:not([hidden])) > .slow-note {
+        left: var(--game-side-l, 40%);
+        right: calc(140px + env(safe-area-inset-right));
+        width: auto;
+        transform: none;
+        padding: 6px 36px 6px 12px;
+        font-size: 12px;
+      }
       /* While the graphics are away (a lost WebGL context): Chromium paints a lost canvas
          white whatever its background, so it's hidden over a black page, with the shell's
          controls it covers, until the game draws again. */

@@ -374,6 +374,29 @@ for (const [name, dev] of Object.entries(PHONES)) {
                 return a.bottom <= b.top || b.bottom <= a.top;
             });
             assert.ok(apart, 'the note is above the pill');
+            // The "running slowly" note covers neither the game's notes nor the
+            // controls' buttons (beta, 2026-12-06: it sat on the note), and
+            // stays under the game's messages.
+            const slow = await p.evaluate(() => {
+                showSlowNote(6, ['<b>Graphics acceleration is off</b>, so your browser draws the game on the processor. ' +
+                                 'Turn it on in the browser\'s settings, restart the browser and come back.']);
+                const notes = document.querySelectorAll('body > .slow-note');
+                const n = notes[notes.length - 1].getBoundingClientRect();
+                const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--game-top'));
+                const gauge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--game-gauge'));
+                const hit = [];
+                for (const e of [document.getElementById('view-note'), ...touchWatch.root.querySelectorAll('.tw-b, .tw-pill')]) {
+                    const r = e.getBoundingClientRect();
+                    if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+                    if (r.left < n.right && n.left < r.right && r.top < n.bottom && n.top < r.bottom)
+                        hit.push((e.id || e.className) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+                }
+                if (n.top < top) hit.push('the game\'s messages: note top ' + Math.round(n.top) + ' < ' + Math.round(top));
+                if (n.bottom > innerHeight - gauge && (n.left < gauge || n.right > innerWidth - gauge))
+                    hit.push('a gauge: note bottom ' + Math.round(n.bottom));
+                return hit;
+            });
+            assert.deepEqual(slow, []);
             // With the messages open: the pill between their window and the right gauge.
             await p.evaluate(() => touchWatch.root.classList.add('tw-logging'));
             const logging = await overlaps(p, ['.touch-watch .tw-pill'], 'window', 'window');
