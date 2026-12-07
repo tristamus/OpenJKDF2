@@ -11246,7 +11246,7 @@
         function live(v) {
           if (!obj(v) || !num(v.at)) return null;
           var out = { mode: num(v.mode), sl: num(v.sl), tl: num(v.tl), at: num(v.at), over: num(v.over), duels: v.duels === 1,
-                      nocount: v.nocount === 'password' || v.nocount === 'coop' ? v.nocount : '', count: num(v.count),
+                      nocount: v.nocount === 'password' || v.nocount === 'coop' || v.nocount === 'bots' ? v.nocount : '', count: num(v.count),
                       pl: null, sb: [], teams: null, last: null, kills: null, streak: null,
                       // How many kills count in all; -1 from a lobby that
                       // doesn't say (and takes no "kills": killHistTake).
@@ -11841,6 +11841,7 @@
                 v.mode & MODE_ROLEPLAY ? ['Roleplay', 'On'] : null,
                 ['Leaderboard', v.nocount === 'password' ? "Doesn't count (password)" :
                                 v.nocount === 'coop' ? "Doesn't count (co-op level)" :
+                                v.nocount === 'bots' ? "Doesn't count (bot in the game)" :
                                 v.count && since < v.count * 1000 && !v.over ? 'Counts after ' + Math.round(v.count / 60) + ' min' :
                                 'Counts']].filter(Boolean);
       }
@@ -12740,7 +12741,8 @@
         var parts = [v ? modeText(g, v.mode, v.nocount === 'coop') : null,
                      g.rank >= 0 ? 'Max Force rank ' + g.rank : null, g.mod || 'No mod', levelTitle(g) || g.map,
                      !v ? null : v.nocount === 'password' ? "doesn't count (password)" :
-                     v.nocount === 'coop' ? "doesn't count (co-op level)" : 'counts for the leaderboard'];
+                     v.nocount === 'coop' ? "doesn't count (co-op level)" :
+                     v.nocount === 'bots' ? "doesn't count (bot in the game)" : 'counts for the leaderboard'];
         return el('div', 'watch-facts', parts.filter(Boolean).join(' · '));
       }
 
