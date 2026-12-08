@@ -11529,6 +11529,7 @@
         if (room.open) renderRoom();
         if (watchDlg.open) renderWatch();
         watchLinkReady();
+        joinLinkReady();
         matchesStatus(lobbyLive.status);
       }
 
@@ -11934,7 +11935,7 @@
         meta.append(info);
         // Watch, for a match that can be watched (Watching a match).
         if (watchable(g) && g.spect >= 0) meta.append(watchTag(g, no));
-        if (watchable(g) && g.id === watchLive.id) li.classList.add('picked');
+        if (watchable(g) && (g.id === watchLive.id || g.id === joinLive.pick)) li.classList.add('picked');
         if (v) {
           var line = el('p', 'table-summary', liveSummary(v));
           line.dataset.tick = 'summary';
@@ -12055,7 +12056,7 @@
         thead.append(head);
         var tbody = el('tbody');
         games.forEach(function(g, i) {
-          var tr = el('tr', watchable(g) && g.id === watchLive.id ? 'picked' : null);
+          var tr = el('tr', watchable(g) && (g.id === watchLive.id || g.id === joinLive.pick) ? 'picked' : null);
           var no = gameNumber(i);
           var name = el('td', null, g.name || '(no name)');
           if (g.locked) name.insertAdjacentHTML('beforeend', ' ' + LOCK_SVG);
@@ -14196,6 +14197,7 @@
       // page on top of it.
       room.addEventListener('close', function() {
         if (!watchDlg.open && watchLive.id) watchGame(0);
+        joinLive.pick = 0;
         lookSay();
       });
 
@@ -14224,6 +14226,45 @@
         watchLive.note = watchLive.fromLinkNote || '';
         watchLive.fromLinkNote = '';
         if (watchLive.note) renderWatch();
+      }
+
+      // A link to #join-<room> (Join game on JK Zone Bot's cards in Discord):
+      // that game's room window, once the lobby's status is in, with the game
+      // picked out (joinLive.pick) and its Join in focus. The game starts
+      // from a press of Join, as from any room window: a page a link opened
+      // can't ask for the game's folder by itself. The address becomes the
+      // room window's (#nar-shaddaa), so a reload doesn't ask again.
+      var joinLive = { fromLink: 0, pick: 0 };
+      function joinFromLink() {
+        var m = /^#join-([0-9]{1,9})$/.exec(location.hash);
+        if (!m) return false;
+        joinLive.fromLink = Number(m[1]);
+        joinLinkReady();
+        return true;
+      }
+      function joinLinkReady() {
+        if (!joinLive.fromLink || !lobbyLive.status) return;
+        var id = joinLive.fromLink;
+        joinLive.fromLink = 0;
+        var w = watchedGame(id);
+        var key = w ? w.key : 'nar-shaddaa';
+        history.replaceState(history.state, '', location.pathname + location.search + '#' + key);
+        joinLive.pick = w ? id : 0;
+        openRoom(key);
+        if (!w) {
+          showRoomNote("That game has ended. These are the games on now.");
+          return;
+        }
+        var button = roomGames.querySelector('[data-join="' + id + '"]');
+        if (button) {
+          button.scrollIntoView({ block: 'center' });
+          button.focus({ preventScroll: true });
+        }
+        var phone = phoneNote();
+        showRoomNote(phone ? 'Joining ' + w.no + ' needs a computer with the game. You can Watch it here.' :
+                     button ? 'Press Join to play in ' + w.no + '.' :
+                     isFull(w.g) ? w.no + ' is full right now. You can Watch it until a seat opens.' :
+                     w.no + " can't be joined from here right now.");
       }
       // Pointing at a room, tabbing to it or touching it starts its picture's
       // download (ROOM_PICTURES), so it's mostly there by the time the window
@@ -17775,14 +17816,14 @@
         readSavedPlayers();
         // A moderator's link opens Nar Shaddaa's window, where the tools show.
         if (chatModFromLink()) openRoom('nar-shaddaa');
-        else if (!watchFromLink()) openRoom(location.hash.substring(1));
+        else if (!joinFromLink() && !watchFromLink()) openRoom(location.hash.substring(1));
       } else if (watchEmbed) {
         startWatchEmbed();
       }
       window.addEventListener('hashchange', function() {
         if (!document.documentElement.classList.contains('zone-open')) return;
         if (chatModFromLink()) openRoom(room.open ? lobbyLive.room : 'nar-shaddaa');
-        else if (!watchFromLink()) openRoom(location.hash.substring(1));
+        else if (!joinFromLink() && !watchFromLink()) openRoom(location.hash.substring(1));
       });
     </script>
     <script type='text/javascript'>
