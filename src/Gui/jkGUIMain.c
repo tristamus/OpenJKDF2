@@ -20,6 +20,7 @@
 #include "Gui/jkGUIMods.h"
 #include "Gui/jkGUILibrary.h"
 #include "Win95/stdComm.h"
+#include "Platform/wuRegistry.h"
 #include "Win95/stdGdi.h"
 #include "Win95/Windows.h"
 #include "Main/Main.h"
@@ -158,6 +159,27 @@ static void jkGuiMain_ShowModLibrary()
 #endif
 
 // MOTS altered
+#if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
+// Added: joining from a link (stdComm_WSRelay_StraightStep), the player this
+// browser picked last (the registry's playerShortName, which the Players
+// screen has selected): 1 once their settings are loaded, as Ok there does.
+static int jkGuiMain_StraightPlayer()
+{
+    char name[32];
+    char16_t wName[32];
+    stdString_WcharToChar(name, jkPlayer_playerShortName, 31);
+    name[31] = 0;
+    wuRegistry_GetStr("playerShortName", name, 32, name);
+    if ( !name[0] )
+        return 0;
+    stdString_CharToWchar(wName, name, 31);
+    wName[31] = 0;
+    int ok = jkPlayer_ReadConf(wName);
+    stdPlatform_Printf("OpenJKDF2: Joining from a link as the player %s: %s.\n", name, ok ? "loaded" : "not loaded, the Players screen asks");
+    return ok;
+}
+
+#endif
 void jkGuiMain_Show()
 {
     int v1; // esi
@@ -246,7 +268,14 @@ void jkGuiMain_Show()
     if ( !jkGuiMain_bIdk && !jkPlayer_bHasLoadedSettingsOnce )
     {
         if ( !jkPlayer_playerShortName[0] || !jkPlayer_ReadConf(jkPlayer_playerShortName) )
+        {
+#if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
+            // Added: joining from a link, the player picked last, as the
+            // Players screen has them selected, without that screen.
+            if ( !stdComm_WSRelay_StraightPending(STDCOMM_WSRELAY_STRAIGHT_MAIN) || !jkGuiMain_StraightPlayer() )
+#endif
             jkGuiPlayer_ShowNewPlayer(1);
+        }
     }
     if ( !jkGuiMain_bIdk || (jkGuiMain_bIdk = 0, jkGuiPlayer_ShowNewPlayer(1), !stdComm_dword_8321F8)
 #ifndef TARGET_NO_MULTIPLAYER_MENUS 

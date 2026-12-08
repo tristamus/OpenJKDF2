@@ -3796,6 +3796,11 @@ void stdComm_WSRelay_Startup()
     wsrelay_js_connect(STDCOMM_WSRELAY_NETCODE);
 }
 
+int stdComm_WSRelay_StraightPending(int step)
+{
+    return wsrelay_straightStep && wsrelay_straightStep == step;
+}
+
 int stdComm_WSRelay_StraightStep(int step)
 {
     if (wsrelay_straightStep && wsrelay_straightStep == step)

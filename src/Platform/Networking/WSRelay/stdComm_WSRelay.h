@@ -122,6 +122,8 @@ int stdComm_WSRelay_ListReady();
 #define STDCOMM_WSRELAY_STRAIGHT_CONNECTION (3)
 #define STDCOMM_WSRELAY_STRAIGHT_LIST (4)
 int stdComm_WSRelay_StraightStep(int step);
+// Whether step is the one due, without taking it.
+int stdComm_WSRelay_StraightPending(int step);
 
 // Called when the join screen opens: if its first list is late, it gives up
 // with no games, as on the first visit, not with the last visit's.
