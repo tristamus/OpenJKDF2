@@ -9604,6 +9604,27 @@
         });
       }
 
+      // A Join game link starts with no start window, with the mods it
+      // would have had ticked (Antonio, 2026-12-08: "it just automatically
+      // uses the ticked options that they last used"): the game folder's,
+      // but those the player unticked last time (modsLeftOut), and the Mod
+      // Library's they played with last time (LIBRARY_ON); none of the saved
+      // sets, as None starts picked there. As with Start, a host on another
+      // mod has the game switch to it when it joins.
+      function lastTickedMods(folderMods, game) {
+        var leftOut = modsLeftOut(game), libOn = libraryIds(LIBRARY_ON, game);
+        var on = [];
+        folderMods.forEach(function(m, i) {
+          if (m.library) {
+            var id = String(m.library.lib);
+            if (libOn.indexOf(id) >= 0) on.push({ index: i, name: m.name, path: m.path, library: m.library, id: id });
+          } else if (!m.gone && leftOut.indexOf(modKey(m)) < 0) {
+            on.push({ index: i, name: m.name, path: m.path, key: modKey(m) });
+          }
+        });
+        return on;
+      }
+
       // What watching starts with: only the graphics packs the player keeps on
       // (only they see them, in every game), as the start window has them.
       function watchStartMods(folderMods, game) {
@@ -10220,9 +10241,10 @@
         }
         // Watching starts at once, with no start window: the match says
         // which mod it's played with, and the game gets onto it (mods.js).
-        // So does joining from a Join game link (roomAction's fromLink): the
-        // game it joins does the same.
-        var picked = pickerWant && (pickerWant.watch || pickerWant.fromLink) ? watchStartMods(folderMods, game) :
+        // So does joining from a Join game link (roomAction's fromLink),
+        // with the mods ticked last time (lastTickedMods).
+        var picked = pickerWant && pickerWant.watch ? watchStartMods(folderMods, game) :
+          pickerWant && pickerWant.fromLink ? lastTickedMods(folderMods, game) :
           await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod, mapMods);
         // The player went to choose a different folder, or closed the prompt.
         if (!picked) return;
