@@ -10220,9 +10220,9 @@
         }
         // Watching starts at once, with no start window: the match says
         // which mod it's played with, and the game gets onto it (mods.js).
-        // So does joining from a link (roomAction's straight): the game it
-        // joins does the same.
-        var picked = pickerWant && (pickerWant.watch || pickerWant.straight) ? watchStartMods(folderMods, game) :
+        // So does joining from a Join game link (roomAction's fromLink): the
+        // game it joins does the same.
+        var picked = pickerWant && (pickerWant.watch || pickerWant.fromLink) ? watchStartMods(folderMods, game) :
           await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod, mapMods);
         // The player went to choose a different folder, or closed the prompt.
         if (!picked) return;
@@ -12314,10 +12314,17 @@
       // (Module.jkJoinRoom), or for the relay's games ('join-imperial') the
       // game to select there once the Multiplayer menu has picked the
       // relay's connection (Module.jkJoinImperial).
-      // straight: from a Join game link (joinLinkReady): the game starts with
-      // no start window, and its menus go to the game's character screen by
-      // themselves (Module.jkJoinStraight, stdComm_WSRelay_StraightStep).
-      function roomAction(kind, id, label, straight) {
+      // A Join of the relay's games, from the room window (a game's row or
+      // the toolbar's) or a Join game link (joinLinkReady), goes straight to
+      // the game's character screen: once the game starts, its menus step
+      // there by themselves, with the player picked last (Module.jkJoinStraight,
+      // stdComm_WSRelay_StraightStep). Antonio, 2026-12-08, for the links
+      // first, then "for everyone who clicks Join on game lobby tables as
+      // well". The room window's Join still has the start window (Ready to
+      // play, the mods: "I dont want to skip that"); the link's starts with
+      // none (fromLink). Not on a phone, where joining needs a computer, nor
+      // for the Free Demo Room or the Imperial relay's games.
+      function roomAction(kind, id, label, fromLink) {
         // lobbyRoom: Quit comes back to this room window (jkQuitToLobby).
         // The Free Demo Room's start the demo (startDemo).
         var want = { game: ROOMS[lobbyLive.room].game, room: ROOMS[lobbyLive.room].name, lobbyRoom: lobbyLive.room,
@@ -12336,9 +12343,9 @@
         // A Join that was closed before picking a folder doesn't carry over.
         if (kind === 'join' && id) Module.jkJoinRoom = Number(id);
         else delete Module.jkJoinRoom;
-        if (kind === 'join' && id && straight && !want.demo) {
+        if (kind === 'join' && id && !want.demo && !phoneNote()) {
           Module.jkJoinStraight = Number(id);
-          want.straight = true;
+          want.fromLink = !!fromLink;
         } else delete Module.jkJoinStraight;
         if (kind === 'join-imperial' && /^[0-9a-f]{32}$/.test(id)) Module.jkJoinImperial = id;
         else delete Module.jkJoinImperial;
