@@ -158,7 +158,6 @@ static void jkGuiMain_ShowModLibrary()
 }
 #endif
 
-// MOTS altered
 #if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
 // Added: joining from a link (stdComm_WSRelay_StraightStep), the player this
 // browser picked last (the registry's playerShortName, which the Players
@@ -180,6 +179,18 @@ static int jkGuiMain_StraightPlayer()
 }
 
 #endif
+// The Players screen the game opens with. Added: not when joining from a
+// link and the player picked last can be taken (jkGuiMain_StraightPlayer).
+static void jkGuiMain_StartupPlayers()
+{
+#if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
+    if ( stdComm_WSRelay_StraightPending(STDCOMM_WSRELAY_STRAIGHT_MAIN) && jkGuiMain_StraightPlayer() )
+        return;
+#endif
+    jkGuiPlayer_ShowNewPlayer(1);
+}
+
+// MOTS altered
 void jkGuiMain_Show()
 {
     int v1; // esi
@@ -268,16 +279,10 @@ void jkGuiMain_Show()
     if ( !jkGuiMain_bIdk && !jkPlayer_bHasLoadedSettingsOnce )
     {
         if ( !jkPlayer_playerShortName[0] || !jkPlayer_ReadConf(jkPlayer_playerShortName) )
-        {
-#if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
-            // Added: joining from a link, the player picked last, as the
-            // Players screen has them selected, without that screen.
-            if ( !stdComm_WSRelay_StraightPending(STDCOMM_WSRELAY_STRAIGHT_MAIN) || !jkGuiMain_StraightPlayer() )
-#endif
             jkGuiPlayer_ShowNewPlayer(1);
-        }
     }
-    if ( !jkGuiMain_bIdk || (jkGuiMain_bIdk = 0, jkGuiPlayer_ShowNewPlayer(1), !stdComm_dword_8321F8)
+    // The Players screen, as the game starts (jkGuiMain_StartupPlayers).
+    if ( !jkGuiMain_bIdk || (jkGuiMain_bIdk = 0, jkGuiMain_StartupPlayers(), !stdComm_dword_8321F8)
 #ifndef TARGET_NO_MULTIPLAYER_MENUS 
         || jkGuiMultiplayer_Show2() != 1 
 #endif
