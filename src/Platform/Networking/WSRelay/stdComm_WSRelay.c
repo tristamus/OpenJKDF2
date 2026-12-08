@@ -2796,6 +2796,15 @@ EM_JS(int, wsrelay_js_take_join_room, (), {
     return room > 0 && room < 1e9 ? Math.floor(room) : -1;
 });
 
+// Whether that Join came from a Join game link (the page's #join-<room>, on
+// JK Zone Bot's cards in Discord): Module.jkJoinStraight is the same room.
+// Called before wsrelay_js_take_join_room, which drops the room.
+EM_JS(int, wsrelay_js_take_join_straight, (), {
+    var straight = Number(Module['jkJoinStraight']);
+    delete Module['jkJoinStraight'];
+    return straight > 0 && straight === Number(Module['jkJoinRoom']) ? 1 : 0;
+});
+
 #define WSRELAY_MAP_BUSY (0)
 #define WSRELAY_MAP_READY (1)
 #define WSRELAY_MAP_FAILED (2)
@@ -3091,6 +3100,17 @@ static char wsrelay_storedTailEnum[WSRELAY_MAX_TAIL_HEX + 1]; // the joined game
 // The room to select on the join screen after restarting into its mod. Not an
 // engine global, so it lasts through the restart.
 static int wsrelay_pendingRoom = -1;
+
+// Added: a Join game link (Antonio, 2026-12-08: "take me directly to the
+// game, in-game, and bring me to the character selection screen"). The
+// menus go by themselves from the main menu through Multiplayer, Join Game
+// and the relay's connection to the join screen, which takes the link's game
+// once it's listed, up to the character screen, where the player presses
+// Ok. The step the menus are at (STDCOMM_WSRELAY_STRAIGHT_*), 0 for none.
+// Lasts through a restart into the game's mod, as wsrelay_pendingRoom does,
+// and the link's room for that (wsrelay_straightRoom).
+static int wsrelay_straightStep = 0;
+static int wsrelay_straightRoom = -1;
 
 // The relay's latest game list, and the rooms behind the entries the join
 // screen is showing right now (jkGuiMultiplayer_aEntries).
@@ -3748,9 +3768,16 @@ void stdComm_WSRelay_Startup()
     wsrelay_ResetSession();
     Hack_ResetClients();
 
+    int straight = wsrelay_js_take_join_straight();
     int room = wsrelay_js_take_join_room();
     if (room > 0)
+    {
         wsrelay_pendingRoom = room;
+        wsrelay_straightStep = straight ? STDCOMM_WSRELAY_STRAIGHT_MAIN : 0;
+        wsrelay_straightRoom = straight ? room : -1;
+        if (straight)
+            stdPlatform_Printf("OpenJKDF2: Joining room %d from a link, straight to its character screen.\n", room);
+    }
 
     // Added: watching a match in the game (Main_StartupViewer): no part in
     // the lobby, not even its live counts. Once: back from the match, this
@@ -3767,6 +3794,19 @@ void stdComm_WSRelay_Startup()
     // the player opens the Join screen.
     wsrelay_js_presence(jkPlayer_playerShortName, &Main_bMotsCompat);
     wsrelay_js_connect(STDCOMM_WSRELAY_NETCODE);
+}
+
+int stdComm_WSRelay_StraightStep(int step)
+{
+    if (wsrelay_straightStep && wsrelay_straightStep == step)
+    {
+        wsrelay_straightStep = step < STDCOMM_WSRELAY_STRAIGHT_LIST ? step + 1 : 0;
+        return 1;
+    }
+    if (wsrelay_straightStep)
+        stdPlatform_Printf("OpenJKDF2: Joining from a link stopped at step %d (expected %d).\n", step, wsrelay_straightStep);
+    wsrelay_straightStep = 0;
+    return 0;
 }
 
 void stdComm_WSRelay_Shutdown()
@@ -5587,6 +5627,11 @@ int stdComm_Open(int idx, char16_t* pwPassword)
         wsrelay_js_mod_restart(path, sizeof(path));
         stdPlatform_Printf("OpenJKDF2: Restarting with mod path \"%s\" to join room %d\n", path, wsrelay_room);
         wsrelay_pendingRoom = wsrelay_room;
+        // Joining from a link: after the restart, the menus go to the
+        // character screen again by themselves.
+        if (wsrelay_room == wsrelay_straightRoom)
+            wsrelay_straightStep = STDCOMM_WSRELAY_STRAIGHT_MAIN;
+        wsrelay_straightRoom = -1;
         wsrelay_SendText("leave");
         wsrelay_ResetSession();
 

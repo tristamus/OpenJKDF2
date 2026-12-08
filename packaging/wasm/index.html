@@ -10220,7 +10220,9 @@
         }
         // Watching starts at once, with no start window: the match says
         // which mod it's played with, and the game gets onto it (mods.js).
-        var picked = pickerWant && pickerWant.watch ? watchStartMods(folderMods, game) :
+        // So does joining from a link (roomAction's straight): the game it
+        // joins does the same.
+        var picked = pickerWant && (pickerWant.watch || pickerWant.straight) ? watchStartMods(folderMods, game) :
           await chooseMods(folderMods, saved, found.clashes, game, fromBrowser, copy && copy.time, news, kept, removeFolderMod, mapMods);
         // The player went to choose a different folder, or closed the prompt.
         if (!picked) return;
@@ -10767,7 +10769,10 @@
         showPickerProgress(keep ? 'Checking your folder "' + keep.name + '"...' :
                                   'Opening your ' + GAME_NAMES[game] + ' files saved in this browser...', null);
         whilePicking((async function() {
-          var listed = keep && await keptList(keep, true);
+          // Started by a link (joinLinkReady), with no click, the browser
+          // can't ask: the folder is read if it's allowed already.
+          var ask = !navigator.userActivation || navigator.userActivation.isActive;
+          var listed = keep && await keptList(keep, ask);
           if (listed && keep.kind === 'game') {
             var have = {};
             for (var e of listed) have[e.path.toLowerCase()] = true;
@@ -12309,7 +12314,10 @@
       // (Module.jkJoinRoom), or for the relay's games ('join-imperial') the
       // game to select there once the Multiplayer menu has picked the
       // relay's connection (Module.jkJoinImperial).
-      function roomAction(kind, id, label) {
+      // straight: from a Join game link (joinLinkReady): the game starts with
+      // no start window, and its menus go to the game's character screen by
+      // themselves (Module.jkJoinStraight, stdComm_WSRelay_StraightStep).
+      function roomAction(kind, id, label, straight) {
         // lobbyRoom: Quit comes back to this room window (jkQuitToLobby).
         // The Free Demo Room's start the demo (startDemo).
         var want = { game: ROOMS[lobbyLive.room].game, room: ROOMS[lobbyLive.room].name, lobbyRoom: lobbyLive.room,
@@ -12328,6 +12336,10 @@
         // A Join that was closed before picking a folder doesn't carry over.
         if (kind === 'join' && id) Module.jkJoinRoom = Number(id);
         else delete Module.jkJoinRoom;
+        if (kind === 'join' && id && straight && !want.demo) {
+          Module.jkJoinStraight = Number(id);
+          want.straight = true;
+        } else delete Module.jkJoinStraight;
         if (kind === 'join-imperial' && /^[0-9a-f]{32}$/.test(id)) Module.jkJoinImperial = id;
         else delete Module.jkJoinImperial;
         delete Module.jkWatchRoom;
@@ -14228,12 +14240,17 @@
         if (watchLive.note) renderWatch();
       }
 
-      // A link to #join-<room> (Join game on JK Zone Bot's cards in Discord):
-      // that game's room window, once the lobby's status is in, with the game
-      // picked out (joinLive.pick) and its Join in focus. The game starts
-      // from a press of Join, as from any room window: a page a link opened
-      // can't ask for the game's folder by itself. The address becomes the
-      // room window's (#nar-shaddaa), so a reload doesn't ask again.
+      // A link to #join-<room> (Join game on JK Zone Bot's cards in Discord),
+      // once the lobby's status is in: the game starts at once, as from the
+      // room window's Join, from the files saved in this browser (with none,
+      // the prompt asks for the game's folder), with no start window, and
+      // its menus go by themselves to the character screen, where the player
+      // presses Ok (Antonio, 2026-12-08: "take me directly to the game,
+      // in-game, and bring me to the character selection screen"). The
+      // address becomes the room window's (#nar-shaddaa), so a reload doesn't
+      // start it again. On a phone, or for a game that can't be joined now
+      // (full, ended, another version), its room window with the game picked
+      // out (joinLive.pick) says why.
       var joinLive = { fromLink: 0, pick: 0 };
       function joinFromLink() {
         var m = /^#join-([0-9]{1,9})$/.exec(location.hash);
@@ -14261,6 +14278,10 @@
           button.focus({ preventScroll: true });
         }
         var phone = phoneNote();
+        if (button && !phone && !window.jkLobbyMock) {
+          console.log('OpenJKDF2: joining game ' + id + ' from a link, straight to its character screen');
+          return roomAction('join', id, button.dataset.label, true);
+        }
         showRoomNote(phone ? 'Joining ' + w.no + ' needs a computer with the game. You can Watch it here.' :
                      button ? 'Press Join to play in ' + w.no + '.' :
                      isFull(w.g) ? w.no + ' is full right now. You can Watch it until a seat opens.' :

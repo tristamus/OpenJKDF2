@@ -110,6 +110,19 @@ void stdComm_WSRelay_ViewerPovFrame(int followIdx);
 // does after stdComm_EnumSessions returns 0.
 int stdComm_WSRelay_ListReady();
 
+// Added: a Join game link (the page's #join-<room>) takes the menus to that
+// game's character screen by themselves. Each menu on the way calls this
+// with its step as it opens: 1 if it's to go on by itself (Multiplayer: Join
+// Game; the connections: the relay's; the join screen, once its first list
+// is in: Ok on the link's game, selected), and then the next step is due.
+// A step out of turn (the player went back, or a step failed) ends it, and
+// the menus are the player's again.
+#define STDCOMM_WSRELAY_STRAIGHT_MAIN (1)
+#define STDCOMM_WSRELAY_STRAIGHT_MULTI (2)
+#define STDCOMM_WSRELAY_STRAIGHT_CONNECTION (3)
+#define STDCOMM_WSRELAY_STRAIGHT_LIST (4)
+int stdComm_WSRelay_StraightStep(int step);
+
 // Called when the join screen opens: if its first list is late, it gives up
 // with no games, as on the first visit, not with the last visit's.
 void stdComm_WSRelay_ForgetList();

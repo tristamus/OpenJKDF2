@@ -269,6 +269,13 @@ void jkGuiMain_Show()
             if (g_should_exit) return; // Added
 
             jkGuiRend_MenuSetEscapeKeyShortcutElement(&jkGuiMain_menu, &jkGuiMain_elements[2]);
+#if defined(PLATFORM_WSRELAY) && !defined(TARGET_NO_MULTIPLAYER_MENUS)
+            // Added: joining from a link, Multiplayer without the main menu
+            // (stdComm_WSRelay_StraightStep).
+            if ( stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_MAIN) )
+                v1 = 11;
+            else
+#endif
             v1 = jkGuiRend_DisplayAndReturnClicked(&jkGuiMain_menu);
             switch ( v1 )
             {

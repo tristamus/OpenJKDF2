@@ -150,6 +150,13 @@ LABEL_1:
         while ( 2 )
         {
             jkGuiRend_MenuSetEscapeKeyShortcutElement(&jkGuiMultiplayer_menu, &jkGuiMultiplayer_aElements[4]);
+#ifdef PLATFORM_WSRELAY
+            // Added: joining from a link, Join Game without this menu
+            // (stdComm_WSRelay_StraightStep).
+            if ( stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_MULTI) )
+                result = 100;
+            else
+#endif
             result = jkGuiRend_DisplayAndReturnClicked(&jkGuiMultiplayer_menu);
             switch ( result )
             {
@@ -181,6 +188,16 @@ LABEL_1:
 #endif
                     jkGuiRend_MenuSetReturnKeyShortcutElement(&jkGuiMultiplayer_menu2, &jkGuiMultiplayer_aElements2[4]);
                     jkGuiRend_MenuSetEscapeKeyShortcutElement(&jkGuiMultiplayer_menu2, &jkGuiMultiplayer_aElements2[5]);
+#ifdef PLATFORM_WSRELAY
+                    // Added: joining from a link, the relay's connection (the
+                    // first) and Ok without this menu (stdComm_WSRelay_StraightStep).
+                    if ( !stdComm_Imperial_WantsJoin() && stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_CONNECTION) )
+                    {
+                        jkGuiMultiplayer_aElements2[3].selectedTextEntry = 0;
+                        v3 = 1;
+                    }
+                    else
+#endif
                     v3 = jkGuiRend_DisplayAndReturnClicked(&jkGuiMultiplayer_menu2);
 #ifdef PLATFORM_WSRELAY
                     // Added: another connection chosen instead: the page's pick is dropped.
@@ -620,6 +637,21 @@ void jkGuiMultiplayer_sub_4140B0(jkGuiMenu *pMenu)
                 jkGuiMultiplayer_aElements3[3].selectedTextEntry = v2;
                 jkGuiMultiplayer_sub_413E50(v2);
                 v3 = 0;
+#ifdef PLATFORM_WSRELAY
+                // Added: joining from a link, Ok on its game, which the list
+                // selected (stdComm_WSRelay_ShowList), on to the character
+                // screen. Not when it isn't listed any more, nor when it has
+                // no Ok (closed or full), nor with a password to type: the
+                // player is on the join screen then, as after pressing Join.
+                if ( bListIn && stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_LIST) )
+                {
+                    if ( v2 >= 0 && jkGuiMultiplayer_aElements3[9].bIsVisible
+                         && !(jkGuiMultiplayer_aEntries[v2].sessionFlags & SESSIONFLAG_PASSWORD) )
+                        pMenu->lastClicked = 1;
+                    else
+                        stdPlatform_Printf("OpenJKDF2: Joining from a link: the game isn't there to join (%d), staying on the join screen.\n", v2);
+                }
+#endif
             }
             if ( v3 == 0x88770118 )
             {
