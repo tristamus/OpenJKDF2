@@ -35,6 +35,9 @@ function roomButtons() {
         const dataset = {};
         for (const a of m[2].matchAll(/data-([a-z-]+)(?:="([^"]*)")?/g))
             dataset[a[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = a[2] ?? '';
+        // The Game alerts line above the rooms (its window, not a room).
+        if ('alerts' in dataset)
+            continue;
         const nameTag = /<span class="room-name">([^<]*)<\/span>/.exec(m[3]);
         out.push({ heading, dataset, haspopup: /aria-haspopup="dialog"/.test(m[2]),
                    name: nameTag ? nameTag[1] : m[3].trim(),
