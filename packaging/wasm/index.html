@@ -12558,7 +12558,7 @@
       // status that has it; joining: the viewing page is closing for Join.
       // note: what the game said when it stopped watching (takeViewNote),
       // on the viewing page until another match is picked.
-      var watchLive = { id: 0, sent: 0, last: null, fromLink: 0, joining: false, note: '' };
+      var watchLive = { id: 0, sent: 0, last: null, fromLink: 0, fromLinkGame: false, joining: false, note: '' };
       // The match itself in the viewing page's box (boxShow, below): frame,
       // the frame of this page whose game watches it; uid and id, the game
       // and room it watches; ended, when the match left the lobby while the box still plays its
@@ -14372,11 +14372,19 @@
       });
 
       // A link to #watch-<room>: the viewing page on that match, once the
-      // lobby's status is in.
+      // lobby's status is in. #watch-<room>-game (a game alert's Watch) goes
+      // on into the game watching it, as Watch in the game does: straight
+      // in with the game's files saved in this browser, otherwise the folder
+      // prompt first (Antonio, 2026-12-09: Watch "should launch into the
+      // game to watch (or set up files if the player didnt already)";
+      // tapping the alert itself, #watch-<room>, the live scores). The
+      // address becomes #watch-<room>, so a reload doesn't start it again,
+      // and Leave comes back to that viewing page.
       function watchFromLink() {
-        var m = /^#watch-([0-9]{1,9})(-window)?$/.exec(location.hash);
+        var m = /^#watch-([0-9]{1,9})(-window|-game)?$/.exec(location.hash);
         if (!m) return false;
         watchLive.fromLink = Number(m[1]);
+        watchLive.fromLinkGame = m[2] === '-game' && !watchWindow;
         watchLive.fromLinkNote = takeViewNote();
         // A window of its own shows the viewing page at once, connecting.
         if (watchWindow && !watchDlg.open) {
@@ -14390,12 +14398,22 @@
         if (!watchLive.fromLink || !lobbyLive.status) return;
         var id = watchLive.fromLink;
         watchLive.fromLink = 0;
+        var game = watchLive.fromLinkGame;
+        watchLive.fromLinkGame = false;
         var w = watchedGame(id);
         if (w && !room.open && !watchWindow) openRoom(w.key);
         openWatch(w && canWatch(w.g) ? id : 0);
         watchLive.note = watchLive.fromLinkNote || '';
         watchLive.fromLinkNote = '';
         if (watchLive.note) renderWatch();
+        // A game alert's Watch: on into the game, when it can be watched
+        // there (watchInGame); otherwise the viewing page says why.
+        var can = game && w && canWatch(w.g) && watchInGame(w);
+        if (can && !can.why) {
+          console.log('OpenJKDF2: watching game ' + id + ' in the game, from a link');
+          if (phoneNote()) touchWatchFullscreen();
+          playWatched(id);
+        }
       }
 
       // A link to #join-<room> (Join game on JK Zone Bot's cards in Discord),
