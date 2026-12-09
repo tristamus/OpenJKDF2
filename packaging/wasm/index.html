@@ -89,6 +89,45 @@
         'sith-asteroid': 'rooms/sith-asteroid.b6474833.jpg',
         'bespin-demo': 'rooms/bespin-demo.8b363cd3.webp'
       };
+      // The retail levels' pictures, by "<game>/<level file>" (jk1 or mots):
+      // a screenshot of each Jedi Knight and Mysteries of the Sith multiplayer
+      // level, taken in this game from a player start or a spot looking
+      // across a big room, 512x512 above the held weapon, the darker ones
+      // brightened a little (Antonio, 2026-12-09). The page doesn't fetch
+      // them; JK Zone Bot reads this list for the picture on a Discord card
+      // of a game on a retail level (they have no Level Library screenshot).
+      // The saber-only levels (msb*) use the level each one is built on.
+      var RETAIL_PICTURES = {
+        'jk1/c1.jkl': 'rooms/level-jk1-c1.6346e729.webp',
+        'jk1/c2.jkl': 'rooms/level-jk1-c2.476c094a.webp',
+        'jk1/c3.jkl': 'rooms/level-jk1-c3.dab7fe42.webp',
+        'jk1/m10.jkl': 'rooms/level-jk1-m10.37533e85.webp',
+        'jk1/m2.jkl': 'rooms/level-jk1-m2.94b051aa.webp',
+        'jk1/m4.jkl': 'rooms/level-jk1-m4.80e1606a.webp',
+        'jk1/m5.jkl': 'rooms/level-jk1-m5.98ccd3e2.webp',
+        'jk1/m_boss15.jkl': 'rooms/level-jk1-m_boss15.4adf25e6.webp',
+        'jk1/m_boss17.jkl': 'rooms/level-jk1-m_boss17.644b5ad2.webp',
+        'mots/k1.jkl': 'rooms/level-mots-k1.a814e624.webp',
+        'mots/k2.jkl': 'rooms/level-mots-k2.208ee20c.webp',
+        'mots/k3.jkl': 'rooms/level-mots-k3.91530493.webp',
+        'mots/k4.jkl': 'rooms/level-mots-k4.da2803ab.webp',
+        'mots/k5.jkl': 'rooms/level-mots-k5.08ff08f2.webp',
+        'mots/mdm02_freezer.jkl': 'rooms/level-mots-mdm02_freezer.e6ad91d7.webp',
+        'mots/mdm03_canopy.jkl': 'rooms/level-mots-mdm03_canopy.ca2bb037.webp',
+        'mots/mdm04_palace.jkl': 'rooms/level-mots-mdm04_palace.4ec3b8b3.webp',
+        'mots/mdm05_reactor.jkl': 'rooms/level-mots-mdm05_reactor.4ee7c892.webp',
+        'mots/mdm07_vaporator.jkl': 'rooms/level-mots-mdm07_vaporator.6a0f95ab.webp',
+        'mots/mdm08_cargo.jkl': 'rooms/level-mots-mdm08_cargo.266160c9.webp',
+        'mots/mdm10_gantry.jkl': 'rooms/level-mots-mdm10_gantry.b947d22f.webp',
+        'mots/mdm12_spaceport.jkl': 'rooms/level-mots-mdm12_spaceport.2b2d753e.webp',
+        'mots/mdm14_throne.jkl': 'rooms/level-mots-mdm14_throne.153f23cf.webp',
+        'mots/mdm15_homestead.jkl': 'rooms/level-mots-mdm15_homestead.263401c3.webp',
+        'mots/mdm17_bespin.jkl': 'rooms/level-mots-mdm17_bespin.b792529c.webp',
+        'mots/msb1_home.jkl': 'rooms/level-mots-mdm15_homestead.263401c3.webp',
+        'mots/msb2_gantry.jkl': 'rooms/level-mots-mdm10_gantry.b947d22f.webp',
+        'mots/msb3_throne.jkl': 'rooms/level-mots-mdm14_throne.153f23cf.webp',
+        'mots/msb4_k1.jkl': 'rooms/level-mots-k1.a814e624.webp'
+      };
       (function() {
         var key = location.hash.substring(1);
         if (!Object.prototype.hasOwnProperty.call(ROOM_PICTURES, key)) return;
