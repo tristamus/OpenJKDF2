@@ -14724,7 +14724,8 @@
       // and this page's own notes with kind 'mine'); came: when this page
       // came in. you, who, slow, paused: as the lobby says. mods: the
       // moderators' lists. sending: the line on its way. typed: a name typed
-      // here (this page only). modKey: a moderator's key. white: the white background.
+      // here (this page only). modKey: a moderator's key (modTimer: its next try, after the lobby
+      // said to wait). white: the white background.
       // smooth: the text smoothed (Chat text in Chat's menu), not the Zone's pixels.
       // times: each line shows when it was said (Show times in Chat's menu).
       // style: this player's text style (CHAT_STYLES, '' for the Zone's), which the lobby
@@ -14735,7 +14736,7 @@
       var chatLive = { seen: false, can: false, sent: '', bid: '', room: '', lines: [], came: 0,
                        you: { name: '', muted: 0, mod: 0 }, who: null, whoRoom: '', slow: false, paused: false,
                        mods: null, sending: '', sendTimer: 0, typed: '', taken: '', on: true, white: true, smooth: false, times: true, style: '', others: true, ignore: [], mine: 0,
-                       mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false,
+                       mutedTimer: 0, menu: null, panel: null, clearing: false, modKey: '', modSaid: false, modTimer: 0,
                        reported: {}, notice: null, noticeRoom: '', noticeDraft: null, noticeSaving: false };
       try {
         chatLive.on = localStorage.getItem(CHAT_SETTING) !== 'off';
@@ -14874,6 +14875,16 @@
 
       function chatTakeLog(v) {
         if (typeof v.room !== 'string' || !Array.isArray(v.lines)) return;
+        // A log for a room this page has left already: a window opened and
+        // closed at once, as a Join game link does on its way into the game
+        // (joinLinkReady). It isn't taken, so the moderator's key doesn't go
+        // to a lobby that has this page out of the chat by then (which used
+        // to make the page forget a good key, 2026-12-09), and chat out again
+        // in case the lobby took the out before the in.
+        if (chatLive.sent.split(' ')[2] !== v.room) {
+          if (!/^chat in /.test(chatLive.sent)) lobbySay('chat out');
+          return;
+        }
         chatLive.room = v.room;
         chatLive.lines = v.lines.filter(function(l) { return l && typeof l === 'object'; })
           .map(function(l) { l.old = true; return l; });
@@ -14965,6 +14976,20 @@
           chatLive.modKey = '';
           try { localStorage.removeItem(CHAT_MOD_KEY); } catch (e) {}
           chatNote("That moderator link didn't work, so this browser forgot it.");
+          return;
+        }
+        // Too many wrong keys from this internet connection lately (the
+        // lobby's MOD_TRIES): the key may well be right, so it's kept and
+        // goes again once the lobby listens (n: seconds to wait).
+        if (why === 'modwait') {
+          if (!chatLive.modKey) return;
+          var waitS = Math.max(n || 60, 5);
+          chatNote('Too many wrong moderator keys came from your internet connection just now. This browser keeps ' +
+                   'its key and tries again in ' + (waitS > 90 ? Math.ceil(waitS / 60) + ' minutes.' : waitS + ' s.'));
+          clearTimeout(chatLive.modTimer);
+          chatLive.modTimer = setTimeout(function() {
+            if (chatLive.modKey && chatLive.room && !chatLive.you.mod) lobbySay('chat mod ' + lookBase64(chatLive.modKey));
+          }, (waitS + 2) * 1000);
           return;
         }
         if (why === 'taken') {

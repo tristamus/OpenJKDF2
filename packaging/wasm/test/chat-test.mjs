@@ -54,8 +54,12 @@ const H = 3600 * 1000;
 // said: every line the page sent, in order.
 // notice: the announcement ({on, text, every, v, at}); owner: whether a
 // moderator's key is the site owner's.
-function lobby({ chat = true, notice = null, owner = true } = {}) {
-    const lb = { said: [], ws: null, room: '', name: '', mod: false, nextId: 1000, notice, owner };
+// logDelay: ms the log takes (the lobby hashing an address); modWait: seconds
+// the first key waits (too many wrong ones from the address), as chat no modwait.
+// A key from a page out of the chat hears "no mod", as the lobby said before
+// 2026-12-09, so the page has to not send it then.
+function lobby({ chat = true, notice = null, owner = true, logDelay = 0, modWait = 0 } = {}) {
+    const lb = { said: [], ws: null, room: '', name: '', mod: false, nextId: 1000, notice, owner, modWait };
     lb.mods = () => ({ mutes: [{ id: 7, name: 'Spam_Bot_9', until: Date.now() + 2 * H, by: 'mod' }],
                        reports: [{ id: 8, at: Date.now() - 60000, room: 'nar-shaddaa', line: 12, name: 'DarkJedi_7',
                                    text: 'hosting CTF', by: 'Qu_Rahn' }],
@@ -83,14 +87,19 @@ function lobby({ chat = true, notice = null, owner = true } = {}) {
                     return;
                 }
                 if (was !== lb.room) {
-                    const now = Date.now(), d = new Date();
-                    // Yesterday whatever the time now (26 hours ago isn't, just after midnight).
-                    const yesterday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime();
-                    lb.send('log', { room: lb.room, slow: false, paused: false, who: { names: ['DarkJedi_7'], n: 2 }, you: lb.you(),
-                                     ...(lb.notice && lb.notice.on ? { notice: { v: lb.notice.v, text: lb.notice.text, every: lb.notice.every ? 1 : 0 } } : {}),
-                                     lines: [{ id: 11, at: yesterday, name: 'Corran_H', text: 'GG last night' },
-                                             { id: 12, at: now - H, name: 'DarkJedi_7', text: 'hosting CTF\nanyone?' },
-                                             { id: 13, at: now - H / 2, kind: 'note', text: 'Slow mode is off.' }] });
+                    const room = lb.room;
+                    const sendLog = () => {
+                        const now = Date.now(), d = new Date();
+                        // Yesterday whatever the time now (26 hours ago isn't, just after midnight).
+                        const yesterday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime();
+                        lb.send('log', { room, slow: false, paused: false, who: { names: ['DarkJedi_7'], n: 2 }, you: lb.you(),
+                                         ...(lb.notice && lb.notice.on ? { notice: { v: lb.notice.v, text: lb.notice.text, every: lb.notice.every ? 1 : 0 } } : {}),
+                                         lines: [{ id: 11, at: yesterday, name: 'Corran_H', text: 'GG last night' },
+                                                 { id: 12, at: now - H, name: 'DarkJedi_7', text: 'hosting CTF\nanyone?' },
+                                                 { id: 13, at: now - H / 2, kind: 'note', text: 'Slow mode is off.' }] });
+                    };
+                    if (logDelay) setTimeout(sendLog, logDelay);
+                    else sendLog();
                 } else lb.send('you', lb.you());
             } else if (a[1] === 'out') {
                 lb.room = '';
@@ -104,7 +113,12 @@ function lobby({ chat = true, notice = null, owner = true } = {}) {
             } else if (a[1] === 'report') {
                 lb.send('reported ' + a[2]);
             } else if (a[1] === 'mod') {
-                if (unb64(a[2]) !== KEY) return lb.send('no mod');
+                if (!lb.room || unb64(a[2]) !== KEY) return lb.send('no mod');
+                if (lb.modWait) {
+                    const n = lb.modWait;
+                    lb.modWait = 0;
+                    return lb.send('no modwait ' + n);
+                }
                 lb.mod = true;
                 lb.send('you', lb.you());
                 lb.send('mods', lb.mods());
@@ -125,12 +139,12 @@ const browser = await chromium.launch();
 
 // A page with the stand-in lobby, its player named Rogue_Nine unless
 // noName; store: more localStorage.
-async function open({ chat = true, noName = false, hash = '', store = {}, device = null, notice = null, owner = true } = {}) {
+async function open({ chat = true, noName = false, hash = '', store = {}, device = null, notice = null, owner = true, logDelay = 0, modWait = 0 } = {}) {
     const ctx = await browser.newContext(device ? { ...device } : { viewport: { width: 1100, height: 800 } });
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(String(e)));
-    const lb = lobby({ chat, notice, owner });
+    const lb = lobby({ chat, notice, owner, logDelay, modWait });
     await page.routeWebSocket(/\/relay$/, lb.route);
     await page.addInitScript(([noName, store]) => {
         if (sessionStorage.getItem('chat-test-set')) return;
@@ -673,6 +687,37 @@ await test('a moderator key the lobby turns down is forgotten', async () => {
     await eventually(() => page.lb.chats().some(l => l.startsWith('chat mod ')), 'chat mod');
     await eventually(async () => (await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-mod'))) === null, 'forgotten');
     assert.equal(await page.isVisible('#mod-button'), false);
+    await page.ctx.close();
+});
+
+await test('a window opened and closed at once (a Join game link) keeps the moderator key', async () => {
+    const page = await open({ store: { 'jkdf2mp-chat-mod': KEY }, logDelay: 150 });
+    await page.waitForFunction(() => typeof openRoom === 'function' && document.getElementById('room'));
+    await page.waitForTimeout(300);
+    // What joinLinkReady does: the room's window, then roomAction closes it for the game.
+    await page.evaluate(() => { openRoom('nar-shaddaa'); document.getElementById('room').close(); });
+    await eventually(() => page.lb.chats().includes('chat out'), 'chat out');
+    await page.waitForTimeout(600);
+    const said = page.lb.chats();
+    assert.deepEqual(said.filter(l => l.startsWith('chat mod')), [], 'no key for a room it left: ' + said.join(' | '));
+    assert.equal(said.at(-1), 'chat out', 'and out again after the late log');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-mod')), KEY);
+    // Back in the room later: the key goes, and Moderate shows.
+    await openRoom(page);
+    await page.waitForSelector('#mod-button:not([hidden])');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+});
+
+await test('a moderator key told to wait (too many wrong ones from the address) is kept and tried again', async () => {
+    const page = await open({ store: { 'jkdf2mp-chat-mod': KEY }, modWait: 1 });
+    await openRoom(page);
+    await eventually(async () => (await logText(page)).some(t => /Too many wrong moderator keys/.test(t)), 'the note');
+    assert.equal(await page.evaluate(() => localStorage.getItem('jkdf2mp-chat-mod')), KEY);
+    assert.equal(await page.isVisible('#mod-button'), false);
+    await page.waitForSelector('#mod-button:not([hidden])', { timeout: 10000 });
+    assert.equal(page.lb.chats().filter(l => l.startsWith('chat mod')).length, 2);
+    assert.deepEqual(page.errors, []);
     await page.ctx.close();
 });
 
