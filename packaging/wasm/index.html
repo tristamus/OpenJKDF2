@@ -8,6 +8,12 @@
     <!-- The tab's icon, in the page so browsers don't ask for /favicon.ico:
          a play button in the landing page's gold on its two teals. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20rx='3'%20fill='%23003333'/%3E%3Cpath%20d='M10%200h3a3%203%200%200%201%203%203v10a3%203%200%200%201-3%203H8z'%20fill='%23336666'/%3E%3Cpath%20d='M5%204l7%204-7%204z'%20fill='%23ffcc66'/%3E%3C/svg%3E">
+    <!-- Game alerts (the lobby's src/alerts.js serves these): an iPhone shows a
+         site's notifications only once it's on the Home Screen, which needs the
+         app manifest; the icon is the one it shows there. -->
+    <link rel="manifest" href="/app.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="JK Zone">
     <script>
       // The landing page looks like the Zone of 2000 (teal, the default) or
       // of 2001 to 2006 (blue, html.style-2001), picked at the top of the page.
@@ -1395,6 +1401,74 @@
       #picker .picker-option .fine { display: block; }
       #picker .picker-option:has(input:disabled) { cursor: default; }
       #picker .picker-option input:disabled { opacity: 0.5; }
+
+      /* Game alerts (Antonio, 2026-12-09): a window like the folder prompt,
+         opened from Headlines and the rooms. */
+      #alerts {
+        width: min(480px, calc(100vw - 32px));
+        max-height: calc(100vh - 32px);
+        max-height: calc(100dvh - 32px);
+        padding: 0;
+        border: 2px solid #000;
+        background-color: var(--teal-dark);
+        color: #fff;
+        font: 15px/1.45 Arial, Helvetica, sans-serif;
+        box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+      }
+      #alerts[open] { display: flex; flex-direction: column; overflow: hidden; }
+      #alerts::backdrop { background-color: rgba(0, 20, 20, 0.6); }
+      #alerts .titlebar {
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 6px 4px 12px;
+        background-color: var(--gold);
+        border-bottom: 1px solid #000;
+        color: #000;
+      }
+      #alerts h1 { margin: 0; font: bold 17px Verdana, Geneva, sans-serif; }
+      #alerts .close {
+        width: 26px;
+        height: 24px;
+        border: 2px outset #fff;
+        background: #ddd;
+        font: bold 14px Verdana, sans-serif;
+        cursor: pointer;
+      }
+      #alerts .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 16px; }
+      #alerts p { margin: 0 0 12px; }
+      #alerts h2 { margin: 14px 0 6px; color: var(--gold); font: bold 15px Verdana, Geneva, sans-serif; }
+      #alerts h2:first-child { margin-top: 0; }
+      #alerts .fine { color: var(--muted); font-size: 13px; }
+      #alerts a { color: var(--link); }
+      #alerts fieldset { margin: 0 0 12px; padding: 8px 12px 10px; border: 1px solid var(--teal-light); background-color: var(--teal); }
+      #alerts legend { padding: 0 4px; color: var(--gold); font-weight: bold; }
+      #alerts fieldset label { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; cursor: pointer; }
+      #alerts fieldset input { accent-color: var(--gold); }
+      #alerts .steps-ios { margin: 0 0 12px; padding-left: 22px; }
+      #alerts .steps-ios li { margin-bottom: 4px; }
+      #alerts .share { width: 15px; height: 18px; vertical-align: -3px; }
+      #alerts .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+      #alerts .actions [hidden] { display: none; }
+      #alerts .play:disabled { opacity: 0.5; pointer-events: none; }
+      #alerts .second {
+        padding: 7px 14px;
+        border: 2px outset #9cc;
+        background-color: var(--teal-light);
+        color: #fff;
+        font: bold 14px Verdana, Geneva, sans-serif;
+        cursor: pointer;
+      }
+      #alerts .state { padding: 8px 10px; border-left: 4px solid var(--gold); background-color: rgba(0, 0, 0, 0.25); }
+      #alerts .state:empty { display: none; }
+      #alerts :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+      @media (max-width: 600px), (max-height: 600px) {
+        #alerts { width: calc(100vw - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+        #alerts .body { padding: 12px; }
+      }
+      .alerts-row { margin: 0 0 10px; }
+      .alerts-row .bell { margin-right: 4px; }
       #mod-choice fieldset { margin: 0 0 12px; padding: 0; border: 0; }
       #mod-choice legend { margin-bottom: 6px; padding: 0; font: bold 15px Verdana, Geneva, sans-serif; color: var(--gold); }
       #mod-choice fieldset label {
@@ -3221,6 +3295,11 @@
         background-color: var(--tab-dark);
       }
       .style-2001 #picker::backdrop, .style-2001 #room::backdrop, .style-2001 #watch::backdrop { background-color: rgba(0, 25, 45, 0.6); }
+      .style-2001 #alerts .titlebar { background: linear-gradient(var(--tab), var(--tab-dark)); color: #fff; }
+      .style-2001 #alerts::backdrop { background-color: rgba(0, 25, 45, 0.6); }
+      .style-2001 #alerts .second { border-color: #8fd0f2; background-color: var(--tab-dark); }
+      .style-2001 #alerts h2, .style-2001 #alerts legend { color: #fff; }
+      .style-2001 #alerts :focus-visible { outline-color: var(--frame); }
       .style-2001 #picker .promises b, .style-2001 .gfx-notice h2, .style-2001 dialog.SDL3_messagebox h1 { color: #fff; }
       .style-2001 #picker .game-card .last { background-color: rgba(0, 38, 67, 0.85); }
       .style-2001 .gfx-notice { border-left-color: var(--orange-light); }
@@ -4108,6 +4187,7 @@
 
             <h2 class="ruled">Headlines</h2>
             <ul class="headlines">
+              <li data-alerts-row hidden><a href="#alerts" data-alerts>New: an alert on your phone when a game starts, to watch it.</a></li>
               <li><a href="#features">New: watch live matches, even from your phone.</a></li>
               <li><a href="#files">Your game files stay on your computer, apart from maps and mods you host.</a></li>
               <li><a href="#start">New here? Start here.</a></li>
@@ -4118,6 +4198,9 @@
               <p class="note">Standard and Capture the Flag rooms start Jedi Knight, Sith rooms start Mysteries of the
                 Sith, the Free Demo Room starts the free demo, and Play JKDF2 starts either game. Open any room to see
                 who's playing now.</p>
+              <p class="note alerts-row" data-alerts-row hidden><span class="bell" aria-hidden="true">&#x1F514;</span><button
+                class="text-button" type="button" data-alerts aria-haspopup="dialog">Game alerts</button>: get an alert on your phone
+                or computer when a game starts, and tap it to watch.</p>
 
               <h3>Standard Rooms</h3>
               <p class="note counted"><span>Players</span><span>Open to everyone with Jedi Knight: Dark Forces II</span></p>
@@ -4377,6 +4460,52 @@
         </footer>
       </div>
     </div>
+
+    <!-- Game alerts: the lobby sends one when a game starts (src/alerts.js),
+         to phones and computers that turned them on here. -->
+    <dialog id="alerts" aria-labelledby="alerts-title">
+      <div class="titlebar">
+        <h1 id="alerts-title">Game alerts</h1>
+        <button class="close" type="button" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="body">
+        <p>Get an alert when a game starts in the rooms, then tap it to watch. No account needed.</p>
+        <div data-alerts-part="ios" hidden>
+          <h2>No setup: the Discord app</h2>
+          <p>Join the <a href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi Knight Dark Forces II
+            Discord</a>, open <b>#activegames</b> and set its notifications to <b>All Messages</b>. Every game is posted
+            there, and the push says what's on.</p>
+          <h2>Better alerts: jediknight.zone on your Home Screen</h2>
+          <ol class="steps-ios">
+            <li>Tap Share <svg class="share" viewBox="0 0 15 18" aria-label="(the square with an arrow)"><path d="M7.5 1v10M4 4.5 7.5 1 11 4.5M4.5 7H2v10h11V7h-2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>, then <b>Add to Home Screen</b>.</li>
+            <li>Open <b>JK Zone</b> from your Home Screen.</li>
+            <li>Tap <b>Game alerts</b> there and turn them on.</li>
+          </ol>
+          <p class="fine">Needs iOS 16.4 or later. Those alerts come straight from this site: tap one and the game opens
+            to watch.</p>
+        </div>
+        <p data-alerts-part="none" hidden>This browser can't show alerts from websites. Chrome, Edge, Firefox and Safari
+          can, and on iPhone the site needs to be on your Home Screen first.</p>
+        <fieldset data-alerts-part="choices">
+          <legend>Alert me about</legend>
+          <label><input type="checkbox" data-pref="jk1" checked> Jedi Knight games</label>
+          <label><input type="checkbox" data-pref="mots" checked> Mysteries of the Sith games</label>
+          <label><input type="checkbox" data-pref="two" checked> Only games with 2 or more people</label>
+          <label><input type="checkbox" data-pref="quiet"> Quiet at night (11 PM to 8 AM)</label>
+        </fieldset>
+        <p class="state" data-alerts-part="state" role="status" aria-live="polite"></p>
+        <div class="actions" data-alerts-part="actions">
+          <button class="play" type="button" data-alerts-act="on">Turn on alerts</button>
+          <button class="second" type="button" data-alerts-act="test" hidden>Send a test alert</button>
+          <button class="second" type="button" data-alerts-act="unmute" hidden>Unmute</button>
+          <button class="text-button" type="button" data-alerts-act="off" hidden>Turn off alerts</button>
+        </div>
+        <p class="fine" data-alerts-part="about">One alert for each game. On Android and computers it then keeps
+          the score and says who won, and has a Mute 1 hour button; an iPhone shows the first alert only. Prefer
+          Discord? <b>#activegames</b> in the <a href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi
+          Knight Dark Forces II Discord</a> posts every game.</p>
+      </div>
+    </dialog>
 
     <dialog id="picker" aria-labelledby="picker-title">
       <div class="titlebar">
@@ -18263,6 +18392,248 @@
           if (Module.jkNetStats) Module.jkNetStats.reset();
           show();
         };
+      })();
+    </script>
+    <script type='text/javascript'>
+      // ---- Game alerts (Antonio, 2026-12-09): this browser's push
+      // subscription, made with the lobby's key (/alerts/key) and given to the
+      // lobby with its choices (/alerts/subscribe, src/alerts.js), which then
+      // sends an alert when a game starts. The service worker (/sw.js) shows
+      // them. Nothing here shows unless the lobby has alerts on. On an iPhone,
+      // a site's alerts need it on the Home Screen: in Safari the window says
+      // how, and gives the Discord way, which needs no setup.
+      (function() {
+        var dlg = document.getElementById('alerts');
+        if (!dlg) return;
+        var STORE = 'jkAlerts';
+        var part = function(n) { return dlg.querySelector('[data-alerts-part="' + n + '"]'); };
+        var act = function(n) { return dlg.querySelector('[data-alerts-act="' + n + '"]'); };
+        var prefsEls = dlg.querySelectorAll('[data-pref]');
+        var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+        var key = '';
+        var busy = false;
+
+        // An installed-app banner isn't asked for here: the manifest is for
+        // the iPhone's Home Screen.
+        window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); });
+
+        function saved() {
+          try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; }
+        }
+        function save(v) {
+          try { if (v) localStorage.setItem(STORE, JSON.stringify(v)); else localStorage.removeItem(STORE); } catch (e) {}
+        }
+        function prefs() {
+          var out = {};
+          prefsEls.forEach(function(el) { out[el.getAttribute('data-pref')] = el.checked; });
+          try { out.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { out.tz = ''; }
+          return out;
+        }
+        function showPrefs(p) {
+          if (!p) return;
+          prefsEls.forEach(function(el) {
+            var k = el.getAttribute('data-pref');
+            if (typeof p[k] === 'boolean') el.checked = p[k];
+          });
+        }
+        function bytes(b64) {
+          var s = b64.replace(/-/g, '+').replace(/_/g, '/');
+          var bin = atob(s + '==='.slice((s.length + 3) % 4));
+          var out = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+        function sameKey(sub) {
+          var k = sub && sub.options && sub.options.applicationServerKey;
+          if (!k) return true;
+          var a = new Uint8Array(k), b = bytes(key);
+          if (a.length !== b.length) return false;
+          for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+          return true;
+        }
+        function post(path, body) {
+          return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { j.status = r.status; return j; }); });
+        }
+        function say(text) { part('state').textContent = text || ''; }
+        function clock(ms) {
+          try { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+        }
+
+        // What the window shows: on or off, or how to get there.
+        function view(state) {
+          var on = state && state.on;
+          var iosTab = ios && !can && !standalone;
+          part('ios').hidden = !iosTab;
+          part('none').hidden = can || iosTab;
+          part('choices').hidden = !can;
+          part('actions').hidden = !can;
+          part('about').hidden = iosTab;
+          act('on').hidden = !!on;
+          act('test').hidden = !on;
+          act('off').hidden = !on;
+          act('unmute').hidden = !(on && state.muted > Date.now());
+          if (!can) { say(''); return; }
+          if (on && state.muted > Date.now()) say('Alerts are on for this ' + (ios ? 'iPhone' : 'browser') + ', muted until ' + clock(state.muted) + '.');
+          else if (on) say('Alerts are on for this ' + (ios ? 'iPhone' : 'browser') + '. Changes here are saved at once.');
+          else if (Notification.permission === 'denied') say('Notifications from this site are blocked. Allow them in your browser\'s settings for jediknight.zone, then come back here.');
+          else say('');
+        }
+
+        function registration() {
+          return navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function() { return navigator.serviceWorker.ready; });
+        }
+
+        // The subscription, made if there's none (or it was made with
+        // another key); the lobby is given it with the choices.
+        function subscribe(reg) {
+          return reg.pushManager.getSubscription().then(function(sub) {
+            if (sub && sameKey(sub)) return sub;
+            return (sub ? sub.unsubscribe() : Promise.resolve()).then(function() {
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
+            });
+          }).then(function(sub) {
+            var body = prefs();
+            body.sub = sub.toJSON();
+            return post('/alerts/subscribe', body).then(function(r) {
+              if (r.status !== 200) throw new Error(r.error === 'full' ? 'full' : 'refused (' + r.status + ')');
+              var state = { on: !r.off, endpoint: sub.endpoint, muted: (r.choices && r.choices.muted) || 0 };
+              save(state.on ? { on: true } : null);
+              return state;
+            });
+          });
+        }
+
+        function turnOn() {
+          if (busy) return;
+          busy = true;
+          act('on').disabled = true;
+          say('Asking your browser...');
+          // Asked first, straight from the tap (Safari asks for that).
+          Notification.requestPermission().then(function(p) {
+            if (p !== 'granted') {
+              view(null);
+              if (p !== 'denied') say('Alerts need your OK in the browser\'s question. Tap Turn on alerts to be asked again.');
+              return;
+            }
+            say('Turning alerts on...');
+            return registration().then(subscribe).then(function(state) {
+              view(state);
+              if (state.on) say('Alerts are on. Try Send a test alert to see one now.');
+            });
+          }).catch(function(e) {
+            view(null);
+            say(String(e && e.message) === 'full'
+              ? 'Alerts are full right now, sorry. Try again another day.'
+              : 'Alerts couldn\'t be turned on here (' + (e && e.message || e) + ').');
+          }).finally(function() {
+            busy = false;
+            act('on').disabled = false;
+          });
+        }
+
+        function current() {
+          if (!can) return Promise.resolve(null);
+          return navigator.serviceWorker.getRegistration('/').then(function(reg) {
+            return reg ? reg.pushManager.getSubscription().then(function(sub) { return { reg: reg, sub: sub }; }) : null;
+          });
+        }
+
+        // The window's look when it opens: asks the lobby what it has.
+        function refresh() {
+          view(null);
+          if (!can || !saved()) return;
+          current().then(function(c) {
+            if (!c || !c.sub) { save(null); view(null); return; }
+            return post('/alerts/me', { endpoint: c.sub.endpoint }).then(function(r) {
+              if (r.status === 200) {
+                showPrefs(r.choices);
+                view({ on: true, endpoint: c.sub.endpoint, muted: r.choices.muted });
+              } else if (Notification.permission === 'granted') {
+                // The lobby lost it (a new key, or it was dropped): made again.
+                return subscribe(c.reg).then(view);
+              } else {
+                save(null);
+                view(null);
+              }
+            });
+          }).catch(function() { view(null); });
+        }
+
+        var saveTimer = 0;
+        prefsEls.forEach(function(el) {
+          el.addEventListener('change', function() {
+            if (!saved()) return;
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(function() {
+              current().then(function(c) {
+                if (!c || !c.sub) return;
+                var body = prefs();
+                body.sub = c.sub.toJSON();
+                return post('/alerts/subscribe', body).then(function(r) {
+                  if (r.off) { save(null); view(null); say('No game is ticked, so alerts are off now.'); }
+                  else if (r.status === 200) say('Saved.');
+                });
+              });
+            }, 300);
+          });
+        });
+
+        act('on').addEventListener('click', turnOn);
+        act('test').addEventListener('click', function() {
+          current().then(function(c) {
+            if (!c || !c.sub) return refresh();
+            say('Sending...');
+            return post('/alerts/test', { endpoint: c.sub.endpoint }).then(function(r) {
+              if (r.status === 429) say('Wait a few seconds before the next test.');
+              else if (r.ok) say('Sent. It should show in a few seconds.');
+              else if (r.status === 404 || r.status === 502) { say('That didn\'t reach this browser. Turning alerts on again...'); return registration().then(subscribe).then(view); }
+              else say('The test didn\'t go (' + r.status + ').');
+            });
+          });
+        });
+        act('unmute').addEventListener('click', function() {
+          current().then(function(c) {
+            if (c && c.sub) return post('/alerts/mute', { endpoint: c.sub.endpoint, hours: 0 }).then(refresh);
+          });
+        });
+        act('off').addEventListener('click', function() {
+          current().then(function(c) {
+            var done = function() { save(null); view(null); say('Alerts are off for this ' + (ios ? 'iPhone' : 'browser') + '.'); };
+            if (!c || !c.sub) return done();
+            return post('/alerts/unsubscribe', { endpoint: c.sub.endpoint }).catch(function() {})
+              .then(function() { return c.sub.unsubscribe(); }).then(done, done);
+          });
+        });
+
+        function open(e) {
+          if (e) e.preventDefault();
+          refresh();
+          if (!dlg.open) dlg.showModal();
+        }
+        dlg.querySelector('.close').addEventListener('click', function() { dlg.close(); });
+        dlg.addEventListener('click', function(e) { if (e.target === dlg) dlg.close(); });
+        document.querySelectorAll('[data-alerts]').forEach(function(el) { el.addEventListener('click', open); });
+
+        // Shown only when the lobby has alerts on.
+        fetch('/alerts/key').then(function(r) { return r.ok ? r.json() : null; }).then(function(j) {
+          if (!j || !j.key) return;
+          key = j.key;
+          document.querySelectorAll('[data-alerts-row]').forEach(function(el) { el.hidden = false; });
+          if (location.hash === '#alerts') open();
+          // Turned on before: the lobby is told again (and given a new
+          // subscription if the browser or the lobby lost it).
+          if (can && saved() && Notification.permission === 'granted') {
+            current().then(function(c) {
+              if (c && c.sub && sameKey(c.sub)) return post('/alerts/me', { endpoint: c.sub.endpoint }).then(function(r) {
+                if (r.status !== 200) return subscribe(c.reg);
+              });
+              return registration().then(subscribe);
+            }).catch(function() {});
+          }
+        }).catch(function() {});
       })();
     </script>
   </body>
