@@ -18587,7 +18587,7 @@
             if (!c || !c.sub) return refresh();
             say('Sending...');
             return post('/alerts/test', { endpoint: c.sub.endpoint }).then(function(r) {
-              if (r.status === 429) say('Wait a few seconds before the next test.');
+              if (r.status === 429) say('Wait a minute before the next test.');
               else if (r.ok) say('Sent. It should show in a few seconds.');
               else if (r.status === 404 || r.status === 502) { say('That didn\'t reach this browser. Turning alerts on again...'); return registration().then(subscribe).then(view); }
               else say('The test didn\'t go (' + r.status + ').');
