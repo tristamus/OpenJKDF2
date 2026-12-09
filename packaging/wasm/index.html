@@ -14405,6 +14405,9 @@
         openWatch(w && canWatch(w.g) ? id : 0);
         watchLive.note = watchLive.fromLinkNote || '';
         watchLive.fromLinkNote = '';
+        // An alert or a card for a game that has ended since: say so, over
+        // the list of the matches on now.
+        if (!w && !watchLive.note) watchLive.note = 'That game has ended.';
         if (watchLive.note) renderWatch();
         // A game alert's Watch: on into the game, when it can be watched
         // there (watchInGame); otherwise the viewing page says why.
