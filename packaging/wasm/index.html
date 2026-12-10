@@ -4,7 +4,29 @@
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>jediknight.zone Game Rooms</title>
+    <title>Jedi Knight: Dark Forces II &amp; MotS Multiplayer in Your Browser | jediknight.zone</title>
+    <!-- What search engines and link previews read (Discord, Reddit, Steam).
+         The canonical address folds the old address's ?moved and the page's
+         other options into one page. The share card is
+         rooms/share-card.<hash>.jpg (source: share-card-source.html); the
+         lobby's own pages (src/site-pages.js) name the same file. The
+         WebSite block gives Google the site's name. -->
+    <meta name="description" content="Play Jedi Knight: Dark Forces II and Mysteries of the Sith online, free, right in your browser. No install, VPN or port forwarding. Bring your Steam or GOG copy, or try the free demo.">
+    <link rel="canonical" href="https://jediknight.zone/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="jediknight.zone">
+    <meta property="og:url" content="https://jediknight.zone/">
+    <meta property="og:title" content="Jedi Knight &amp; Mysteries of the Sith multiplayer, right in your browser">
+    <meta property="og:description" content="Free game rooms for Jedi Knight: Dark Forces II and Mysteries of the Sith. No install, VPN or port forwarding. Bring your Steam or GOG copy, or try the free demo.">
+    <meta property="og:image" content="https://jediknight.zone/rooms/share-card.3009069e.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Crossed blue and red lightsabers over a gold Join button, with the words Jedi Knight, Dark Forces II and Mysteries of the Sith, and jediknight.zone">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@type": "WebSite", "name": "jediknight.zone",
+       "alternateName": ["Jedi Knight Zone", "JK Zone"], "url": "https://jediknight.zone/"}
+    </script>
     <!-- The tab's icon, in the page so browsers don't ask for /favicon.ico:
          a play button in the landing page's gold on its two teals. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20rx='3'%20fill='%23003333'/%3E%3Cpath%20d='M10%200h3a3%203%200%200%201%203%203v10a3%203%200%200%201-3%203H8z'%20fill='%23336666'/%3E%3Cpath%20d='M5%204l7%204-7%204z'%20fill='%23ffcc66'/%3E%3C/svg%3E">
@@ -3741,7 +3763,7 @@
             <div class="brand-sub">Game Rooms</div>
           </div>
           <div class="banner">
-            <p>Jedi Knight multiplayer, right in your browser.
+            <p>Jedi Knight and Mysteries of the Sith multiplayer, right in your browser.
               <small>Bring your own copy of the game. Nothing to install.</small></p>
             <button class="play" type="button" data-play>Play JKDF2</button>
           </div>
@@ -4414,6 +4436,10 @@
 
             <section id="start" aria-labelledby="start-title">
               <h2 class="ruled" id="start-title">Getting Started</h2>
+              <p class="note">The game's old online services are long gone, but here you can still play Jedi Knight and
+                Mysteries of the Sith online with no RadminVPN, IPX wrapper or port forwarding: the rooms connect your
+                browsers. Steam and GOG copies both work, and the <a href="/demo">free demo</a> needs no copy at all.
+                More in <a href="/play-online">How to play Jedi Knight online</a>.</p>
               <ol class="info">
                 <li>Install Jedi Knight: Dark Forces II on this computer, from Steam or GOG for example. In
                   Steam, right-click the game, then Manage, Browse local files to find it.</li>
@@ -4495,6 +4521,7 @@
           <p>jediknight.zone is a free fan project built on OpenJKDF2. It is not affiliated with or endorsed by
             Lucasfilm or Disney. Star Wars and Jedi Knight are trademarks of Lucasfilm Ltd.
             You need your own copy of the game to play.</p>
+          <p><a href="/play-online">Play Jedi Knight online</a><a href="/mots">Mysteries of the Sith</a><a href="/demo">Free demo</a><a href="/about">About</a></p>
           <p><a href="https://github.com/shinyquagsire23/OpenJKDF2">OpenJKDF2</a><a href="https://github.com/tristamus/OpenJKDF2">Source code</a><a href="https://github.com/tristamus/jkdf2mp-bb-server">Lobby source</a></p>
         </footer>
       </div>
@@ -13279,11 +13306,13 @@
           return null;
         }
       }
+      // The tab's title outside a watch window, as the page set it.
+      var PAGE_TITLE = document.title;
       function leaveWatchWindow() {
         watchFull(false);
         watchWindow = false;
         document.documentElement.classList.remove('watch-window');
-        document.title = 'jediknight.zone Game Rooms';
+        document.title = PAGE_TITLE;
         history.replaceState(history.state, '', location.pathname + location.search);
       }
       window.jkJoinWatched = function(id) {

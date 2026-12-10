@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Arimo:ital,wght@0,700;1,700&display=block" rel="stylesheet">
+<style>html,body{margin:0;padding:0;background:#000} svg{display:block}</style></head><body>
+<!-- Link preview card (1200x630) for jediknight.zone: the Steam guide art
+     (steam-guide/guide-image-source.html) laid out wide. Original art: no
+     official logos or box art. -->
+<svg id="art" width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#3f8080"/>
+      <stop offset="0.55" stop-color="#275858"/>
+      <stop offset="1" stop-color="#0f2b2b"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe29a"/>
+      <stop offset="0.5" stop-color="#ffc659"/>
+      <stop offset="1" stop-color="#e8a12e"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="40%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#fff6d6"/>
+      <stop offset="0.35" stop-color="#ffd46e"/>
+      <stop offset="0.8" stop-color="#e49a26"/>
+      <stop offset="1" stop-color="#9c5f10"/>
+    </radialGradient>
+    <linearGradient id="hilt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a3f44"/>
+      <stop offset="0.35" stop-color="#c9d0d6"/>
+      <stop offset="0.55" stop-color="#8b949c"/>
+      <stop offset="1" stop-color="#2a2e33"/>
+    </linearGradient>
+    <filter id="glowHuge" x="-300%" y="-30%" width="700%" height="160%">
+      <feGaussianBlur stdDeviation="55"/>
+    </filter>
+    <filter id="glowBig" x="-200%" y="-20%" width="500%" height="140%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="glowMid" x="-200%" y="-20%" width="500%" height="140%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="40"/>
+    </filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="textShadow" x="-10%" y="-30%" width="120%" height="160%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000" opacity="0.06"/>
+    </pattern>
+
+    <!-- one saber, pointing up, hilt bottom at (0,0) -->
+    <g id="blade-blue"><rect x="-60" y="-680" width="120" height="640" rx="60" fill="#2f8cff" opacity="0.55" filter="url(#glowHuge)"/><rect x="-28" y="-640" width="56" height="560" rx="28" fill="#2f8cff" opacity="0.95" filter="url(#glowBig)"/><rect x="-15" y="-628" width="30" height="548" rx="15" fill="#69b4ff" filter="url(#glowMid)"/><rect x="-9" y="-620" width="18" height="540" rx="9" fill="#ffffff"/></g>
+    <g id="blade-red"><rect x="-60" y="-680" width="120" height="640" rx="60" fill="#ff2a2a" opacity="0.55" filter="url(#glowHuge)"/><rect x="-28" y="-640" width="56" height="560" rx="28" fill="#ff2a2a" opacity="0.95" filter="url(#glowBig)"/><rect x="-15" y="-628" width="30" height="548" rx="15" fill="#ff6b5a" filter="url(#glowMid)"/><rect x="-9" y="-620" width="18" height="540" rx="9" fill="#ffffff"/></g>
+    <g id="hiltShape">
+      <rect x="-17" y="-92" width="34" height="96" rx="4" fill="url(#hilt)"/>
+      <rect x="-21" y="-96" width="42" height="16" rx="3" fill="url(#hilt)"/>
+      <rect x="-17" y="-66" width="34" height="5" fill="#1d2125"/>
+      <rect x="-17" y="-54" width="34" height="5" fill="#1d2125"/>
+      <rect x="-17" y="-42" width="34" height="5" fill="#1d2125"/>
+      <rect x="-17" y="-30" width="34" height="5" fill="#1d2125"/>
+      <rect x="-6" y="-78" width="12" height="7" rx="2" fill="#d33"/>
+      <rect x="-19" y="-2" width="38" height="10" rx="3" fill="url(#hilt)"/>
+    </g>
+  </defs>
+  <radialGradient id="bgw" cx="30%" cy="45%" r="80%">
+    <stop offset="0" stop-color="#3f8080"/><stop offset="0.55" stop-color="#275858"/><stop offset="1" stop-color="#0f2b2b"/>
+  </radialGradient>
+  <rect width="1200" height="630" fill="url(#bgw)"/>
+  <g fill="none" stroke="#5fa3a3" stroke-opacity="0.10" stroke-width="16">
+    <path d="M 980 150 A 70 70 0 1 0 1102 98"/>
+    <path d="M 640 470 A 60 60 0 1 0 745 425"/>
+  </g>
+  <g transform="translate(300 330) scale(0.62) translate(-512 -420)">
+    <!-- glow pool behind the emblem -->
+  <circle cx="512" cy="400" r="250" fill="#7ad8ff" opacity="0.18" filter="url(#soft)"/>
+
+  <!-- crossed sabers -->
+  <g transform="translate(512 420) rotate(-38) translate(0 262)">
+    <use href="#blade-blue"/>
+    <use href="#hiltShape"/>
+  </g>
+  <g transform="translate(512 420) rotate(38) translate(0 262)">
+    <use href="#blade-red"/>
+    <use href="#hiltShape"/>
+  </g>
+
+  
+    <!-- the table ring and Join orb from the room window -->
+  <g filter="url(#shadow)">
+    <path d="M 399.0 340.8 A 138 138 0 1 0 625.0 340.8" fill="none" stroke="#173b3c" stroke-width="44" stroke-linecap="round"/>
+    <path d="M 399.0 340.8 A 138 138 0 1 0 625.0 340.8" fill="none" stroke="#3f8585" stroke-width="30" stroke-linecap="round"/>
+    <circle cx="512" cy="420" r="104" fill="url(#orb)" stroke="#7a4a0c" stroke-width="5"/>
+    <ellipse cx="484" cy="374" rx="56" ry="28" fill="#fff" opacity="0.45"/>
+    <rect x="434" y="391" width="156" height="60" rx="8" fill="#fff3d0" stroke="#7a4a0c" stroke-width="4"/>
+    <text x="512" y="437" text-anchor="middle" font-family="Arimo, 'Liberation Sans', Arial, sans-serif" font-weight="700" font-size="46" fill="#173b3c">JOIN</text>
+  </g>
+
+  
+  </g>
+  <rect x="0" y="0" width="1200" height="70" fill="url(#gold)"/>
+  <rect x="0" y="70" width="1200" height="5" fill="#16393a"/>
+  <text x="600" y="48" text-anchor="middle" font-family="Arimo, Arial, sans-serif" font-weight="700" font-style="italic" font-size="34" fill="#173b3c" letter-spacing="1">Multiplayer, right in your browser</text>
+  <g filter="url(#textShadow)" text-anchor="middle">
+    <text x="850" y="250" font-family="Cinzel, serif" font-weight="900" font-size="80" letter-spacing="5" fill="#ffffff">JEDI KNIGHT</text>
+    <text x="850" y="298" font-family="Cinzel, serif" font-weight="700" font-size="25" letter-spacing="4" fill="#ffd46e">DARK FORCES II</text>
+    <text x="850" y="346" font-family="Cinzel, serif" font-weight="700" font-size="25" letter-spacing="4" fill="#ffd46e">&amp; MYSTERIES OF THE SITH</text>
+  </g>
+  <g font-family="Arimo, Arial, sans-serif" font-weight="700" font-size="25" fill="#e8f4f4" text-anchor="middle">
+    <text x="850" y="408">Free game rooms. No install, no VPN.</text>
+    <text x="850" y="442">Bring your Steam or GOG copy, or try the demo.</text>
+  </g>
+  <path d="M 0 522 L 1200 522 L 1200 630 L 0 630 Z" fill="#123132"/>
+  <rect x="0" y="515" width="1200" height="7" fill="url(#gold)"/>
+  <text x="600" y="598" text-anchor="middle" font-family="Arimo, Arial, sans-serif" font-weight="700" font-style="italic" font-size="72" letter-spacing="-2" fill="#ffffff">jediknight<tspan fill="#ffc659">.zone</tspan></text>
+  <rect width="1200" height="630" fill="url(#scan)"/>
+</svg></body></html>
