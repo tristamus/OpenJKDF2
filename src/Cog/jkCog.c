@@ -220,8 +220,6 @@ void jkCog_SetWeaponMesh(sithCog *ctx)
     SithThing *actorThing; // eax
     SithThing *v3; // ebx
     jkPlayerInfo *v4; // eax
-    rdThing *v5; // esi
-    int v6; // eax
 
     model3 = sithCogExec_PopModel3(ctx);
     actorThing = sithCogExec_PopThing(ctx);
@@ -239,10 +237,8 @@ void jkCog_SetWeaponMesh(sithCog *ctx)
             {
                 if ( model3->numGeos == 1 && model3->aGeos[0].numMeshes == 1 )
                 {
-                    v5 = &v4->rd_thing;
-                    rdThing_FreeEntry(v5); // Added: fix memleak
-                    rdThing_NewEntry(&v4->rd_thing, v3);
-                    rdThing_SetModel3(v5, model3);
+                    if (jkSaber_SetWeaponModel(v4, model3, v3))
+                        jkSaber_RefreshGlowForWeapon(v4);
                     if ( COG_SHOULD_SYNC(ctx) )
                     {
                         jkDSS_SendJKSetWeaponMesh(v3);

@@ -297,6 +297,8 @@ jobs:
       # inventory/backpack/DSS bounds, renderer lighting/RGB clip, stepped
       # clocks, voice priority, physics and puppet handles, on both host (with
       # ASan+UBSan) and wasm32.
+      - name: Test blade emission colors
+        run: sh packaging/wasm/test/saber-glow-test.sh
       - name: Test MotS and engine bugfix ports
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"

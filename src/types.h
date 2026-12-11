@@ -2697,6 +2697,7 @@ typedef struct jkPlayerInfo
     int32_t personality;
 #endif // JKM_TYPES
     rdVector3 saberGlowColor; // Added: color of the light the lit blade casts, worked out from its materials
+    int saberGlowFromWeapon; // SBX fallback color index + 1, or zero for a visible polyline
 } jkPlayerInfo;
 
 typedef struct jkPlayerMpcInfo
