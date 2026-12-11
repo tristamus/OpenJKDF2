@@ -410,6 +410,13 @@ typedef struct stdDebugConsoleCmd stdDebugConsoleCmd;
 
 typedef struct Darray Darray;
 
+// The browser delivers fractional canvas pixels to SDL's relative mouse axes.
+#if defined(ARCH_WASM) && defined(NO_JK_MMAP)
+typedef double stdControlAxisValue_t;
+#else
+typedef int stdControlAxisValue_t;
+#endif
+
 typedef struct stdControlKeyInfoEntry stdControlKeyInfoEntry;
 
 #if !defined(SDL2_RENDER) && defined(WIN32)

@@ -31,10 +31,10 @@ typedef struct Run
 {
     stdMouseSpikes spikes;
     uint32_t ms;
-    long usedX;
-    long usedY;
-    long givenX;
-    long givenY;
+    double usedX;
+    double usedY;
+    double givenX;
+    double givenY;
     int held;
     int kept;
     int leftOut;
@@ -49,7 +49,7 @@ static void start(Run* r)
     r->held = r->kept = r->leftOut = 0;
 }
 
-static int frame(Run* r, int dtMs, int x, int y)
+static int frame(Run* r, int dtMs, double x, double y)
 {
     stdMouseSpikesReport report;
     int result;
@@ -71,7 +71,7 @@ static int frame(Run* r, int dtMs, int x, int y)
     return result;
 }
 
-static void frames(Run* r, int n, int dtMs, int x, int y)
+static void frames(Run* r, int n, int dtMs, double x, double y)
 {
     for (int i = 0; i < n; i++)
         frame(r, dtMs, x, y);
@@ -92,7 +92,7 @@ static void test_video_jump(int dtMs)
     frames(&r, 5, dtMs, px, -dtMs / 4);
     CHECK(r.leftOut == 1 && r.kept == 0, "%d ms frames: the jump is left out (left out %d, kept %d)", dtMs, r.leftOut, r.kept);
     CHECK(r.usedX == r.givenX + 380 && r.usedY == r.givenY + 700,
-          "%d ms frames: only the hand's movement is used (%ld,%ld of %ld,%ld)", dtMs, r.usedX, r.usedY, r.givenX, r.givenY);
+          "%d ms frames: only the hand's movement is used (%g,%g of %g,%g)", dtMs, r.usedX, r.usedY, r.givenX, r.givenY);
     CHECK(r.last.x == -380 && r.last.y == -700, "%d ms frames: the report names the jump", dtMs);
     CHECK(r.last.speedBefore > 2.5f && r.last.speedBefore < 3.5f, "%d ms frames: the hand's speed before (%.2f)",
           dtMs, r.last.speedBefore);
@@ -107,7 +107,7 @@ static void test_jump_at_rest(void)
     frames(&r, 10, 7, 0, 0);
     frame(&r, 7, 300, -500);
     frames(&r, 10, 7, 0, 0);
-    CHECK(r.leftOut == 1 && r.usedX == 0 && r.usedY == 0, "at rest: the jump is left out (%ld,%ld used)", r.usedX, r.usedY);
+    CHECK(r.leftOut == 1 && r.usedX == 0 && r.usedY == 0, "at rest: the jump is left out (%g,%g used)", r.usedX, r.usedY);
 }
 
 // A jump, and then the hand turning the other way.
@@ -147,7 +147,7 @@ static void test_flick_from_rest(int dtMs, int scale)
         frame(&r, dtMs, shape[i] * scale * dtMs / 7, -shape[i] * scale * dtMs / 14);
     frames(&r, 5, dtMs, 0, 0);
     CHECK(r.leftOut == 0, "flick from rest (%d ms frames, x%d): nothing left out", dtMs, scale);
-    CHECK(r.usedX == r.givenX && r.usedY == r.givenY, "flick from rest (%d ms frames, x%d): all of it used (%ld,%ld of %ld,%ld)",
+    CHECK(r.usedX == r.givenX && r.usedY == r.givenY, "flick from rest (%d ms frames, x%d): all of it used (%g,%g of %g,%g)",
           dtMs, scale, r.usedX, r.usedY, r.givenX, r.givenY);
 }
 
@@ -256,7 +256,26 @@ static void test_two_jumps(void)
     frames(&r, 50, 7, -20, 0);
     frame(&r, 7, -500, 300);
     frames(&r, 50, 7, -20, 0);
-    CHECK(r.leftOut == 2 && r.usedX == -20 * 150 && r.usedY == 0, "two jumps: both left out (%ld,%ld)", r.usedX, r.usedY);
+    CHECK(r.leftOut == 2 && r.usedX == -20 * 150 && r.usedY == 0, "two jumps: both left out (%g,%g)", r.usedX, r.usedY);
+}
+
+static void test_fractional_motion(void)
+{
+    Run r;
+
+    start(&r);
+    CHECK(frame(&r, 7, 0.25, -0.5) == STDMOUSESPIKES_PASSED
+          && r.usedX == 0.25 && r.usedY == -0.5, "small signed movements reach this frame");
+
+    CHECK(frame(&r, 7, 400.5, -200.25) == STDMOUSESPIKES_HELD, "fractional flick held");
+    CHECK(frame(&r, 7, 200.25, -100.5) == STDMOUSESPIKES_KEPT
+          && r.usedX == r.givenX && r.usedY == r.givenY, "confirmed flick restored exactly");
+    CHECK(r.last.x == 400.5 && r.last.y == -200.25, "kept report includes both fractions");
+
+    start(&r);
+    CHECK(frame(&r, 7, -400.5, 200.25) == STDMOUSESPIKES_HELD, "fractional jump held");
+    CHECK(frame(&r, 7, 0.5, -0.25) == STDMOUSESPIKES_LEFT_OUT
+          && r.usedX == 0.5 && r.usedY == -0.25, "jump discarded and following fractions kept");
 }
 
 int main(void)
@@ -278,6 +297,7 @@ int main(void)
     test_double_reads();
     test_stall();
     test_small();
+    test_fractional_motion();
     test_two_jumps();
     printf("%d of %d checks passed\n", checks - failures, checks);
     return failures ? 1 : 0;

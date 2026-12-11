@@ -46,7 +46,7 @@ void Window_KeepMinimumSize(void); // Added
 int Window_WasmSharpIsUp(void);
 void Window_WasmSetSharp(int bUp);
 // Added (kit 249): one frame's sudden mouse jump (Window.c)
-void Window_WasmFilterMouseSpikes(int* pXRel, int* pYRel, uint32_t nowMs, int dtMs);
+void Window_WasmFilterMouseSpikes(double* pXRel, double* pYRel, uint32_t nowMs, int dtMs);
 void Window_WasmResetMouseSpikes(void);
 #endif
 void Window_SetFullscreen(int val);
@@ -54,8 +54,11 @@ void Window_SetFullscreen(int val);
 
 extern int Window_screenXSize;
 extern int Window_screenYsSize;
-extern int Window_lastXRel;
-extern int Window_lastYRel;
+extern stdControlAxisValue_t Window_lastXRel;
+extern stdControlAxisValue_t Window_lastYRel;
+#ifdef SDL2_RENDER
+void Window_ClearMouseMotion(void);
+#endif
 extern int Window_lastSampleMs;
 extern int Window_bMouseLeft;
 extern int Window_bMouseRight;

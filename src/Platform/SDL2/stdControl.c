@@ -539,7 +539,7 @@ int stdControl_Startup()
     _memset(stdControl_aKeyIdleTimes, 0, sizeof(int) * JK_NUM_KEYS);
     _memset(stdControl_aKeyInfo, 0, sizeof(int) * JK_NUM_KEYS);
     _memset(stdControl_aAxes, 0, sizeof(stdControlJoystickEntry) * JK_NUM_AXES);
-    _memset(stdControl_aAxisStates, 0, sizeof(int) * JK_NUM_AXES);
+    _memset(stdControl_aAxisStates, 0, sizeof(stdControl_aAxisStates[0]) * JK_NUM_AXES);
     _memset(stdControl_aDebounce, 0, sizeof(stdControl_aDebounce)); // Added
 
 #if 0
@@ -725,6 +725,7 @@ void stdControl_Flush()
     _memset(stdControl_aKeyIdleTimes, 0, sizeof(int) * JK_NUM_KEYS);
     _memset(stdControl_aKeyPressed, 0, sizeof(int) * JK_NUM_KEYS);
     _memset(stdControl_aKeyInfo, 0, sizeof(int) * JK_NUM_KEYS);
+    Window_ClearMouseMotion();
     stdControl_ReadControls();
 
 #if 0
@@ -800,6 +801,8 @@ void stdControl_SetActivation(int a)
 #endif
     if ( stdControl_bOpen )
     {
+        if (!!a != !!stdControl_bControlsActive)
+            Window_ClearMouseMotion();
         if ( a )
         {
             if ( stdControl_mouseDirectInputDevice && stdControl_bReadMouse )
@@ -854,6 +857,7 @@ int stdControl_ShowMouseCursor(int a)
 
 void stdControl_ToggleMouse()
 {
+    Window_ClearMouseMotion();
     if ( stdControl_bReadMouse )
     {
         stdControl_bReadMouse = 0;
@@ -967,7 +971,7 @@ void stdControl_ReadControls()
         khz = 1.0 / (flex_d_t)(__int64)(stdControl_readDeltaTime);
     else
         khz = 1.0;
-    _memset(stdControl_aAxisStates, 0, sizeof(int) * JK_NUM_AXES);
+    _memset(stdControl_aAxisStates, 0, sizeof(stdControl_aAxisStates[0]) * JK_NUM_AXES);
     stdControl_updateKHz = khz;
     stdControl_updateHz = khz * 1000.0;
 
@@ -1203,20 +1207,17 @@ void stdControl_ReadMouse()
     Window_WasmFilterMouseSpikes(&Window_lastXRel, &Window_lastYRel, stdControl_curReadTime, stdControl_readDeltaTime);
 #endif
     stdControl_aAxisStates[AXIS_MOUSE_Z] = Window_mouseWheelY; // TODO
-    stdControl_aAxisStates[AXIS_MOUSE_X] = Window_lastXRel; // TODO
-    stdControl_aAxisStates[AXIS_MOUSE_Y] = Window_lastYRel; // TODO
+    stdControl_aAxisStates[AXIS_MOUSE_X] = Window_lastXRel;
+    stdControl_aAxisStates[AXIS_MOUSE_Y] = Window_lastYRel;
 
     if (Window_lastXRel || Window_lastYRel || Window_mouseWheelX || Window_mouseWheelY) {
         stdControl_bControlsIdle = 0;
     }
 
-    if ( stdControl_readDeltaTime < 25 )
-    {
-        //stdControl_aAxisStates[AXIS_MOUSE_X] = (stdControl_aAxisStates[AXIS_MOUSE_X] + stdControl_dwLastMouseX) >> 1;
-        //stdControl_aAxisStates[AXIS_MOUSE_Y] = (stdControl_aAxisStates[AXIS_MOUSE_Y] + stdControl_dwLastMouseY) >> 1;
-    }
-    stdControl_dwLastMouseX = Window_lastXRel; // TODO
-    stdControl_dwLastMouseY = Window_lastYRel; // TODO
+#ifndef ARCH_WASM
+    stdControl_dwLastMouseX = Window_lastXRel;
+    stdControl_dwLastMouseY = Window_lastYRel;
+#endif
 
     Window_lastXRel = 0;
     Window_lastYRel = 0;

@@ -23,6 +23,7 @@
 
 #ifdef ARCH_WASM
 #include <emscripten.h>
+#include <math.h>
 #include "Platform/SDL2/stdMouseSpikes.h" // Added (kit 249)
 #include "Devices/sithControl.h" // Added: sithControl_WebTouchIsOn
 #endif
@@ -456,10 +457,12 @@ SDL_Window* displayWindow = NULL;
 SDL_Event event;
 SDL_GLContext glWindowContext;
 
-int Window_lastXRel = 0;
-int Window_lastYRel = 0;
+stdControlAxisValue_t Window_lastXRel = 0;
+stdControlAxisValue_t Window_lastYRel = 0;
+#ifndef ARCH_WASM
 static float Window_xRelLeftOver = 0.0f; // Added
 static float Window_yRelLeftOver = 0.0f; // Added
+#endif
 int Window_lastSampleTime = 0;
 int Window_lastSampleMs = 0;
 int Window_bMouseLeft = 0;
@@ -885,14 +888,14 @@ static int Window_bWasmSentEsc = 0;
 #define WINDOW_WASM_LOCK_JUMP_FRACTION (0.2)
 static int Window_bWasmMoveLocked = 0; // the lock's first movement has come
 static Uint64 Window_wasmLockedAtMs = 0; // when the lock was seen to be taken, 0 while there's none
-static int Window_wasmLockJumpXRel = 0; // the jump just left out, while its trip back may come
-static int Window_wasmLockJumpYRel = 0;
+static double Window_wasmLockJumpXRel = 0; // the jump just left out, while its trip back may come
+static double Window_wasmLockJumpYRel = 0;
 static Uint64 Window_wasmLockJumpMs = 0; // when it came, 0 when there's none
 
 // Whether a movement on one axis undoes a jump's movement on it.
-static int Window_WasmUndoesJump(int rel, int jumpRel)
+static int Window_WasmUndoesJump(double rel, double jumpRel)
 {
-    return abs(rel + jumpRel) <= 2;
+    return fabs(rel + jumpRel) <= 2;
 }
 
 static void Window_WasmSeeLock(int bLocked, Uint64 ms)
@@ -910,7 +913,7 @@ static void Window_WasmSeeLock(int bLocked, Uint64 ms)
 }
 
 // 1: a jump as the lock was taken, 2: the cursor's trip back from one, 0: a hand's movement.
-static int Window_WasmIsLockJump(int xrel, int yrel, Uint64 timestampNs)
+static int Window_WasmIsLockJump(double xrel, double yrel, Uint64 timestampNs)
 {
     Uint64 ms = timestampNs / 1000000;
     int bLocked = Window_wasmIsPointerLocked();
@@ -921,8 +924,8 @@ static int Window_WasmIsLockJump(int xrel, int yrel, Uint64 timestampNs)
         return 0;
     bFirst = !Window_bWasmMoveLocked;
     Window_bWasmMoveLocked = 1;
-    bJump = abs(xrel) >= (int)(Window_screenXSize * WINDOW_WASM_LOCK_JUMP_FRACTION)
-         || abs(yrel) >= (int)(Window_screenYSize * WINDOW_WASM_LOCK_JUMP_FRACTION);
+    bJump = fabs(xrel) >= (int)(Window_screenXSize * WINDOW_WASM_LOCK_JUMP_FRACTION)
+         || fabs(yrel) >= (int)(Window_screenYSize * WINDOW_WASM_LOCK_JUMP_FRACTION);
     if (Window_wasmLockJumpMs && (xrel || yrel))
     {
         int bBack = ms >= Window_wasmLockJumpMs && ms - Window_wasmLockJumpMs < WINDOW_WASM_LOCK_BACK_MS
@@ -969,15 +972,15 @@ EM_JS(int, Window_wasmMouseMayJump, (), {
 #define WINDOW_WASM_JUMP_FRACTION (0.2)
 #define WINDOW_WASM_JUMP_RECENT_MS (40)
 #define WINDOW_WASM_JUMP_SETTLE_MS (100)
-static int Window_wasmLastXRel = 0;
-static int Window_wasmLastYRel = 0;
+static double Window_wasmLastXRel = 0;
+static double Window_wasmLastYRel = 0;
 static Uint64 Window_wasmLastRelMs = 0;
-static int Window_wasmHeldXRel = 0;
-static int Window_wasmHeldYRel = 0;
+static double Window_wasmHeldXRel = 0;
+static double Window_wasmHeldYRel = 0;
 static int Window_wasmHeldAxes = 0; // 1: X jumped, 2: Y jumped, 0: nothing held
 static Uint64 Window_wasmHeldMs = 0;
 
-static int Window_WasmIsBackJump(int rel, int lastRel, int size)
+static int Window_WasmIsBackJump(double rel, double lastRel, int size)
 {
     int limit = (int)(size * WINDOW_WASM_JUMP_FRACTION);
 
@@ -986,18 +989,18 @@ static int Window_WasmIsBackJump(int rel, int lastRel, int size)
     return (rel >= limit && lastRel < 0) || (rel <= -limit && lastRel > 0);
 }
 
-static int Window_WasmGoesOn(int rel, int heldRel)
+static int Window_WasmGoesOn(double rel, double heldRel)
 {
     return (heldRel > 0 && rel > 0) || (heldRel < 0 && rel < 0);
 }
 
 // Takes the cursor's jumps out of a reading, and puts back a held one that this
 // reading shows was real.
-static void Window_WasmFilterMouseJumps(int* pXRel, int* pYRel, Uint64 timestampNs)
+static void Window_WasmFilterMouseJumps(double* pXRel, double* pYRel, Uint64 timestampNs)
 {
     Uint64 ms = timestampNs / 1000000;
-    int xrel = *pXRel;
-    int yrel = *pYRel;
+    double xrel = *pXRel;
+    double yrel = *pYRel;
     int axes = 0;
 
     if (Window_wasmHeldAxes)
@@ -1006,7 +1009,7 @@ static void Window_WasmFilterMouseJumps(int* pXRel, int* pYRel, Uint64 timestamp
             && (!(Window_wasmHeldAxes & 1) || Window_WasmGoesOn(xrel, Window_wasmHeldXRel))
             && (!(Window_wasmHeldAxes & 2) || Window_WasmGoesOn(yrel, Window_wasmHeldYRel)))
         {
-            stdPlatform_Printf("Mouse: kept a quick turn of %d,%d\n", Window_wasmHeldXRel, Window_wasmHeldYRel);
+            stdPlatform_Printf("Mouse: kept a quick turn of %g,%g\n", Window_wasmHeldXRel, Window_wasmHeldYRel);
             *pXRel += Window_wasmHeldXRel;
             *pYRel += Window_wasmHeldYRel;
             Window_wasmLastXRel = Window_wasmHeldXRel;
@@ -1015,7 +1018,7 @@ static void Window_WasmFilterMouseJumps(int* pXRel, int* pYRel, Uint64 timestamp
         }
         else
         {
-            stdPlatform_Printf("Mouse: left out a jump of %d,%d\n", Window_wasmHeldXRel, Window_wasmHeldYRel);
+            stdPlatform_Printf("Mouse: left out a jump of %g,%g\n", Window_wasmHeldXRel, Window_wasmHeldYRel);
         }
         Window_wasmHeldAxes = 0;
     }
@@ -1059,7 +1062,7 @@ void Window_WasmResetMouseSpikes(void)
     stdMouseSpikes_Reset(&Window_wasmSpikes);
 }
 
-void Window_WasmFilterMouseSpikes(int* pXRel, int* pYRel, uint32_t nowMs, int dtMs)
+void Window_WasmFilterMouseSpikes(double* pXRel, double* pYRel, uint32_t nowMs, int dtMs)
 {
     stdMouseSpikesReport report;
     int kind = Window_wasmMouseLockKind();
@@ -1073,14 +1076,14 @@ void Window_WasmFilterMouseSpikes(int* pXRel, int* pYRel, uint32_t nowMs, int dt
     result = stdMouseSpikes_Filter(&Window_wasmSpikes, pXRel, pYRel, nowMs, dtMs, Window_screenYSize, &report);
     if (result == STDMOUSESPIKES_LEFT_OUT)
     {
-        stdPlatform_Printf("Mouse: left out a sudden jump of %d,%d in %d ms (hand %.1f px/ms before, %.1f after; %s lock; page %dx%d)\n",
+        stdPlatform_Printf("Mouse: left out a sudden jump of %g,%g in %d ms (hand %.1f px/ms before, %.1f after; %s lock; page %dx%d)\n",
                            report.x, report.y, report.dtMs, report.speedBefore, report.speedAfter,
                            kind == 2 ? "raw" : "plain", Window_screenXSize, Window_screenYSize);
     }
     else if (result == STDMOUSESPIKES_KEPT && Window_wasmSpikeKeptLogged < WINDOW_WASM_SPIKE_LOG_KEPT)
     {
         Window_wasmSpikeKeptLogged++;
-        stdPlatform_Printf("Mouse: kept a sudden quick turn of %d,%d in %d ms (hand %.1f px/ms before, %.1f after; %s lock)\n",
+        stdPlatform_Printf("Mouse: kept a sudden quick turn of %g,%g in %d ms (hand %.1f px/ms before, %.1f after; %s lock)\n",
                            report.x, report.y, report.dtMs, report.speedBefore, report.speedAfter,
                            kind == 2 ? "raw" : "plain");
     }
@@ -1215,6 +1218,18 @@ static void Window_TranslateMouseToCanvas(int rawX, int rawY, int* pOutX, int* p
         *pOutX = 0;
 }
 
+void Window_ClearMouseMotion(void)
+{
+#ifndef ARCH_WASM
+    Window_xRelLeftOver = 0;
+    Window_yRelLeftOver = 0;
+#endif
+    Window_lastXRel = 0;
+    Window_lastYRel = 0;
+    stdControl_aAxisStates[AXIS_MOUSE_X] = 0;
+    stdControl_aAxisStates[AXIS_MOUSE_Y] = 0;
+}
+
 void Window_HandleMouseMove(SDL_MouseMotionEvent *event)
 {
     int x = (int)event->x;
@@ -1234,6 +1249,10 @@ void Window_HandleMouseMove(SDL_MouseMotionEvent *event)
     Window_lastSampleMs = (int)(event->timestamp / 1000000) - Window_lastSampleTime;
     //Window_lastSampleTime = event->timestamp;
 
+#ifdef ARCH_WASM
+    double xrel = event->xrel;
+    double yrel = event->yrel;
+#else
     // Added: SDL3 gives movement in fractions of a pixel. In the browser it scales
     // the page's movement to the canvas, which comes to a fraction whenever the
     // canvas's size in the page isn't a whole number of pixels (display scaling,
@@ -1246,15 +1265,16 @@ void Window_HandleMouseMove(SDL_MouseMotionEvent *event)
     int yrel = (int)Window_yRelLeftOver;
     Window_xRelLeftOver -= xrel;
     Window_yRelLeftOver -= yrel;
+#endif
 
 #ifdef ARCH_WASM
     int lockJump = Window_WasmIsLockJump(xrel, yrel, event->timestamp); // Added
     if (lockJump)
     {
         if (lockJump == 2)
-            stdPlatform_Printf("Mouse: left out the cursor's trip back of %d,%d\n", xrel, yrel);
+            stdPlatform_Printf("Mouse: left out the cursor's trip back of %g,%g\n", xrel, yrel);
         else
-            stdPlatform_Printf("Mouse: left out a jump of %d,%d as the lock was taken\n", xrel, yrel);
+            stdPlatform_Printf("Mouse: left out a jump of %g,%g as the lock was taken\n", xrel, yrel);
         xrel = yrel = 0;
     }
     else
@@ -1371,10 +1391,14 @@ void Window_HandleWindowEvent(SDL_Event* event)
 #endif
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            if (event->window.windowID == SDL_GetWindowID(displayWindow))
+                Window_ClearMouseMotion();
             stdPlatform_Printf("Window %d gained keyboard focus\n", event->window.windowID);
             Window_bNeedsKeyboardFixed = 0;
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (event->window.windowID == SDL_GetWindowID(displayWindow))
+                Window_ClearMouseMotion();
             stdPlatform_Printf("Window %d lost keyboard focus\n", event->window.windowID);
             if (stdControl_IsSystemKeyboardShowing() && Window_bNeedsKeyboardFixed) {
                 stdPlatform_Printf("Fixing keyboard...\n");
@@ -1572,8 +1596,7 @@ void Window_UpdateHeadless()
         if (jkGame_isDDraw != last_jkGame_isDDraw) {
             Window_menu_mouseX = Window_mouseX;
             Window_menu_mouseY = Window_mouseY;
-            Window_lastXRel = 0;
-            Window_lastYRel = 0;
+            Window_ClearMouseMotion();
         }
     }
 
@@ -2229,8 +2252,7 @@ void Window_SdlUpdate()
         if (jkGame_isDDraw != last_jkGame_isDDraw) {
             Window_menu_mouseX = Window_mouseX;
             Window_menu_mouseY = Window_mouseY;
-            Window_lastXRel = 0;
-            Window_lastYRel = 0;
+            Window_ClearMouseMotion();
         }
 
 #ifdef QUAKE_CONSOLE
@@ -2241,8 +2263,7 @@ void Window_SdlUpdate()
         else if (!jkQuakeConsole_bOpen && jkQuakeConsole_bOpen != last_jkQuakeConsole_bOpen) {
             Window_menu_mouseX = Window_mouseX;
             Window_menu_mouseY = Window_mouseY;
-            Window_lastXRel = 0;
-            Window_lastYRel = 0;
+            Window_ClearMouseMotion();
         }
 
         if (jkQuakeConsole_bOpen)

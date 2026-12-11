@@ -39,7 +39,7 @@ void stdMouseSpikes_Reset(stdMouseSpikes* pSpikes)
     memset(pSpikes, 0, sizeof(*pSpikes));
 }
 
-static float stdMouseSpikes_Len(int x, int y)
+static float stdMouseSpikes_Len(double x, double y)
 {
     return sqrtf((float)x * (float)x + (float)y * (float)y);
 }
@@ -57,11 +57,11 @@ static void stdMouseSpikes_Note(stdMouseSpikes* pSpikes, uint32_t nowMs, float s
     pSpikes->histNext = (pSpikes->histNext + 1) % STDMOUSESPIKES_HISTORY;
 }
 
-int stdMouseSpikes_Filter(stdMouseSpikes* pSpikes, int* pX, int* pY, uint32_t nowMs, int dtMs, int pageHeight,
+int stdMouseSpikes_Filter(stdMouseSpikes* pSpikes, double* pX, double* pY, uint32_t nowMs, int dtMs, int pageHeight,
                           stdMouseSpikesReport* pReport)
 {
-    int x = *pX;
-    int y = *pY;
+    double x = *pX;
+    double y = *pY;
     float len = stdMouseSpikes_Len(x, y);
     float speed = len / stdMouseSpikes_Ms(dtMs);
     float ref = 0.0f;

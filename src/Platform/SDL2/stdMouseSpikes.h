@@ -19,14 +19,14 @@ typedef struct stdMouseSpikes
     float histSpeed[STDMOUSESPIKES_HISTORY]; // and how fast it was, in pixels a millisecond
     int histNext;
     int bHeld; // a frame's movement is held back
-    int heldX;
-    int heldY;
+    double heldX;
+    double heldY;
     float heldSpeed;
     float heldRef; // the hand's speed before it
     uint32_t heldMs;
     int heldDt;
-    int followX; // the movement since
-    int followY;
+    double followX; // the movement since
+    double followY;
 } stdMouseSpikes;
 
 // What stdMouseSpikes_Filter did with a frame's movement.
@@ -37,8 +37,8 @@ typedef struct stdMouseSpikes
 
 typedef struct stdMouseSpikesReport
 {
-    int x; // the held movement
-    int y;
+    double x; // the held movement
+    double y;
     int dtMs; // its frame's time
     float speedBefore; // the hand's fastest in the 50 ms before it, pixels a millisecond
     float speedAfter; // the hand's speed after it
@@ -50,7 +50,7 @@ void stdMouseSpikes_Reset(stdMouseSpikes* pSpikes);
 // the frame before; pageHeight is the page's height in the same pixels.
 // Changes *pX, *pY to the movement to use, and fills *pReport (when not
 // NULL) on STDMOUSESPIKES_KEPT and STDMOUSESPIKES_LEFT_OUT.
-int stdMouseSpikes_Filter(stdMouseSpikes* pSpikes, int* pX, int* pY, uint32_t nowMs, int dtMs, int pageHeight,
+int stdMouseSpikes_Filter(stdMouseSpikes* pSpikes, double* pX, double* pY, uint32_t nowMs, int dtMs, int pageHeight,
                           stdMouseSpikesReport* pReport);
 
 #ifdef __cplusplus

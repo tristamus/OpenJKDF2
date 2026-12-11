@@ -67,6 +67,7 @@ cut_range() {
     cut_function 'void stdControl_IgnoreHeldKeys(' "$top/src/Platform/SDL2/stdControl.c"
     cut_range 'void stdControl_ReadControls()' '    // HACK: ehh' "$top/src/Platform/SDL2/stdControl.c"
     echo '}'
+    cut_function 'void Window_ClearMouseMotion(' "$top/src/Win95/Window.c"
     cut_function 'void stdControl_Flush(' "$top/src/Platform/SDL2/stdControl.c"
 
     echo '// --- Extracted from src/Devices/sithControl.c ---'

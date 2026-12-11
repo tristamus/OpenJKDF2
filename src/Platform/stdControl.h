@@ -37,7 +37,7 @@ void stdControl_IgnoreKeyUntilReleased(int scancode); // Added
 void stdControl_Reset();
 int stdControl_EnableAxis(unsigned int idx);
 MATH_FUNC flex_t stdControl_ReadAxis(int axisNum);
-MATH_FUNC int stdControl_ReadAxisRaw(int axisNum);
+MATH_FUNC stdControlAxisValue_t stdControl_ReadAxisRaw(int axisNum);
 MATH_FUNC flex_t stdControl_ReadKeyAsAxis(int keyNum);
 MATH_FUNC int stdControl_ReadAxisAsKey(int axisNum);
 MATH_FUNC int stdControl_ReadKey(int keyNum, int *pOut);
