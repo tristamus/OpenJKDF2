@@ -508,6 +508,7 @@ void sithCogFunctionThing_ThingLight(sithCog *pCog)
 
     if ( pThing && light >= 0.0 )
     {
+        pThing->bExplicitThingLight = 1;
         if ( idk == 0.0 )
         {
             pThing->light = light;

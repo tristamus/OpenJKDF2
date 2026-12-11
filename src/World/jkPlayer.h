@@ -143,6 +143,7 @@ int jkPlayer_SyncForcePowers(int rank,int bIsMulti); // MOTS added
 
 extern int jkPlayer_aMotsFpBins[74];
 
+extern int jkPlayer_enableProjectileGlow;
 extern int jkPlayer_enableSaberGlow; // Added: colored saber glow
 
 #ifdef QOL_IMPROVEMENTS

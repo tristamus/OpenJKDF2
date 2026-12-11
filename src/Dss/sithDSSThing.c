@@ -559,7 +559,10 @@ int sithDSSThing_ProcessStateUpdate(SithMessage *pMsg)
         sithPuppet_SetMoveMode(pThing, NETMSG_POPS16());
     }
 
-    pThing->light = NETMSG_POPF32();
+    flex_t receivedLight = NETMSG_POPF32();
+    if (receivedLight != pThing->light)
+        pThing->bExplicitThingLight = 1;
+    pThing->light = receivedLight;
 
     switch ( pThing->type )
     {
@@ -1539,7 +1542,10 @@ int sithDSSThing_ProcessFullDescription(SithMessage *pMsg)
     thing->renderData.curGeoMode = (rdGeoMode_t)NETMSG_POPU8();
     thing->collide = NETMSG_POPS16();
     thing->collideSize = NETMSG_POPF32();
-    thing->light = NETMSG_POPF32();
+    flex_t receivedLight = NETMSG_POPF32();
+    if (receivedLight != thing->light)
+        thing->bExplicitThingLight = 1;
+    thing->light = receivedLight;
     thing->jkFlags = NETMSG_POPU32();
 
     if ( thing->flags & SITH_TF_CAPTURED )

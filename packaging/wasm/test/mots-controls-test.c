@@ -100,6 +100,7 @@ int jkPlayer_enableTextureFilter = 0;
 int jkPlayer_enableOrigAspect = 0;
 int jkPlayer_enableBloom = 0;
 int jkPlayer_enableSaberGlow = 1;
+int jkPlayer_enableProjectileGlow = 1;
 int jkPlayer_fpslimit = 0;
 int jkPlayer_enableVsync = 1;
 flex_t jkPlayer_ssaaMultiple = 1.0f;
@@ -368,6 +369,10 @@ void sithPlayer_SetInvItemAmount(int binIdx, flex_t amt)
 }
 flex_t jkPlayer_CalcStarsAlign(void) { return testStarsAlign; }
 
+// Menu steps run locally in this profile test.
+int stdComm_WSRelay_StraightStep(int step) { (void)step; return 0; }
+int stdComm_WSRelay_StraightPending(int step) { (void)step; return 0; }
+
 static int viewerOpenResult = 1;
 int stdComm_WSRelay_ViewerOpen(char *ep, int epSz, char *map, int mapSz, int *modeFlags)
 {
@@ -484,6 +489,7 @@ static int32_t keyboardCaptureDriver(jkGuiMenu *menu)
     CHECK(findBoundKey(INPUT_FUNC_JUMP, DIK_DELETE) == 1 && findBoundKey(INPUT_FUNC_JUMP, DIK_X) == 1,
           "unsaved DIK_DELETE + DIK_X bindings kept after Escape cancels capture");
 
+    jkPlayer_enableProjectileGlow = 0;
     // Click OK to save profile and exit menu.
     return jkGuiRend_InvokeClicked(&menu->paElements[15], menu, 0, 0, 0);
 }
@@ -533,7 +539,10 @@ static void test_keyboard_delete_and_joystick_tables(void)
     // Reset bindings in memory and reload Kyle.plr from disk to prove DIK_DELETE + DIK_X persisted!
     sithControl_DefaultInit();
     CHECK(findBoundKey(INPUT_FUNC_JUMP, DIK_DELETE) == 0, "DefaultInit cleared DIK_DELETE in memory");
+    jkPlayer_enableProjectileGlow = 1;
     CHECK(jkPlayer_ReadConf(u"Kyle") == 1, "ReadConf(Kyle) succeeded");
+    CHECK(jkPlayer_enableProjectileGlow == 0, "Kyle profile retained disabled projectile glow");
+    CHECK(jkPlayer_enableSaberGlow == 1, "saber glow remains independently enabled");
     CHECK(findBoundKey(INPUT_FUNC_JUMP, DIK_X) == 1 && findBoundKey(INPUT_FUNC_JUMP, DIK_DELETE) == 1,
           "Kyle.plr persisted both DIK_X and DIK_DELETE on Jump");
 }

@@ -6,6 +6,8 @@
 #include "Cog/sithCog.h"
 #include "Main/sithMain.h"
 #include "World/sithMaterial.h"
+#include "World/sithTemplate.h"
+#include "Win95/stdDisplay.h"
 #include "World/sithModel.h"
 #include "Engine/sithKeyFrame.h"
 #include "Engine/rdMaterial.h"
@@ -78,34 +80,264 @@ static int sithRender_numVertDynamicRGB = 0;
 static int sithRender_bLevelSurfaceRGB = 0;
 
 // Added: colored saber glow. How far a lit saber's light goes from white toward the blade's color.
-#define SITHRENDER_SABER_TINT (0.6)
+// Projectile glow uses the same amount: preserve the scalar light's perceived brightness while tinting it towards the emitter.
+#define SITHRENDER_EMISSION_TINT (0.6)
 
-// Added: colored saber glow. A lit saber's light is tinted by the blade's glow color but stays as
-// bright as the white light it replaces. The saber is often the strongest light near its holder, and
-// the blade's own color is far darker than white (green about 3/4, red and blue much less), so the
-// area went dim, and every white light that came and went (sparks, shots) took it back to normal.
-static void sithRender_SetSaberLightColor(rdLight* pLight, SithThing* pThing)
+static void sithRender_TintLight(rdLight* pLight, const rdVector3* pColor)
 {
-    rdVector_Set3(&pLight->rgb, 1.0, 1.0, 1.0);
-    if (!jkPlayer_enableSaberGlow || !pThing->playerInfo)
-        return;
-
-    const rdVector3* pColor = &pThing->playerInfo->saberGlowColor;
     if (pColor->x <= 0.0 && pColor->y <= 0.0 && pColor->z <= 0.0) // never worked out
         return;
     if (pColor->x == 1.0 && pColor->y == 1.0 && pColor->z == 1.0)
         return;
 
     rdVector3 tint;
-    tint.x = 1.0 + (pColor->x - 1.0) * SITHRENDER_SABER_TINT;
-    tint.y = 1.0 + (pColor->y - 1.0) * SITHRENDER_SABER_TINT;
-    tint.z = 1.0 + (pColor->z - 1.0) * SITHRENDER_SABER_TINT;
+    tint.x = 1.0 + (pColor->x - 1.0) * SITHRENDER_EMISSION_TINT;
+    tint.y = 1.0 + (pColor->y - 1.0) * SITHRENDER_EMISSION_TINT;
+    tint.z = 1.0 + (pColor->z - 1.0) * SITHRENDER_EMISSION_TINT;
     flex_t luma = 0.2126 * tint.x + 0.7152 * tint.y + 0.0722 * tint.z;
 
     // A channel can go over 1; each is capped at full where the light lands.
     rdVector_Scale3(&pLight->rgb, &tint, 1.0 / luma);
     sithRender_bColoredLights = 1;
 }
+
+static void sithRender_SetSaberLightColor(rdLight* pLight, SithThing* pThing)
+{
+    rdVector_Set3(&pLight->rgb, 1.0, 1.0, 1.0);
+    if (jkPlayer_enableSaberGlow && pThing->playerInfo)
+        sithRender_TintLight(pLight, &pThing->playerInfo->saberGlowColor);
+}
+
+#ifndef TARGET_RETRO_HOMEBREW
+// Read the display palette of the sector containing the shot, falling back to
+// the world's normal palette for a sector without an explicit CMP.
+static const rdColor24* sithRender_ProjectilePalette(const SithThing* thing)
+{
+    if (thing->sector && thing->sector->colormap)
+        return thing->sector->colormap->colors;
+    if (sithWorld_g_pCurrentWorld && sithWorld_g_pCurrentWorld->colormaps)
+        return sithWorld_g_pCurrentWorld->colormaps->colors;
+    return NULL;
+}
+
+typedef struct sithRenderBoltArt {
+    const char* model;
+    const char* top;
+    const char* side;
+} sithRenderBoltArt;
+
+static const sithRenderBoltArt sithRender_boltArt[] = {
+    {"bow0.3do", "bow0top.mat", "bow0side.mat"},
+    {"bow1.3do", "bry1top.mat", "bow1side.mat"},
+    {"bry0.3do", "bry0top.mat", "bry0side.mat"},
+    {"bry1.3do", "bry1top.mat", "bry1side.mat"},
+    {"str0.3do", "str0top.mat", "str0side.mat"},
+    {"rpt0.3do", "rpt0top.mat", "con0side.mat"},
+    {"con0.3do", "con0top.mat", "con0side.mat"},
+    {"eweb0.3do", "eweb0top.mat", "eweb0sid.mat"},
+};
+
+static int sithRender_SolidColor(const rdMaterial* mat)
+{
+    if (!mat || mat->num_texinfo != 1 || mat->num_textures || !mat->texinfos[0])
+        return -1;
+    const rdTexinfoHeader* h = &mat->texinfos[0]->header;
+    return h->texture_type == 0 && h->solidColor < 256 ? (int)h->solidColor : -1;
+}
+
+static int sithRender_NormalizeEmission(rdVector3* out, double r, double g, double b)
+{
+    double top = r > g ? r : g;
+    if (b > top) top = b;
+    if (top <= 0.0 || (r == g && g == b))
+        return 0;
+    rdVector_Set3(out, r / top, g / top, b / top);
+    return 1;
+}
+
+// Both retail con0 meshes have the same vertices, face material bindings and
+// indices. Only the original geometry can acquire a light where none existed.
+static int sithRender_OriginalConcMesh(const rdModel3* model)
+{
+    if (model->numGeos != 1 || model->aGeos[0].numMeshes != 1 || !model->aGeos[0].aMeshes)
+        return 0;
+    const rdMesh* mesh = model->aGeos[0].aMeshes;
+    if (mesh->numVertices != 15 || mesh->numFaces != 11 || !mesh->aVertices || !mesh->faces)
+        return 0;
+    uint32_t hash = UINT32_C(2166136261);
+    for (int i = 0; i < mesh->numVertices; ++i) {
+        const rdVector3* v = &mesh->aVertices[i];
+        const flex_t coords[3] = {v->x, v->y, v->z};
+        for (int j = 0; j < 3; ++j) {
+            double x = coords[j];
+            if (!(x >= -1.0 && x <= 1.0))
+                return 0;
+            int q = (int)(x * 1000000.0 + (x < 0.0 ? -0.5 : 0.5));
+            hash = (hash ^ (uint32_t)q) * UINT32_C(16777619);
+        }
+    }
+    for (int i = 0; i < mesh->numFaces; ++i) {
+        const rdFace* face = &mesh->faces[i];
+        if (!face->vertexPosIdx || face->numVertices < 3 || face->numVertices > 4 ||
+            (face->material != model->aMaterials[0] && face->material != model->aMaterials[1]))
+            return 0;
+        hash = (hash ^ (uint32_t)(face->material == model->aMaterials[1])) * UINT32_C(16777619);
+        hash = (hash ^ face->numVertices) * UINT32_C(16777619);
+        for (unsigned j = 0; j < face->numVertices; ++j)
+            hash = (hash ^ (uint32_t)face->vertexPosIdx[j]) * UINT32_C(16777619);
+    }
+    return hash == UINT32_C(0x38d49a8c);
+}
+
+// Force Destruction has one indexed sprite cel. Keep the resolved source
+// histogram, so simultaneous orbs and palette changes do not re-lock it.
+static const rdMaterial* sithRender_orbMaterial;
+static const tVBuffer* sithRender_orbBuffer;
+static uint32_t sithRender_orbHistogram[256];
+static rdVector3 sithRender_orbTrueColor;
+
+static int sithRender_OrbEmission(const rdSprite* sprite, const rdColor24* palette, rdVector3* out)
+{
+    if (!sprite || __strcmpi(sprite->path, "forcedstruct_150.spr"))
+        return 0;
+    const rdMaterial* mat = sprite->face.material;
+    if (!mat || __strcmpi(mat->mat_fpath, "forcedstruct.mat"))
+        return 0;
+    int solid = sithRender_SolidColor(mat);
+    if (solid >= 0)
+        return sithRender_NormalizeEmission(out, palette[solid].r, palette[solid].g, palette[solid].b);
+    if (mat->num_texinfo != 1 || mat->num_textures != 1 || !mat->textures || !mat->texinfos[0] ||
+        mat->texinfos[0]->texture_ptr != mat->textures)
+        return 0;
+    const rdTexture* texture = mat->textures;
+    if (!texture->num_mipmaps || !texture->texture_struct[0])
+        return 0;
+#ifdef SDL2_RENDER
+    if (texture->has_jkgm_override)
+        return 0;
+#endif
+    tVBuffer* buf = texture->texture_struct[0];
+    const int trueColor = buf->format.format.is16bit;
+    if (buf->format.width <= 0 || buf->format.height <= 0 || buf->format.width > 1024 || buf->format.height > 1024 ||
+        buf->format.rowSize < buf->format.width * (trueColor ? 2 : 1))
+        return 0;
+    if (mat != sithRender_orbMaterial || buf != sithRender_orbBuffer) {
+        if (!stdDisplay_VBufferLock(buf))
+            return 0;
+        const uint8_t* data = (const uint8_t*)buf->surface_lock_alloc;
+        if (!data) {
+            stdDisplay_VBufferUnlock(buf);
+            return 0;
+        }
+        memset(sithRender_orbHistogram, 0, sizeof(sithRender_orbHistogram));
+        double r = 0, g = 0, b = 0;
+        for (int y = 0; y < buf->format.height; ++y) {
+            const uint8_t* row = data + (size_t)y * buf->format.rowSize;
+            for (int x = 0; x < buf->format.width; ++x) {
+                if (!trueColor) {
+                    uint8_t index = row[x];
+                    if (index && (!(texture->alpha_en & 1) || index != texture->color_transparent))
+                        ++sithRender_orbHistogram[index];
+                }
+                else {
+                    uint16_t v;
+                    memcpy(&v, row + 2 * x, sizeof(v));
+                    const int alpha = texture->alpha_en & 1;
+                    if (alpha && !(v & 0x8000)) continue;
+                    double cr = ((v >> (alpha ? 10 : 11)) & 31) / 31.0;
+                    double cg = ((v >> 5) & (alpha ? 31 : 63)) / (alpha ? 31.0 : 63.0);
+                    double cb = (v & 31) / 31.0;
+                    double high = cr > cg ? cr : cg, low = cr < cg ? cr : cg;
+                    if (cb > high) high = cb;
+                    if (cb < low) low = cb;
+                    r += cr * (high - low);
+                    g += cg * (high - low);
+                    b += cb * (high - low);
+                }
+            }
+        }
+        if (trueColor) {
+            rdVector_Set3(&sithRender_orbTrueColor, 0, 0, 0);
+            sithRender_NormalizeEmission(&sithRender_orbTrueColor, r, g, b);
+        }
+        stdDisplay_VBufferUnlock(buf);
+        sithRender_orbMaterial = mat;
+        sithRender_orbBuffer = buf;
+    }
+    if (trueColor) {
+        *out = sithRender_orbTrueColor;
+        return out->x > 0 || out->y > 0 || out->z > 0;
+    }
+    double r = 0, g = 0, b = 0;
+    for (int i = 1; i < 256; ++i) {
+        if (!sithRender_orbHistogram[i]) continue;
+        const rdColor24 c = palette[i];
+        int high = c.r > c.g ? c.r : c.g, low = c.r < c.g ? c.r : c.g;
+        if (c.b > high) high = c.b;
+        if (c.b < low) low = c.b;
+        double weight = (double)sithRender_orbHistogram[i] * (high - low);
+        r += c.r * weight;
+        g += c.g * weight;
+        b += c.b * weight;
+    }
+    return sithRender_NormalizeEmission(out, r, g, b);
+}
+
+// Existing thing light/flags have already been evaluated by the caller. The
+// only new light is the unmodified primary concussion round's in-flight glow.
+static int sithRender_PrepareThingLight(rdLight* light, const SithThing* thing)
+{
+    flex_t intensity = thing->light;
+    if (!jkPlayer_enableProjectileGlow || rdroid_curAcceleration <= 0 || thing->type != SITH_THING_WEAPON)
+        goto scalar;
+    const rdColor24* palette = sithRender_ProjectilePalette(thing);
+    if (!palette)
+        goto scalar;
+    rdVector3 color;
+    int colored = 0;
+    if (thing->renderData.type == RD_THING_MODEL3) {
+        const rdModel3* model = thing->renderData.model3;
+        if (!model || model->sizeMaterials != 2 || !model->aMaterials ||
+            !model->aMaterials[0] || !model->aMaterials[1])
+            goto scalar;
+        for (size_t i = 0; i < sizeof(sithRender_boltArt) / sizeof(sithRender_boltArt[0]); ++i) {
+            const sithRenderBoltArt* art = &sithRender_boltArt[i];
+            if (__strcmpi(model->filename, art->model)) continue;
+            const rdMaterial* top = model->aMaterials[0], *side = model->aMaterials[1];
+            if (__strcmpi(top->mat_fpath, art->top)) {
+                top = model->aMaterials[1];
+                side = model->aMaterials[0];
+            }
+            if (__strcmpi(top->mat_fpath, art->top) || __strcmpi(side->mat_fpath, art->side))
+                break;
+            int index = sithRender_SolidColor(top);
+            int core = sithRender_SolidColor(side);
+            if (index < 0 || core < 0) break;
+            colored = sithRender_NormalizeEmission(&color, palette[index].r, palette[index].g, palette[index].b);
+            if (colored && intensity == 0.0 && !thing->bExplicitThingLight && index == 20 && core == 16 &&
+                !__strcmpi(model->filename, "con0.3do") && thing->pTemplate &&
+                thing->pTemplate == sithTemplate_GetTemplate("+concbullet") && sithRender_OriginalConcMesh(model))
+                intensity = 0.30;
+            break;
+        }
+    }
+    else if (intensity > 0.0 && thing->renderData.type == RD_THING_SPRITE3)
+        colored = sithRender_OrbEmission(thing->renderData.sprite3, palette, &color);
+    if (colored && intensity > 0.0)
+        sithRender_TintLight(light, &color);
+scalar:
+    light->intensity = intensity;
+    return intensity > 0.0;
+}
+
+
+#else
+static int sithRender_PrepareThingLight(rdLight* light, const SithThing* thing)
+{
+    light->intensity = thing->light;
+    return thing->light > 0.0;
+}
+#endif
 
 // Added: colored saber glow. Room for per-channel dynamic light on every world vertex.
 static int sithRender_EnsureDynamicRGB(int numVertices)
@@ -405,6 +637,10 @@ static void sithRender_FreeArchLightingBuffers(void)
 
 void sithRender_Close()
 {
+#ifndef TARGET_RETRO_HOMEBREW
+    sithRender_orbMaterial = NULL;
+    sithRender_orbBuffer = NULL;
+#endif
     // Added: Light debug
     //rdModel3_Free(lightDebugThing_model3); // TODO figure out weird free issues
     //rdThing_Free(lightDebugThing);
@@ -914,9 +1150,8 @@ void sithRender_BuildVisibleSectorList(SithSector *pSector, rdClipFrustum *pFrus
             if ((thing->flags & SITH_TF_EMITLIGHT)
                  && !(thing->flags & (SITH_TF_DISABLED|SITH_TF_10|SITH_TF_DESTROYED)))
             {
-                if ( thing->light > 0.0 )
+                if (sithRender_PrepareThingLight(&sithRender_aThingLights[lightIdx], thing))
                 {
-                    sithRender_aThingLights[lightIdx].intensity = thing->light;
                     rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[lightIdx], &thing->position);
                     lightIdx = ++sithRender_numThingLights;
                 }
@@ -931,7 +1166,7 @@ void sithRender_BuildVisibleSectorList(SithSector *pSector, rdClipFrustum *pFrus
                         rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &vertex_out);
                         lightIdx = ++sithRender_numThingLights;
                     }
-                    if ( thing->actorParams.timeLeftLengthChange > 0.0 )
+                    if ( lightIdx < SITHREND_NUM_LIGHTS && thing->actorParams.timeLeftLengthChange > 0.0 )
                     {
                         sithRender_aThingLights[lightIdx].intensity = thing->actorParams.timeLeftLengthChange;
                         sithRender_SetSaberLightColor(&sithRender_aThingLights[lightIdx], thing); // Added
@@ -1263,9 +1498,8 @@ void sithRender_NoClip(SithSector *sector, rdClipFrustum *frustumArg, flex_t pre
             if ((thing->flags & SITH_TF_EMITLIGHT)
                  && !(thing->flags & (SITH_TF_DISABLED|SITH_TF_10|SITH_TF_DESTROYED)))
             {
-                if ( thing->light > 0.0 )
+                if (sithRender_PrepareThingLight(&sithRender_aThingLights[lightIdx], thing))
                 {
-                    sithRender_aThingLights[lightIdx].intensity = thing->light;
                     rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[lightIdx], &thing->position);
                     lightIdx = ++sithRender_numThingLights;
                 }
@@ -1280,7 +1514,7 @@ void sithRender_NoClip(SithSector *sector, rdClipFrustum *frustumArg, flex_t pre
                         rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &vertex_out);
                         lightIdx = ++sithRender_numThingLights;
                     }
-                    if ( thing->actorParams.timeLeftLengthChange > 0.0 )
+                    if ( lightIdx < SITHREND_NUM_LIGHTS && thing->actorParams.timeLeftLengthChange > 0.0 )
                     {
                         sithRender_aThingLights[lightIdx].intensity = thing->actorParams.timeLeftLengthChange;
                         sithRender_SetSaberLightColor(&sithRender_aThingLights[lightIdx], thing); // Added
@@ -1488,9 +1722,8 @@ void sithRender_KindaClipAssignFrustum(SithSector *sector, rdClipFrustum *frustu
         if ((thing->flags & SITH_TF_EMITLIGHT)
              && !(thing->flags & (SITH_TF_DISABLED|SITH_TF_10|SITH_TF_DESTROYED)))
         {
-            if ( thing->light > 0.0 )
+            if (sithRender_PrepareThingLight(&sithRender_aThingLights[lightIdx], thing))
             {
-                sithRender_aThingLights[lightIdx].intensity = thing->light;
                 rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[lightIdx], &thing->position);
                 lightIdx = ++sithRender_numThingLights;
             }
@@ -1505,7 +1738,7 @@ void sithRender_KindaClipAssignFrustum(SithSector *sector, rdClipFrustum *frustu
                     rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &vertex_out);
                     lightIdx = ++sithRender_numThingLights;
                 }
-                if ( thing->actorParams.timeLeftLengthChange > 0.0 )
+                if ( lightIdx < SITHREND_NUM_LIGHTS && thing->actorParams.timeLeftLengthChange > 0.0 )
                 {
                     sithRender_aThingLights[lightIdx].intensity = thing->actorParams.timeLeftLengthChange;
                     sithRender_SetSaberLightColor(&sithRender_aThingLights[lightIdx], thing); // Added
@@ -2899,9 +3132,8 @@ void sithRender_BuildSectorThingList(SithSector *pSector, flex_t curDistance, fl
             if ((i->flags & SITH_TF_EMITLIGHT) 
                 && !(i->flags & (SITH_TF_DISABLED|SITH_TF_DESTROYED)))
             {
-                if ( i->light > 0.0 )
+                if (sithRender_PrepareThingLight(&sithRender_aThingLights[sithRender_numThingLights], i))
                 {
-                    sithRender_aThingLights[sithRender_numThingLights].intensity = i->light;
                     rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &i->position);
                     ++sithRender_numThingLights;
                 }
@@ -2920,7 +3152,7 @@ void sithRender_BuildSectorThingList(SithSector *pSector, flex_t curDistance, fl
                     }
                     
                     // Saber light
-                    if ( i->actorParams.timeLeftLengthChange > 0.0 )
+                    if ( sithRender_numThingLights < SITHREND_NUM_LIGHTS && i->actorParams.timeLeftLengthChange > 0.0 )
                     {
                         sithRender_aThingLights[sithRender_numThingLights].intensity = i->actorParams.timeLeftLengthChange;
                         sithRender_SetSaberLightColor(&sithRender_aThingLights[sithRender_numThingLights], i); // Added

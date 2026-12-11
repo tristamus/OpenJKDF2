@@ -293,6 +293,8 @@ jobs:
         run: sh packaging/wasm/test/duel-pairs-test.sh
       - name: Test private duel controls and saved bindings
         run: sh packaging/wasm/test/duel-controls-test.sh
+      - name: Test colored projectile lights
+        run: sh packaging/wasm/test/projectile-glow-test.sh
       # MotS and engine bugfix ports across COG VM, 3DO/MAT/model/sound caches,
       # inventory/backpack/DSS bounds, renderer lighting/RGB clip, stepped
       # clocks, voice priority, physics and puppet handles, on both host (with

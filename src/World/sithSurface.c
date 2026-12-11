@@ -1464,6 +1464,7 @@ rdSurface* sithSurface_SetThingLight(SithThing *thing, flex_t a2, flex_t a3, int
     flex_d_t v11; // st7
     flex_t a1a; // [esp+4h] [ebp+4h]
 
+    thing->bExplicitThingLight = 1;
     v5 = a2 - thing->light;
     if ( v5 == 0.0 )
         return 0;

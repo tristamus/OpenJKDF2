@@ -1962,6 +1962,7 @@ int sithThing_ParseThingArg(StdConffileArg *arg, SithThing* pThing, int param)
                 goto LABEL_56;
             pThing->light = light;
             pThing->lightMin = light;
+            pThing->bExplicitThingLight = 1;
             pThing->flags |= SITH_TF_EMITLIGHT;
             result = 1;
             break;

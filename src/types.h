@@ -3213,6 +3213,7 @@ typedef struct SithThing
 #ifdef QOL_IMPROVEMENTS
     uint32_t lastAnnoyingSoundSpamMs;
 #endif
+    int bExplicitThingLight; // Added: the template or script set light, including explicit extinction.
 } SithThing;
 
 typedef int (__cdecl *sithThing_handler_t)(SithThing*);
