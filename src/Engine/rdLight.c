@@ -267,6 +267,20 @@ void rdLight_CalcVertexIntensitiesRGB(rdLight **apLights, rdVector3 *aLightPos,
 #endif
     int numLights, rdVector3 *aVertexNormal, rdVector3 *aVertices, flex_t *aVertexColors, flex_t *aRed, flex_t *aGreen, flex_t *aBlue, int numVertices, flex_t scalar)
 {
+    rdLight_CalcVertexIntensitiesRGBFromBase(apLights, aLightPos,
+#ifdef JKM_LIGHTING
+        localLightDirs,
+#endif
+        numLights, aVertexNormal, aVertices, aVertexColors, aVertexColors, aVertexColors,
+        aRed, aGreen, aBlue, numVertices, scalar);
+}
+
+void rdLight_CalcVertexIntensitiesRGBFromBase(rdLight **apLights, rdVector3 *aLightPos,
+#ifdef JKM_LIGHTING
+    rdVector3 *localLightDirs,
+#endif
+    int numLights, rdVector3 *aVertexNormal, rdVector3 *aVertices, const flex_t *baseRed, const flex_t *baseGreen, const flex_t *baseBlue, flex_t *aRed, flex_t *aGreen, flex_t *aBlue, int numVertices, flex_t scalar)
+{
     rdVector3 diff;
 #ifdef JKM_LIGHTING
     int bMotsLighting = localLightDirs && Main_bMotsCompat;
@@ -276,10 +290,9 @@ void rdLight_CalcVertexIntensitiesRGB(rdLight **apLights, rdVector3 *aLightPos,
 
     for (int j = 0; j < numVertices; j++)
     {
-        // Each vertex starts from its own light, as rdLight_CalcVertexIntensities does
-        flex_t red = aVertexColors[j];
-        flex_t green = red;
-        flex_t blue = red;
+        flex_t red = baseRed ? baseRed[j] : 0.0;
+        flex_t green = baseGreen ? baseGreen[j] : 0.0;
+        flex_t blue = baseBlue ? baseBlue[j] : 0.0;
 
         for (int i = 0; i < numLights; i++)
         {

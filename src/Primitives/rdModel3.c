@@ -38,6 +38,9 @@ extern int jkGuiBuildMulti_bRendering;
 // that a colored light reaches is lit per channel and drawn with vertex color mode 1.
 // The buffer holds red, green, blue and a block of zeros for the dynamic light slot.
 int rdModel3_bAllowColoredLights = 0;
+#ifdef JKM_LIGHTING
+const rdThing* rdModel3_pArchLightThing = NULL;
+#endif
 static int rdModel3_bMeshColored = 0;
 static flex_t* rdModel3_paColoredLight = NULL;
 static int rdModel3_coloredLightSize = 0;
@@ -1685,6 +1688,7 @@ void rdModel3_DrawMesh(rdMesh *pMesh, rdMatrix34 *orient)
     RD_ASSERTREL(rdCamera_g_pCurCamera != NULL); // Added: J3D assert
     RD_ASSERTREL(pMesh != NULL); // Added: J3D assert
 
+    const int meshColorMode = rdGetVertexColorMode();
     pCurMesh = pMesh;
     rdModel3_bMeshColored = 0; // Added
     if ( !pMesh->geometryMode )
@@ -1834,15 +1838,19 @@ void rdModel3_DrawMesh(rdMesh *pMesh, rdMatrix34 *orient)
             pCurMesh->numVertices,
             rdCamera_g_pCurCamera->attenuationMin);
 
-        // Added: colored saber glow. Only for meshes drawn in mono vertex color mode,
-        // so MotS level geometry keeps its own RGB lighting.
-        if (rdModel3_bAllowColoredLights
-            && rdGetVertexColorMode() == 0
+        // Architecture can carry its own static RGB. Preserve those channels when
+        // adding a colored light; the mono 3DO intensity belongs to a different draw.
+        int useBakedRGB = 0;
+#ifdef JKM_LIGHTING
+        useBakedRGB = meshColorMode == 1 && rdModel3_pArchLightThing && rdModel3_pArchLightThing == pCurThing
+            && pCurMesh->paRedIntensities && pCurMesh->paGreenIntensities && pCurMesh->paBlueIntensities;
+#endif
+        if (rdModel3_bAllowColoredLights && (meshColorMode == 0 || useBakedRGB)
             && rdModel3_MeshLightsAreColored()
             && rdModel3_EnsureColoredLightBuffer(pCurMesh->numVertices))
         {
             int n = rdModel3_coloredLightSize;
-            rdLight_CalcVertexIntensitiesRGB(
+            rdLight_CalcVertexIntensitiesRGBFromBase(
                 apMeshLights,
                 rdModel3_aLocalLightPos,
 #ifdef JKM_LIGHTING
@@ -1851,7 +1859,9 @@ void rdModel3_DrawMesh(rdMesh *pMesh, rdMatrix34 *orient)
                 rdModel3_numMeshLights,
                 pCurMesh->vertexNormals,
                 pCurMesh->aVertices,
-                pCurMesh->vertices_i,
+                useBakedRGB ? pCurMesh->paRedIntensities : pCurMesh->vertices_i,
+                useBakedRGB ? pCurMesh->paGreenIntensities : pCurMesh->vertices_i,
+                useBakedRGB ? pCurMesh->paBlueIntensities : pCurMesh->vertices_i,
                 &rdModel3_paColoredLight[0],
                 &rdModel3_paColoredLight[n],
                 &rdModel3_paColoredLight[n*2],
@@ -1910,7 +1920,7 @@ void rdModel3_DrawMesh(rdMesh *pMesh, rdMatrix34 *orient)
     // Added: colored saber glow
     if (rdModel3_bMeshColored)
     {
-        rdSetVertexColorMode(0);
+        rdSetVertexColorMode(meshColorMode);
         rdModel3_bMeshColored = 0;
     }
 }

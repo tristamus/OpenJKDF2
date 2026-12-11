@@ -203,6 +203,7 @@ puppet_handles = extract_between(
         "static void extracted_sithMain_SteppedUpdate(void)\n{\n" + stepped_block + "\n}",
         extract_func(sith_phys, "void sithPhysics_UpdateThing("),
         extract_func(rd_light, "flex_t rdLight_CalcVertexIntensities("),
+        extract_func(rd_light, "void rdLight_CalcVertexIntensitiesRGBFromBase("),
         "static void extracted_rdPrimit3_ClipFaceRGB(rdClipFrustum *pClipFrustum, rdMeshinfo *idxInfo, rdMeshinfo *mesh_out)\n{\n"
         "    rdVector3 *prVar1, *prVar3, *prVar19;\n"
         "    flex_t *pfVar5, *pfVar6, *pfVar7, *pfVar8;\n"

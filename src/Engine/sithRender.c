@@ -1967,7 +1967,11 @@ static int sithRender_DrawLevelGeometryThing(SithThing* pThing)
     if (bForcedRGB)
         rdSetVertexColorMode(1);
 
+    // Only a validated RGB ARCH binding may mix the saber with baked model RGB.
+    const rdThing* previousArchThing = rdModel3_pArchLightThing;
+    rdModel3_pArchLightThing = pArch && bRGB && rdroid_curAcceleration ? &pThing->renderData : NULL;
     int result = sithRender_RenderThing(pThing);
+    rdModel3_pArchLightThing = previousArchThing;
 
     if (bForcedRGB)
         rdSetVertexColorMode(0);

@@ -1802,10 +1802,47 @@ static void test_voice_gate_clocks_physics_render_and_puppet(void)
     rdPuppet_Free(pup);
 }
 
+/* Baked light on each corner survives independently under colored point and
+ * directional lights. The third vertex lies outside both lights' radius. */
+static void test_arch_vertex_colors(void)
+{
+    rdVector3 positions[] = {{0, 0, 0}, {0, 0, 0}, {0, 0, -4}};
+    rdVector3 normals[] = {{0, 0, 1}, {0, 0, -1}, {0, 0, 1}};
+    rdVector3 lamps[] = {{0, 0, 1}, {0, 0, 1}};
+    rdLight red = {.type = 2, .intensity = .5f, .minRadius = 2, .rgb = {1, 0, 0}};
+    rdLight blue = {.type = 3, .intensity = .6f, .minRadius = 2, .rgb = {0, 0, 1},
+                    .cosAngleY = .5f, .cosAngleX = .9f};
+    rdLight* sources[] = {&red, &blue};
+    flex_t r[] = {.1f, .4f, .8f}, g[] = {.2f, .3f, .6f}, b[] = {.3f, .1f, .2f};
+    flex_t outR[3], outG[3], outB[3];
+    int savedCompat = Main_bMotsCompat;
+#ifdef JKM_LIGHTING
+    rdVector3 dirs[] = {{0, 0, 0}, {0, 0, -1}}; /* spot faces away from the panel */
+#endif
+    for (int mots = 0; mots <= 1; mots++) {
+        Main_bMotsCompat = mots;
+        rdLight_CalcVertexIntensitiesRGBFromBase(sources, lamps,
+#ifdef JKM_LIGHTING
+            dirs,
+#endif
+            2, normals, positions, r, g, b, outR, outG, outB, 3, .1f);
+        CHECK(fabsf(outR[0] - .5f) < 1e-6f && outG[0] == g[0]);
+#ifdef JKM_LIGHTING
+        CHECK(fabsf(outB[0] - (mots ? .3f : .8f)) < 1e-6f);
+#else
+        CHECK(fabsf(outB[0] - .8f) < 1e-6f);
+#endif
+        for (int i = 1; i < 3; ++i)
+            CHECK(outR[i] == r[i] && outG[i] == g[i] && outB[i] == b[i]);
+    }
+    Main_bMotsCompat = savedCompat;
+}
+
 int main(void)
 {
     test_cog_stack_and_parser_and_vectorcross();
     test_rdmodel3_material_bounds();
+    test_arch_vertex_colors();
     test_rdmaterial_mip_chains_and_truncated_eof();
     test_world_model_and_sound_overflow_pages();
     test_inventory_backpack_team_and_dss();

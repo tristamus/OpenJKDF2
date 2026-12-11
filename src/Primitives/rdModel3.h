@@ -210,6 +210,9 @@ MATH_FUNC int rdModel3_GetMeshMatrix(rdThing *pThing, rdMatrix34 *orient, uint32
 MATH_FUNC int rdModel3_ReplaceMesh(rdModel3 *pModel, int geosetNum, int meshNum, rdMesh *pSrcMesh);
 MATH_FUNC int rdModel3_Draw(rdThing *pThing, rdMatrix34 *pPlacement);
 MATH_FUNC void rdModel3_DrawHNode(rdHierarchyNode *pNode);
+#ifdef JKM_LIGHTING
+extern const rdThing* rdModel3_pArchLightThing;
+#endif
 extern int rdModel3_bAllowColoredLights; // Added: colored saber glow
 extern int rdModel3_bSkipMaterials; // Added
 int rdModel3_FitSkeleton(rdModel3* pModel, const rdModel3* pOther); // Added
