@@ -220,6 +220,14 @@ jobs:
       # the room drew them from a host at 240 Hz.
       - name: Test a spinning pickup's angles
         run: sh packaging/wasm/test/spin-test.sh
+      # A JK level that stores red, green and blue light for its walls
+      # (MotS-style four-channel surface rows), in C with the tree's own
+      # sithRender_LevelStoresSurfaceRGB and sithRender_WorldDrawsStoredRGB cut
+      # out of sithRender.c: it is drawn from its stored color, as MotS levels
+      # are, and stock JK levels, MotS mode and the software renderer are
+      # drawn as before.
+      - name: Test a JK level's own colored surface light
+        run: sh packaging/wasm/test/surface-rgb-test.sh
       # A host's map upload to a player joining mid-match, over a modelled
       # upload with queues the page can't see, through the lobby, over the
       # map channel and on the Imperial Network Protocol: the map comes, sent

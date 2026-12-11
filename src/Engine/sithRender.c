@@ -72,6 +72,11 @@ static int sithRender_bColoredWorld = 0;
 static flex_t* sithRender_aVertDynamicRGB = NULL; // red, green and blue blocks of numVertices each
 static int sithRender_numVertDynamicRGB = 0;
 
+// Added: a JK level's own colored surface light. Set at sithRender_Open when a JK-mode level
+// stores red, green and blue light for its surface corners (MotS-style four-channel rows),
+// so its walls are drawn in that color, as its ARCHLIGHTING already is.
+static int sithRender_bLevelSurfaceRGB = 0;
+
 // Added: colored saber glow. How far a lit saber's light goes from white toward the blade's color.
 #define SITHRENDER_SABER_TINT (0.6)
 
@@ -118,6 +123,33 @@ static int sithRender_EnsureDynamicRGB(int numVertices)
     sithRender_numVertDynamicRGB = numVertices;
     return 1;
 }
+
+#ifdef JKM_LIGHTING
+// Added: whether a JK-mode world stores red, green and blue light for its surface corners
+// (MotS-style four-channel rows, which sithSurface marks SITH_SURFACE_1000000). Stock JK
+// levels store one value per corner. MotS draws its stored color through render flag 0x80.
+static int sithRender_LevelStoresSurfaceRGB(const SithWorld* pWorld)
+{
+    if (Main_bMotsCompat || !pWorld || !pWorld->surfaces)
+        return 0;
+
+    for (int32_t i = 0; i < pWorld->numSurfaces; i++)
+    {
+        if (pWorld->surfaces[i].flags & SITH_SURFACE_1000000)
+            return 1;
+    }
+    return 0;
+}
+
+// Added: whether accelerated world surfaces are drawn from their stored red, green and blue light:
+// always for MotS (render flag 0x80), and for a JK-mode level that stores its own colored
+// surface light. Otherwise walls use their one stored value, and a colored saber light in
+// view lends them per-channel light only for that frame (colored saber glow).
+static int sithRender_WorldDrawsStoredRGB()
+{
+    return LIKELY(rdroid_curAcceleration) && ((sithRender_renderflags & 0x80) || sithRender_bLevelSurfaceRGB);
+}
+#endif
 
 void sithRender_RenderDebugLight(flex_t intensity, rdVector3* pos)
 {
@@ -285,6 +317,11 @@ int sithRender_Open()
     sithRender_008d4094 = 0;
     sithRender_008d4098 = 0.0;
     sithRender_008d409c = 0.0;
+
+    // Added: a JK level's own colored surface light. MotS levels already draw their walls in
+    // color through render flag 0x80; a JK-mode level that ships four-channel surface rows
+    // is drawn the same way. Stock JK levels store one value per corner and are unaffected.
+    sithRender_bLevelSurfaceRGB = sithRender_LevelStoresSurfaceRGB(sithWorld_g_pCurrentWorld);
 #endif
     
 #ifdef QOL_IMPROVEMENTS
@@ -381,6 +418,7 @@ void sithRender_Close()
     sithRender_numVertDynamicRGB = 0;
 #ifdef JKM_LIGHTING
     sithRender_FreeArchLightingBuffers();
+    sithRender_bLevelSurfaceRGB = 0; // Added: a JK level's own colored surface light
 #endif
 }
 
@@ -2014,13 +2052,13 @@ void sithRender_RenderSectors()
     sithRender_renderflags &= ~0x8; // Drops render time by 2/3 by rendering by n-gons instead of tris
 #endif
 
-    // Added: colored saber glow. Jedi Knight's walls go through MotS's per-channel
-    // path while a colored saber light is in view. Its walls keep equal red, green and
-    // blue copies of their light (sithSurface), so they look the same otherwise.
+    // JK can draw colored walls from the level or a saber. Its models still
+    // choose their own lighting mode. With flag 0x80 the whole pass uses RGB.
 #ifdef JKM_LIGHTING
-    int bGlowWorldRGB = LIKELY(rdroid_curAcceleration) && !(sithRender_renderflags & 0x80) && sithRender_bColoredWorld;
+    int bJKSurfaceRGB = LIKELY(rdroid_curAcceleration) && !(sithRender_renderflags & 0x80)
+        && (sithRender_bLevelSurfaceRGB || sithRender_bColoredWorld);
 #else
-    int bGlowWorldRGB = 0;
+    int bJKSurfaceRGB = 0;
 #endif
 
     if (LIKELY(rdroid_curAcceleration))
@@ -2029,7 +2067,7 @@ void sithRender_RenderSectors()
         if (sithRender_renderflags & 0x80) {
             rdSetVertexColorMode(1);
         }
-        else if (bGlowWorldRGB) { // Added
+        else if (bJKSurfaceRGB) { // Added
             rdSetVertexColorMode(1);
         }
         else {
@@ -2722,7 +2760,7 @@ LABEL_150:
 
         // Added: colored saber glow. Jedi Knight's level-geometry models are lit
         // in mono mode as before (the model path adds the color itself).
-        if (bGlowWorldRGB)
+        if (bJKSurfaceRGB)
             rdSetVertexColorMode(0);
 
         int safeguard = 0;
@@ -2785,7 +2823,7 @@ LABEL_150:
         }
 
         // Added: colored saber glow
-        if (bGlowWorldRGB)
+        if (bJKSurfaceRGB)
             rdSetVertexColorMode(1);
 
         ++sithRender_numRenderedSectors;
@@ -2799,7 +2837,7 @@ LABEL_150:
     rdCamera_g_pCurCamera->pClipFrustum = pFullCameraFrustum;
 
     // Added: colored saber glow
-    if (bGlowWorldRGB)
+    if (bJKSurfaceRGB)
         rdSetVertexColorMode(0);
 }
 
@@ -3544,7 +3582,7 @@ void sithRender_RenderAlphaAdjoins()
     // Andrei Kiralv/Darkahn and Coda Lilitari.
     int bAlphaRGB = 0;
 #ifdef JKM_LIGHTING
-    bAlphaRGB = LIKELY(rdroid_curAcceleration) && (sithRender_renderflags & 0x80);
+    bAlphaRGB = sithRender_WorldDrawsStoredRGB(); // Altered: also a JK level's own colored surface light
     rdSetVertexColorMode(bAlphaRGB);
 #endif
 
