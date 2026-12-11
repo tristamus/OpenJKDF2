@@ -89,6 +89,7 @@ int32_t Main_bEnhancedCogVerbs = 0;
 
 #define FAST_MISSION_TEXT_DEFAULT (0)
 
+stdControlAxisValue_t Window_lastXRel, Window_lastYRel;
 int Window_isHiDpi = 0;
 int Window_isFullscreen = 0;
 int Window_isHiDpi_tmp = 0;
@@ -492,6 +493,18 @@ static int32_t keyboardCaptureDriver(jkGuiMenu *menu)
     jkPlayer_enableProjectileGlow = 0;
     // Click OK to save profile and exit menu.
     return jkGuiRend_InvokeClicked(&menu->paElements[15], menu, 0, 0, 0);
+}
+
+static void test_flush_fractional_mouse_motion(void)
+{
+    Window_lastXRel = 0.25;
+    Window_lastYRel = -0.5;
+    stdControl_aAxisStates[AXIS_MOUSE_X] = -0.125;
+    stdControl_aAxisStates[AXIS_MOUSE_Y] = 0.75;
+    stdControl_Flush();
+    CHECK(Window_lastXRel == 0 && Window_lastYRel == 0, "flush clears queued fractional mouse motion");
+    CHECK(stdControl_aAxisStates[AXIS_MOUSE_X] == 0 && stdControl_aAxisStates[AXIS_MOUSE_Y] == 0,
+          "flush clears sampled mouse motion");
 }
 
 static void test_keyboard_delete_and_joystick_tables(void)
@@ -994,6 +1007,7 @@ int main(void)
     jkGuiPlayer_Startup();
     jkGuiControlSaveLoad_Startup();
 
+    test_flush_fractional_mouse_motion();
     test_keyboard_delete_and_joystick_tables();
     test_restart_path_and_confirm_quit_guard();
     test_player_picker_registry_and_destruction();
