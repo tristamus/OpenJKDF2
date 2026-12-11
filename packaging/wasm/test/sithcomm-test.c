@@ -162,6 +162,7 @@ static void sithDSSThing_UpdateState(SithThing* pThing, int sendto, int mpFlags)
     if (overwriteDuringJoin)
         memset(&sithComm_netMsgTmp, 0, sizeof(sithComm_netMsgTmp));
 }
+static void sithDSSThing_ForgetRemovedGuidsForSlot(int playerNum) { (void)playerNum; }
 static void stdString_CharToWchar(char16_t* pOut, const char* pIn, int n)
 {
     int i = 0;

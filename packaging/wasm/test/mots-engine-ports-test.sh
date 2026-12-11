@@ -162,6 +162,7 @@ jk_team_tables = extract_between(
         extract_func(sith_inv, "int sithInventory_KeybindInit("),
         extract_func(sith_tpl, "SithThing* sithTemplate_GetTemplateByIndex("),
         "#ifdef PLATFORM_WSRELAY\n" + extract_func(sith_dssthing, "static int sithDSSThing_DuelOwner(") + "\n#endif",
+        extract_func(sith_dssthing, "static int sithDSSThing_RemovedGuidOp("),
         extract_func(sith_dssthing, "void sithDSSThing_UpdateState("),
         extract_func(sith_dssthing, "int sithDSSThing_ProcessStateUpdate("),
         extract_func(sith_dssthing, "int sithDSSThing_ProcessFullDescription("),

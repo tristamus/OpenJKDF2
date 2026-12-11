@@ -257,6 +257,13 @@ jobs:
       # index that changes hands, and how a receiver acks and drops repeats.
       - name: Test reliable messages
         run: sh packaging/wasm/test/sithcomm-test.sh
+      # Dynamic multiplayer pickups (backpacks and Force-Pulled guns) cut out of
+      # src/: out-of-sector destruction and sync-queue eviction in multi-step
+      # frames, late state-sync resurrection, out-of-order removals before
+      # creation, host/client expiry, bystander copies, takes that reach the host
+      # before the item, and stale take cleanup.
+      - name: Test ghost backpacks and pulled guns
+        run: sh packaging/wasm/test/ghost-items-test.sh
       - name: Test private duel consent, lifecycle and wire validation
         run: sh packaging/wasm/test/duel-state-test.sh
       - name: Test private duel combat isolation and recovery
