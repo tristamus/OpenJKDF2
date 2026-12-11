@@ -202,6 +202,12 @@ jobs:
       # deaths or suicides, and when it's forgotten again.
       - name: Test a level whose script keeps the score
         run: sh packaging/wasm/test/scripted-test.sh
+      # Things made from a mod's static.jkl templates, in C with the tree's own
+      # create and full-description readers cut out of sithDSSThing.c: the
+      # 0x8000 static-world template and COG indices resolve on the receiving
+      # peer instead of being sign-extended and dropped.
+      - name: Test static-world template and COG indices
+        run: sh packaging/wasm/test/static-index-test.sh
       # The milliseconds each fixed physics step counts, in C with the tree's
       # own sithTime_StepMs cut out of sithTime.c and sithUpdate's step loop
       # rebuilt around it, at 30 to 1000 Hz: a 60 s item respawn takes 60 s,
