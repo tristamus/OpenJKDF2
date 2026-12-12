@@ -3977,6 +3977,25 @@
       html.style-2001 #zone .a2-menu .style-pick button { color: var(--a-plnk); border-color: var(--a-plnk); }
       html.style-2001 #zone .a2-menu a.a2-donate { color: var(--a-plnk); border-color: var(--a-plnk); background: none; }
       #zone .a2-only-phone { display: none; }
+      /* The Menu slides open and shut (his pick 2026-12-12, option 1 "Slide down"):
+         it grows under the header and pushes the page down while what's in it
+         fades in, and slides back up a little faster. a2.js sets the height.
+         The three lines turn into an x while it's open. No motion for visitors
+         who ask their system for less. */
+      #zone .a2-menu.a2-sliding { overflow: hidden; transition: height 180ms cubic-bezier(.4, 0, 1, 1); }
+      #zone .a2-menu.a2-sliding.a2-opening { transition: height 240ms cubic-bezier(.2, .8, .2, 1); }
+      #zone .a2-menu > * { transition: opacity 110ms linear, transform 180ms cubic-bezier(.4, 0, 1, 1); }
+      #zone .a2-menu.a2-shut > * { opacity: 0; transform: translateY(-8px); }
+      #zone .a2-menu.a2-opening > * { animation: a2-menu-in 220ms cubic-bezier(.2, .8, .2, 1) 40ms both; }
+      @keyframes a2-menu-in { from { opacity: 0; transform: translateY(-8px); } }
+      #zone .a2-menu-ic path { transform-box: fill-box; transform-origin: center;
+        transition: transform 200ms cubic-bezier(.2, .8, .2, 1), opacity 120ms linear; }
+      #zone .a2-menu-btn[aria-expanded="true"] .a2-menu-ic path:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+      #zone .a2-menu-btn[aria-expanded="true"] .a2-menu-ic path:nth-child(2) { opacity: 0; }
+      #zone .a2-menu-btn[aria-expanded="true"] .a2-menu-ic path:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+      @media (prefers-reduced-motion: reduce) {
+        #zone .a2-menu, #zone .a2-menu > *, #zone .a2-menu-ic path { transition: none !important; animation: none !important; }
+      }
 
       /* Narrower computers: the windows stack sooner. */
       @media (max-width: 1100px) {
@@ -4348,7 +4367,7 @@
           <a class="a2-brand" href="/" data-tab-go="play"><span class="a2-mark">jediknight<span>.zone</span></span><span class="a2-sub">Game Rooms</span></a>
           <span class="a2-fill"></span>
           <span class="a2-online" aria-live="polite"><span class="a2-dot off" aria-hidden="true"></span><span id="a2-online">Connecting&hellip;</span></span>
-          <button class="a2-menu-btn" type="button" id="a2-menu-btn" aria-expanded="false" aria-controls="a2-menu"><svg aria-hidden="true" width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" fill="none"/></svg><span>Menu</span></button>
+          <button class="a2-menu-btn" type="button" id="a2-menu-btn" aria-expanded="false" aria-controls="a2-menu"><svg class="a2-menu-ic" aria-hidden="true" width="18" height="14" viewBox="0 0 18 14" stroke="currentColor" stroke-width="2" fill="none"><path d="M1 1h16"/><path d="M1 7h16"/><path d="M1 13h16"/></svg><span>Menu</span></button>
         </div></header>
         <nav class="a2-menu" id="a2-menu" aria-label="Menu" hidden>
           <ul>
@@ -19053,10 +19072,42 @@
         return null;
       }
 
-      function a2Menu1(open) {
-        a2Menu.hidden = !open;
+      // Opens or shuts the Menu with a short slide (a2.css). instant: no slide,
+      // for when the page jumps somewhere at once. A tap while it slides turns
+      // it round from where it is.
+      var a2MenuEnd = null;
+      var a2Calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      function a2Menu1(open, instant) {
         a2MenuBtn.setAttribute('aria-expanded', String(open));
         a2MenuBtn.lastChild.textContent = open ? 'Close' : 'Menu';
+        var m = a2Menu;
+        if (!a2MenuEnd && m.hidden === !open) return;
+        var from = m.hidden ? 0 : m.clientHeight;
+        if (a2MenuEnd) a2MenuEnd();
+        if (instant || (a2Calm && a2Calm.matches)) { m.hidden = !open; return; }
+        m.hidden = false;
+        var to = open ? m.scrollHeight : 0;
+        if (from === to) { m.hidden = !open; return; }
+        m.classList.add('a2-sliding');
+        m.classList.toggle('a2-opening', open);
+        m.style.height = from + 'px';
+        void m.offsetHeight;
+        m.style.height = to + 'px';
+        m.classList.toggle('a2-shut', !open);
+        var timer;
+        function onEnd(ev) { if (ev.target === m && ev.propertyName === 'height') end(); }
+        function end() {
+          if (a2MenuEnd !== end) return;
+          a2MenuEnd = null;
+          clearTimeout(timer);
+          m.removeEventListener('transitionend', onEnd);
+          m.classList.remove('a2-sliding', 'a2-opening', 'a2-shut');
+          m.style.height = '';
+          m.hidden = !open;
+        }
+        a2MenuEnd = end;
+        m.addEventListener('transitionend', onEnd);
+        timer = setTimeout(end, open ? 320 : 260);
       }
 
       // Shows a tab. push: a new address in the history (a click), else the
@@ -19073,9 +19124,9 @@
         document.title = A2_TITLES[tab];
         if (push && a2.web && a2TabOf(location.pathname) !== tab)
           history.pushState({ a2: tab }, '', A2_TABS[tab] + location.search);
-        a2Menu1(false);
         if (tab === 'watch') a2RenderWatch();
         var target = at && document.getElementById(at);
+        a2Menu1(false, !!target);
         if (target) target.scrollIntoView({ block: 'start' });
         else a2Zone.scrollTop = 0;
       }
