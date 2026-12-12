@@ -109,6 +109,7 @@ extern flex_t sithControl_turnSecs;
 // physics step, which the next step applies; 0 once it has been, or when this
 // frame's input didn't turn the player.
 flex_t sithControl_GetPendingTurn(void);
+void sithControl_ClearPendingTurn(void);
 // Added: the turn keys' yaw in one physics step for pPlayer (render
 // interpolation draws the view that far back between steps); 0 when its yaw
 // rate isn't the one the controls wrote this frame.

@@ -880,9 +880,10 @@ static int Window_bWasmSentEsc = 0;
 // the next movement: the same jump exactly the other way (headless Chromium does,
 // after a scripted move). Kept on its own, that trip back turned the view as far as
 // the jump would have. So when the lock's first movement was a jump left out, and the
-// next movement within 500 ms undoes it exactly (to 2 pixels on each axis, for
-// rounding), that is left out too, and the two cancel. A hand's movement doesn't
-// undo a jump that exactly, and only that one movement is checked.
+// next movement within 500 ms undoes it (to 2 pixels on each axis, for
+// rounding), leave that out too. Pass through any intervening fractions
+// immediately, but only keep checking until the hand has moved one pixel
+// in total. Count both axes and both directions so jitter can't cancel.
 #define WINDOW_WASM_LOCK_SETTLE_MS (100)
 #define WINDOW_WASM_LOCK_BACK_MS (500)
 #define WINDOW_WASM_LOCK_JUMP_FRACTION (0.2)
@@ -890,6 +891,7 @@ static int Window_bWasmMoveLocked = 0; // the lock's first movement has come
 static Uint64 Window_wasmLockedAtMs = 0; // when the lock was seen to be taken, 0 while there's none
 static double Window_wasmLockJumpXRel = 0; // the jump just left out, while its trip back may come
 static double Window_wasmLockJumpYRel = 0;
+static double Window_wasmLockTravel = 0; // movement since the suppressed jump
 static Uint64 Window_wasmLockJumpMs = 0; // when it came, 0 when there's none
 
 // Whether a movement on one axis undoes a jump's movement on it.
@@ -928,12 +930,16 @@ static int Window_WasmIsLockJump(double xrel, double yrel, Uint64 timestampNs)
          || fabs(yrel) >= (int)(Window_screenYSize * WINDOW_WASM_LOCK_JUMP_FRACTION);
     if (Window_wasmLockJumpMs && (xrel || yrel))
     {
-        int bBack = ms >= Window_wasmLockJumpMs && ms - Window_wasmLockJumpMs < WINDOW_WASM_LOCK_BACK_MS
-                    && Window_WasmUndoesJump(xrel, Window_wasmLockJumpXRel)
-                    && Window_WasmUndoesJump(yrel, Window_wasmLockJumpYRel);
-        Window_wasmLockJumpMs = 0;
-        if (bBack)
+        int recent = ms >= Window_wasmLockJumpMs && ms - Window_wasmLockJumpMs < WINDOW_WASM_LOCK_BACK_MS;
+        if (recent && Window_WasmUndoesJump(xrel, Window_wasmLockJumpXRel)
+                   && Window_WasmUndoesJump(yrel, Window_wasmLockJumpYRel))
+        {
+            Window_wasmLockJumpMs = 0;
             return 2;
+        }
+        Window_wasmLockTravel += fabs(xrel) + fabs(yrel);
+        if (!recent || Window_wasmLockTravel >= 1.0)
+            Window_wasmLockJumpMs = 0;
     }
     if (!bFirst && ms >= Window_wasmLockedAtMs && ms - Window_wasmLockedAtMs >= WINDOW_WASM_LOCK_SETTLE_MS)
         return 0;
@@ -941,6 +947,7 @@ static int Window_WasmIsLockJump(double xrel, double yrel, Uint64 timestampNs)
     {
         Window_wasmLockJumpXRel = xrel;
         Window_wasmLockJumpYRel = yrel;
+        Window_wasmLockTravel = 0;
         Window_wasmLockJumpMs = ms ? ms : 1;
     }
     return bJump;
@@ -1059,6 +1066,9 @@ EM_JS(int, Window_wasmMouseLockKind, (), {
 
 void Window_WasmResetMouseSpikes(void)
 {
+    // Neither a held event nor a held frame should survive an input flush.
+    Window_wasmLastRelMs = 0;
+    Window_wasmHeldAxes = 0;
     stdMouseSpikes_Reset(&Window_wasmSpikes);
 }
 
@@ -1130,8 +1140,6 @@ static void Window_WasmKeepPointerLock()
     }
     Window_WasmSeeLock(bLocked, SDL_GetTicks()); // Added: the lock's settle time starts when it's taken
     if (!bLocked) {
-        Window_wasmLastRelMs = 0; // Added
-        Window_wasmHeldAxes = 0; // Added
         Window_WasmResetMouseSpikes(); // Added
     }
 
@@ -1156,8 +1164,6 @@ static void Window_WasmPointerLockReleased()
     Window_bWasmHadPointerLock = 0;
     Window_bWasmSentEsc = 0;
     Window_WasmSeeLock(0, 0); // Added
-    Window_wasmLastRelMs = 0; // Added
-    Window_wasmHeldAxes = 0; // Added
     Window_WasmResetMouseSpikes(); // Added
 }
 #endif
@@ -1220,7 +1226,13 @@ static void Window_TranslateMouseToCanvas(int rawX, int rawY, int* pOutX, int* p
 
 void Window_ClearMouseMotion(void)
 {
-#ifndef ARCH_WASM
+#ifdef ARCH_WASM
+    // Keep the lock and its pending cursor return until the browser unlocks.
+    Window_WasmResetMouseSpikes();
+#ifdef QOL_IMPROVEMENTS
+    sithControl_ClearPendingTurn();
+#endif
+#else
     Window_xRelLeftOver = 0;
     Window_yRelLeftOver = 0;
 #endif

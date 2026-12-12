@@ -19,6 +19,7 @@
 #include "General/stdString.h"
 #include "Devices/sithControl.h"
 #include "Platform/stdControl.h"
+#include "Platform/SDL2/stdMouseSpikes.h"
 #include "Platform/wuRegistry.h"
 #include "Gui/jkGUI.h"
 #include "Gui/jkGUIRend.h"
@@ -52,6 +53,8 @@
 #include "fcaseopen.h"
 
 #include <SDL3/SDL_scancode.h>
+#include <SDL3/SDL_stdinc.h>
+#include <math.h>
 #include <assert.h>
 #include <ctype.h>
 #include <stdarg.h>
@@ -90,6 +93,11 @@ int32_t Main_bEnhancedCogVerbs = 0;
 #define FAST_MISSION_TEXT_DEFAULT (0)
 
 stdControlAxisValue_t Window_lastXRel, Window_lastYRel;
+int Window_screenXSize = 800, Window_screenYSize = 600;
+static int lockKind;
+static int Window_wasmIsPointerLocked(void) { return lockKind != 0; }
+static int Window_wasmMouseMayJump(void) { return lockKind == 1; }
+static int Window_wasmMouseLockKind(void) { return lockKind; }
 int Window_isHiDpi = 0;
 int Window_isFullscreen = 0;
 int Window_isHiDpi_tmp = 0;
@@ -493,6 +501,70 @@ static int32_t keyboardCaptureDriver(jkGuiMenu *menu)
     jkPlayer_enableProjectileGlow = 0;
     // Click OK to save profile and exit menu.
     return jkGuiRend_InvokeClicked(&menu->paElements[15], menu, 0, 0, 0);
+}
+
+// One event and one poll per frame. Simulate both plain and raw pointer lock.
+static double mouseFrame(int ms, double x, double y)
+{
+    Uint64 timestamp = (Uint64)ms * 1000000;
+    if (Window_WasmIsLockJump(x, y, timestamp))
+        x = y = 0;
+    else
+        Window_WasmFilterMouseJumps(&x, &y, timestamp);
+    Window_WasmFilterMouseSpikes(&x, &y, ms, 10);
+    return x;
+}
+
+static void test_lock_return(void)
+{
+    for (lockKind = 1; lockKind <= 2; ++lockKind)
+    {
+        Window_WasmSeeLock(0, 0);
+        sithControl_turnCarry = -1.0;
+        sithControl_bTurnedThisUpdate = 1;
+        Window_ClearMouseMotion();
+        CHECK(sithControl_turnCarry == 0 && !sithControl_bTurnedThisUpdate, "discard a pending turn on flush");
+        CHECK(mouseFrame(10, 200, 0) == 0, "suppress first lock jump");
+        CHECK(mouseFrame(110, -0.25, 0) == -0.25, "use the intervening fraction immediately");
+        CHECK(mouseFrame(120, -200, 0) == 0 && mouseFrame(130, -55, 0) == -55,
+              "a flick must not bring the cursor's return back with it");
+        Window_ClearMouseMotion();
+        CHECK(mouseFrame(200, -200, 0) == 0 && mouseFrame(210, -55, 0) == -255,
+              "keep a real flick after the pair was consumed");
+
+        Window_WasmSeeLock(0, 0);
+        Window_ClearMouseMotion();
+        mouseFrame(10, 200, 0);
+        mouseFrame(110, 0.25, -0.25);
+        mouseFrame(120, -0.25, 0.25);
+        CHECK(mouseFrame(130, -200, 0) == 0 && mouseFrame(140, -55, 0) == -255,
+              "one pixel of travel disarms the return check even if it cancels");
+
+        Window_WasmSeeLock(0, 0);
+        Window_ClearMouseMotion();
+        mouseFrame(10, 200, 0);
+        mouseFrame(110, -0.25, 0);
+        CHECK(mouseFrame(120, -175, 0) == 0 && mouseFrame(130, -55, 0) == -230,
+              "leave a similar but different flick alone");
+
+        Window_WasmSeeLock(0, 0);
+        Window_ClearMouseMotion();
+        mouseFrame(10, 200, 0);
+        mouseFrame(500, -0.25, 0);
+        CHECK(mouseFrame(510, -200, 0) == 0 && mouseFrame(520, -55, 0) == -255,
+              "a fraction cannot extend the 500 ms deadline");
+
+        Window_ClearMouseMotion();
+        mouseFrame(600, 200, 0);
+        Window_ClearMouseMotion();
+        CHECK(mouseFrame(610, 55, 0) == 55, "discard a held frame on flush");
+        mouseFrame(620, -200, 0);
+        Window_ClearMouseMotion();
+        CHECK(mouseFrame(630, -55, 0) == -55, "discard a held event on flush");
+    }
+    lockKind = 0;
+    Window_WasmSeeLock(0, 0);
+    Window_ClearMouseMotion();
 }
 
 static void test_flush_fractional_mouse_motion(void)
@@ -1007,6 +1079,7 @@ int main(void)
     jkGuiPlayer_Startup();
     jkGuiControlSaveLoad_Startup();
 
+    test_lock_return();
     test_flush_fractional_mouse_motion();
     test_keyboard_delete_and_joystick_tables();
     test_restart_path_and_confirm_quit_guard();

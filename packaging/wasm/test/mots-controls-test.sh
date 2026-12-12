@@ -67,6 +67,12 @@ cut_range() {
     cut_function 'void stdControl_IgnoreHeldKeys(' "$top/src/Platform/SDL2/stdControl.c"
     cut_range 'void stdControl_ReadControls()' '    // HACK: ehh' "$top/src/Platform/SDL2/stdControl.c"
     echo '}'
+    # Keep the real lock, event and frame filters. Stub only the browser queries.
+    cut_range '#define WINDOW_WASM_LOCK_SETTLE_MS' 'static int Window_wasmSpikeKeptLogged =' "$top/src/Win95/Window.c" > "$out/mouse.inc"
+    sed '/^EM_JS(/,/^});/d' "$out/mouse.inc"
+    cut_function 'void Window_WasmResetMouseSpikes(' "$top/src/Win95/Window.c"
+    cut_function 'void Window_WasmFilterMouseSpikes(' "$top/src/Win95/Window.c"
+    echo 'void sithControl_ClearPendingTurn(void);'
     cut_function 'void Window_ClearMouseMotion(' "$top/src/Win95/Window.c"
     cut_function 'void stdControl_Flush(' "$top/src/Platform/SDL2/stdControl.c"
 
@@ -78,6 +84,7 @@ cut_range() {
     cut_function 'int sithControl_IsOpen(' "$top/src/Devices/sithControl.c"
     cut_function 'int sithControl_Open(' "$top/src/Devices/sithControl.c"
     cut_function 'void sithControl_Close(' "$top/src/Devices/sithControl.c"
+    cut_function 'void sithControl_ClearPendingTurn(' "$top/src/Devices/sithControl.c"
     cut_function 'void sithControl_RegisterAxisFunction(' "$top/src/Devices/sithControl.c"
     cut_function 'void sithControl_Reset(' "$top/src/Devices/sithControl.c"
     cut_function 'void sithControl_RegisterControlFunctions(' "$top/src/Devices/sithControl.c"
@@ -152,6 +159,7 @@ emcc -std=gnu11 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/src/Gui/jkGUIControlS
 emcc -std=gnu11 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/src/Gui/jkGUIPlayer.c" -o "$out/jkGUIPlayer.o"
 emcc -std=gnu11 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/src/Gui/jkGUIMain.c" -o "$out/jkGUIMain.o"
 emcc -std=gnu11 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/src/wprintf.c" -o "$out/wprintf.o"
+emcc -std=gnu11 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/src/Platform/SDL2/stdMouseSpikes.c" -o "$out/stdMouseSpikes.o"
 emcc -std=gnu11 -sUSE_SDL=3 $CXX_FLAGS $COMMON_DEFS $INCLUDES -c "$top/packaging/wasm/test/mots-controls-test.c" -o "$out/mots-controls-test.o"
 
 em++ $CXX_FLAGS -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
@@ -159,7 +167,7 @@ em++ $CXX_FLAGS -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     "$out/stdFileUtil.o" "$out/stdFnames.o" "$out/stdJSON.o" "$out/wuRegistry.o" \
     "$out/fcaseopen.o" "$out/Darray.o" "$out/stdString.o" "$out/stdConffile.o" \
     "$out/stdControlCommon.o" "$out/jkGUIKeyboard.o" "$out/jkGUIControlSaveLoad.o" \
-    "$out/jkGUIPlayer.o" "$out/jkGUIMain.o" "$out/wprintf.o" "$out/mots-controls-test.o" \
+    "$out/jkGUIPlayer.o" "$out/jkGUIMain.o" "$out/wprintf.o" "$out/stdMouseSpikes.o" "$out/mots-controls-test.o" \
     -o "$out/mots-controls-test.js"
 
 node "$out/mots-controls-test.js"
