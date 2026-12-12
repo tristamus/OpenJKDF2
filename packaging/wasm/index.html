@@ -4065,6 +4065,33 @@
       #zone .a2-latest-rows li > a { font: bold 15px Verdana, Geneva, sans-serif; }
       #zone .a2-latest-rows small { display: block; margin-top: 2px; font: 12px Arial, Helvetica, sans-serif;
         color: var(--a-panmut); }
+      #zone .a2-latest-rows.a2-rich li { display: flex; gap: 14px; align-items: center; padding: 9px 0; }
+      #zone .a2-lr-pic { flex: none; display: block; }
+      #zone .a2-lr-pic img { display: block; width: 128px; height: 72px; object-fit: cover; border: 1px solid #000; }
+      #zone .a2-lr-none { width: 128px; height: 72px; border: 1px solid var(--a-line); background: rgba(127, 127, 127, 0.15); }
+      #zone .a2-lr-main { flex: 1; min-width: 0; }
+      #zone .a2-lr-t { font: bold 15px Verdana, Geneva, sans-serif; overflow-wrap: anywhere; }
+      #zone .a2-lr-t .a2-chip { text-transform: uppercase; vertical-align: 1px; }
+      #zone .a2-lr-score { margin: 3px 0 2px; font: 14px Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
+      #zone .a2-lr-facts { font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-lr-facts .fact, #zone .a2-lr-score .fact, #zone .a2-lr-score b { white-space: nowrap; }
+      #zone .a2-lr-when { flex: none; text-align: right; font: 12px/1.6 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      @media (max-width: 700px) {
+        #zone .a2-latest-rows.a2-rich li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px;
+          align-items: start; }
+        #zone .a2-lr-pic { grid-row: 1 / span 2; }
+        #zone .a2-lr-pic img, #zone .a2-lr-none { width: 96px; height: 54px; }
+        #zone .a2-lr-main { display: contents; }
+        #zone .a2-lr-t, #zone .a2-lr-score { grid-column: 2; }
+        #zone .a2-lr-t > a { display: block; }
+        #zone .a2-lr-t .a2-chip { margin: 0 6px 0 0; }
+        #zone .a2-lr-score { margin: 2px 0 0; }
+        #zone .a2-lr-facts, #zone .a2-lr-when { grid-column: 1 / -1; }
+        #zone .a2-lr-facts { margin-top: 4px; }
+        #zone .a2-lr-when { text-align: left; }
+        #zone .a2-lr-when br { display: none; }
+        #zone .a2-lr-when a { margin-left: 8px; }
+      }
       #zone .a2-ctas.a2-nojoin [data-a2-host] { order: -1; }
       #zone .a2-win .shots { margin: 12px 0 0; }
       #zone .a2 .link-button { display: inline; width: auto; padding: 0; font: inherit; text-align: left; }
@@ -19443,6 +19470,93 @@
         }
       }
 
+      // ---- The Leaderboard's latest matches, richer (Antonio's 03:58Z
+      // "Much better"): the level's picture, its name, custom and mode, the
+      // first players by place with the winner's bold, the game, mods,
+      // length, kills (how many by saber) and best streak, when, and its
+      // screenshots. The lobby's /ladder/recent has them as pic, top, kills,
+      // saber, streak and shots; an older lobby leaves the base rows.
+      function a2Extras(r) {
+        function str(v, max) { return typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f]/g, '').substring(0, max) : ''; }
+        function num(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e7) : 0; }
+        function whole(v) { return typeof v === 'number' && isFinite(v) ? Math.max(-1e7, Math.min(1e7, Math.round(v))) : null; }
+        if (!Array.isArray(r.top)) return null;
+        var pic = str(r.pic, 200);
+        return {
+          pic: /^\/(?:rooms|levels\/s)\/[A-Za-z0-9_.\-]+\.(?:webp|jpg|png)$/.test(pic) ? pic : '',
+          top: r.top.slice(0, 3).filter(function(p) { return p && typeof p === 'object'; }).map(function(p) {
+            return { name: str(p.name, 32), score: whole(p.score) };
+          }),
+          kills: num(r.kills), saber: num(r.saber), shots: num(r.shots),
+          streak: r.streak && typeof r.streak === 'object' && num(r.streak.n) >= 2 ?
+            { name: str(r.streak.name, 32), n: num(r.streak.n) } : null
+        };
+      }
+      function a2RichRow(m, now) {
+        var x = m.a2, li = el('li', 'a2-lr');
+        if (x.pic) {
+          var pa = el('a', 'a2-lr-pic');
+          pa.href = '/match/' + m.id;
+          pa.tabIndex = -1;
+          pa.setAttribute('aria-hidden', 'true');
+          var img = el('img');
+          img.src = x.pic;
+          img.alt = '';
+          img.width = 128;
+          img.height = 72;
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          pa.append(img);
+          li.append(pa);
+        } else {
+          var none = el('span', 'a2-lr-pic a2-lr-none');
+          none.setAttribute('aria-hidden', 'true');
+          li.append(none);
+        }
+        var main = el('div', 'a2-lr-main');
+        var t = el('div', 'a2-lr-t');
+        var a = el('a', null, m.title);
+        a.href = '/match/' + m.id;
+        t.append(a);
+        if (m.custom) t.append(el('span', 'a2-chip', 'Custom'));
+        t.append(el('span', 'a2-chip', m.teams ? 'Team play' : 'Free-for-all'));
+        main.append(t);
+        var score = el('div', 'a2-lr-score');
+        var won = matchWinner(m);
+        if (m.teams && won) score.append(el('b', null, won + ' won' + (m.score === null ? '' : ' with ' + m.score)));
+        x.top.forEach(function(p, i) {
+          if (score.childNodes.length) score.append(' · ');
+          var line = (p.name || 'A player') + (p.score === null ? '' : ' ' + p.score);
+          score.append(!m.teams && i === 0 && m.name !== null ? el('b', null, line) : el('span', 'fact', line));
+        });
+        if (m.players > x.top.length) score.append(' · ', el('span', 'fact', plural(m.players - x.top.length, 'more', 'more')));
+        main.append(score);
+        var facts = [GAME_NAMES[m.game], m.mod || (m.pack ? 'Remastered pack' : 'no mods'), matchLength(m.secs),
+                     plural(x.kills, 'kill', 'kills') + (x.kills && x.saber ? ', ' + Math.round(100 * x.saber / x.kills) + '% by saber' : '')];
+        if (x.streak) facts.push('best streak ' + (x.streak.name || 'a player') + ', ' + x.streak.n);
+        var f = el('div', 'a2-lr-facts');
+        facts.forEach(function(fact, i) { f.append(el('span', 'fact', fact)); if (i < facts.length - 1) f.append(' · '); });
+        main.append(f);
+        var when = el('div', 'a2-lr-when');
+        when.append(matchTime(m, now));
+        if (x.shots) {
+          var sa = el('a', null, plural(x.shots, 'screenshot', 'screenshots'));
+          sa.href = '/match/' + m.id + '#screenshots';
+          when.append(el('br'), sa);
+        }
+        li.append(main, when);
+        return li;
+      }
+      function a2RenderRichLatest() {
+        var latest = document.getElementById('latest-list');
+        if (!latest || !matchesLive.recent) return;
+        var now = Date.now();
+        var list = matchList(matchesLive.recent, 'all', MATCH_ROWS);
+        if (!list.length || !list.every(function(m) { return m.a2; })) return;
+        latest.classList.add('a2-rich');
+        latest.replaceChildren.apply(latest, list.map(function(m) { return a2RichRow(m, now); }));
+      }
+
       // ---- The latest matches, both games: Play's window.
       function a2LatestItems(n) {
         var now = Date.now();
@@ -19482,6 +19596,7 @@
       var a2BaseMatches = renderMatches;
       renderMatches = function() {
         a2BaseMatches();
+        a2RenderRichLatest();
         a2RenderLatest();
         if (!a2Games().length) a2RenderLive();
         if (a2.tab === 'watch' && !a2Games().length) a2RenderWatch();
@@ -19509,6 +19624,13 @@
           if (out && a && Array.isArray(a.hours) && a.hours.length === 24 &&
               a.hours.every(function(v) { return typeof v === 'number' && isFinite(v) && v >= 0; }))
             matchesLive.hours = a.hours.map(function(v) { return Math.floor(v); });
+          if (out) Object.keys(out).forEach(function(game) {
+            var raw = Array.isArray(a.games[game]) ? a.games[game] : [];
+            out[game].forEach(function(m) {
+              var r = raw.filter(function(x) { return x && x.id === m.id; })[0];
+              if (r) m.a2 = a2Extras(r);
+            });
+          });
           return out;
         };
       }
@@ -19518,7 +19640,7 @@
         a2RenderLive();
         a2RenderWatch();
         var now = Date.now();
-        document.querySelectorAll('#a2-latest time[data-at]').forEach(function(t) {
+        document.querySelectorAll('#a2-latest time[data-at], #latest-list time[data-at]').forEach(function(t) {
           t.textContent = matchAgo(Number(t.dataset.at), now);
         });
       }, 60000);

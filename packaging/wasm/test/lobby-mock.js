@@ -175,15 +175,24 @@ window.jkLobbyMock = (function() {
     var MATCHES = {
         jk1: [
             { id: 41, title: 'Canyon Oasis', mod: '', pack: 0, custom: 0, players: 4, secs: 754, ago: 3,
-              teams: false, name: 'Kyle_K', team: 0, score: 15 },
+              teams: false, name: 'Kyle_K', team: 0, score: 15, pic: '/rooms/level-jk1-m10.37533e85.webp',
+              top: [{ name: 'Kyle_K', score: 15 }, { name: 'MaraJade', score: 9 }, { name: 'Jerec', score: 4 }],
+              kills: 31, saber: 18, streak: { name: 'Kyle_K', n: 5 }, shots: 2 },
             { id: 40, title: 'Battleground Jedi', mod: 'SBX 3.1', pack: 0, custom: 0, players: 6, secs: 1210, ago: 26,
-              teams: false, name: 'MaraJade', team: 0, score: 22 },
+              teams: false, name: 'MaraJade', team: 0, score: 22, pic: '/rooms/level-jk1-m4.80e1606a.webp',
+              top: [{ name: 'MaraJade', score: 22 }, { name: '', score: 17 }, { name: 'Boc', score: 11 }],
+              kills: 70, saber: 0, streak: { name: 'MaraJade', n: 4 }, shots: 0 },
             { id: 38, title: 'Drazen Isle', mod: 'SBX 3.1', pack: 0, custom: 1, players: 8, secs: 1805, ago: 95,
-              teams: true, name: null, team: 1, score: 40 },
+              teams: true, name: null, team: 1, score: 40, pic: '',
+              top: [{ name: 'Gorc', score: 14 }, { name: 'Sariss', score: 12 }, { name: 'Yun', score: 9 }],
+              kills: 88, saber: 30, streak: null, shots: 1 },
             { id: 37, title: 'Nar Shaddaa Loading Terminal', mod: '', pack: 1, custom: 0, players: 2, secs: 412,
-              ago: 190, teams: false, name: '', team: 0, score: 9 },
+              ago: 190, teams: false, name: '', team: 0, score: 9, pic: '/rooms/level-jk1-m2.94b051aa.webp',
+              top: [{ name: '', score: 9 }, { name: 'Rodian_Ace', score: 3 }], kills: 12, saber: 12, streak: null, shots: 0 },
             { id: 35, title: 'Blades of Death', mod: 'Saber Battle X', pack: 0, custom: 0, players: 3, secs: 660,
-              ago: 60 * 26, teams: false, name: 'Jerec', team: 0, score: 11 },
+              ago: 60 * 26, teams: false, name: 'Jerec', team: 0, score: 11, pic: '/rooms/level-jk1-m5.98ccd3e2.webp',
+              top: [{ name: 'Jerec', score: 11 }, { name: 'Sariss', score: 7 }, { name: 'Maw', score: 2 }],
+              kills: 21, saber: 21, streak: { name: 'Jerec', n: 3 }, shots: 0 },
             { id: 33, title: 'Valley of the Jedi Tower', mod: '', pack: 0, custom: 0, players: 5, secs: 900,
               ago: 60 * 50, teams: false, name: null, team: 0, score: null },
             { id: 31, title: 'Oasis Night (a level with a very long name indeed)', mod: 'JK Enhanced with everything', pack: 0,
@@ -192,9 +201,13 @@ window.jkLobbyMock = (function() {
         ],
         mots: [
             { id: 39, title: 'Asteroid Outpost', mod: '', pack: 0, custom: 0, players: 3, secs: 540, ago: 48,
-              teams: false, name: 'Dash_R', team: 0, score: 8 },
+              teams: false, name: 'Dash_R', team: 0, score: 8, pic: '/rooms/level-mots-k1.a814e624.webp',
+              top: [{ name: 'Dash_R', score: 8 }, { name: 'Vima_D', score: 6 }, { name: 'Rax_J', score: 1 }],
+              kills: 17, saber: 5, streak: { name: 'Dash_R', n: 3 }, shots: 0 },
             { id: 36, title: 'Altyr 5', mod: 'MotS Tweaks', pack: 0, custom: 0, players: 4, secs: 1320, ago: 60 * 7,
-              teams: true, name: null, team: 3, score: 31 }
+              teams: true, name: null, team: 3, score: 31, pic: '/rooms/level-mots-k3.91530493.webp',
+              top: [{ name: 'Talon_K', score: 18 }, { name: 'Corran_H', score: 13 }, { name: 'Dash_R', score: 7 }],
+              kills: 52, saber: 9, streak: { name: 'Talon_K', n: 6 }, shots: 3 }
         ]
     };
     // The standings, as /ladder/recent answers them: each game's leaders
