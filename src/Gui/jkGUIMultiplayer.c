@@ -663,7 +663,6 @@ void jkGuiMultiplayer_sub_4140B0(jkGuiMenu *pMenu)
                     {
                         stdPlatform_Printf("OpenJKDF2: Joining from a link: the game isn't there to join (%d), staying on the join screen.\n", v2);
                         stdComm_WSRelay_TakeStraightImperial(0); // a join of the player's isn't straight
-                        stdComm_WSRelay_StraightJoinedNot();
                     }
                 }
 #endif

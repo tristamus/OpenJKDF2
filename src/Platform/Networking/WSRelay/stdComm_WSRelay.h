@@ -134,12 +134,6 @@ int stdComm_WSRelay_StraightWaiting(uint32_t ms);
 // page's straight Join, which is done with then. bRestart: the engine
 // restarts into the game's mod, and the steps start again after it.
 int stdComm_WSRelay_TakeStraightImperial(int bRestart);
-// Called as the character screen opens after a join: whether the join
-// screen's Ok was the straight path's own (then New Character opens without
-// the "No Valid Characters" notice). Once. StraightJoinedNot: the join
-// screen's Ok didn't join after all.
-int stdComm_WSRelay_TakeStraightJoined();
-void stdComm_WSRelay_StraightJoinedNot();
 
 // Called when the join screen opens: if its first list is late, it gives up
 // with no games, as on the first visit, not with the last visit's.

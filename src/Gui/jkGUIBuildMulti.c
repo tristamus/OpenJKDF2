@@ -29,9 +29,6 @@
 #include "Win95/Window.h"
 #include "Engine/rdKeyframe.h"
 #include "General/stdConffile.h"
-#ifdef PLATFORM_WSRELAY
-#include "Platform/Networking/WSRelay/stdComm_WSRelay.h" // Added: stdComm_WSRelay_TakeStraightJoined
-#endif
 
 #include "jk.h"
 #include "types.h"
@@ -1180,14 +1177,6 @@ int jkGuiBuildMulti_Show2(Darray *pDarray, jkGuiElement *pElement, int minIdk, i
     return v5;
 }
 
-// Added: the site's Join brought the menus here by themselves
-// (stdComm_WSRelay_StraightStep), and the player has no character the game
-// takes: New Character opens without the "No Valid Characters" notice first.
-// Antonio, 2026-12-12: "If a player doesn't have a character that meets the
-// restrictions, they should just be taken to the character menu to create
-// one." Once, for the New Character screen ShowLoad opens by itself.
-static int jkGuiBuildMulti_bQuietNoValid = 0;
-
 // MOTS altered TODO
 int jkGuiBuildMulti_ShowNewCharacter(int rank, int bGameFormatIsJK, int bHasNoValidChars)
 {
@@ -1240,11 +1229,10 @@ int jkGuiBuildMulti_ShowNewCharacter(int rank, int bGameFormatIsJK, int bHasNoVa
     jkGuiBuildMulti_pNewCharacterElements[14].wstr = jkGuiBuildMulti_aWchar_5594C8; // 11
     memset(jkGuiBuildMulti_aWchar_5594C8, 0, 0x20u);
     jkGuiBuildMulti_pNewCharacterElements[14].selectedTextEntry = 16; // 11
-    if ( bHasNoValidChars && !jkGuiBuildMulti_bQuietNoValid )
+    if ( bHasNoValidChars )
     {
         jkGuiDialog_ErrorDialog(jkStrings_GetUniStringWithFallback("GUI_NOVALIDCHARTITLE"), jkStrings_GetUniStringWithFallback("GUI_NOVALIDCHARACTERS"));
     }
-    jkGuiBuildMulti_bQuietNoValid = 0;
     jk_snwprintf(&jkGuiBuildMulti_wTmp[64], 0x40u, jkStrings_GetUniStringWithFallback("GUI_S_MULTIPLAYER_CHARACTERS"), jkPlayer_playerShortName);
     jkGuiBuildMulti_pNewCharacterElements[2].wstr = &jkGuiBuildMulti_wTmp[64]; // 2
 
@@ -1579,10 +1567,6 @@ LABEL_7:
     jk_snwprintf(&jkGuiBuildMulti_wTmp[32], 0x80u, v10, rank, v21);
     jkGuiBuildMulti_menuLoadCharacter_buttons[9].wstr = &jkGuiBuildMulti_wTmp[32];
     v11 = 0;
-#ifdef PLATFORM_WSRELAY
-    // Added: the site's Join came here by itself (jkGuiBuildMulti_bQuietNoValid).
-    int bStraight = stdComm_WSRelay_TakeStraightJoined();
-#endif
     while ( 1 )
     {
         v12 = jkGuiBuildMulti_Show2(&darr, &jkGuiBuildMulti_menuLoadCharacter_buttons[3], minIdk, v9, v11, bGameFormatIsJK != 0); // MOTS altered: last arg
@@ -1599,10 +1583,6 @@ LABEL_7:
         {
             v13 = 1;
             v22 = 100;
-#ifdef PLATFORM_WSRELAY
-            jkGuiBuildMulti_bQuietNoValid = bStraight;
-            bStraight = 0;
-#endif
         }
         switch ( v22 )
         {
