@@ -124,6 +124,13 @@ static int sithControl_IsMouseLook(int axisId, int dxKeyNum)
         && (dxKeyNum == AXIS_MOUSE_X || dxKeyNum == AXIS_MOUSE_Y);
 }
 
+// Flush a step-less frame's pending mouse turn along with the input axes.
+void sithControl_ClearPendingTurn(void)
+{
+    sithControl_turnCarry = 0.0;
+    sithControl_bTurnedThisUpdate = 0;
+}
+
 // The turn speed (degrees a second) that turns the player by `degrees` in this
 // frame. The game turns the player with physics, which runs in fixed steps,
 // and a frame gets a whole number of them, so a turn worked out for the frame's
