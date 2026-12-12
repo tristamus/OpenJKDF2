@@ -3657,9 +3657,15 @@ static int sithRender_InterpPush(SithThing *pThing, sithRender_InterpSaved* pSav
         rdMatrix_Copy34(&drawn, &pThing->orient);
         if (lead != 0.0)
         {
-            rdVector3 yaw = { 0.0, lead, 0.0 };
             rdVector_Zero3(&drawn.scale);
+#if defined(QOL_IMPROVEMENTS) && !defined(EXPERIMENTAL_FIXED_POINT)
+            rdMatrix34 yawStep;
+            rdMatrix_BuildPlayerYaw34(&yawStep, lead);
+            rdMatrix_PreMultiply34(&drawn, &yawStep);
+#else
+            rdVector3 yaw = { 0.0, lead, 0.0 };
             rdMatrix_PreRotate34(&drawn, &yaw);
+#endif
         }
         drawn.scale = posR;
     }

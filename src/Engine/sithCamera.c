@@ -710,8 +710,14 @@ void sithCamera_BuildRenderView(SithCamera *pCamera)
         rdMatrix_Copy34(&turned, &orientR);
         if (lead != 0.0)
         {
+#if defined(QOL_IMPROVEMENTS) && !defined(EXPERIMENTAL_FIXED_POINT)
+            rdMatrix34 yawStep;
+            rdMatrix_BuildPlayerYaw34(&yawStep, lead);
+            rdMatrix_PreMultiply34(&turned, &yawStep);
+#else
             rdVector3 yaw = { 0.0, lead, 0.0 };
             rdMatrix_PreRotate34(&turned, &yaw);
+#endif
         }
         rdMatrix_Copy34(&trueRot, &pFocus->orient);
         rdVector_Zero3(&trueRot.scale);
