@@ -104,6 +104,8 @@ int sithControl_GetLastSelected();
 // Added: how long physics turns the player for in this frame, set by
 // sithUpdate before sithControl_Update (see sithControl_TurnSpeed).
 extern flex_t sithControl_turnSecs;
+// SetThingRotVel takes over rotation from the previous control update.
+void sithControl_ReleaseTurnRate(SithThing* player);
 
 // Added: the turn (degrees of yaw) the mouse asked for in a frame that got no
 // physics step, which the next step applies; 0 once it has been, or when this

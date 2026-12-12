@@ -26,6 +26,7 @@
 #include "General/stdConffile.h"
 #include "stdPlatform.h"
 #include "Devices/sithConsole.h"
+#include "Devices/sithControl.h"
 #include "Main/Main.h"
 #include "jk.h"
 #include "Engine/sithInterp.h"
@@ -2041,6 +2042,9 @@ void sithCogFunctionThing_SetThingRotVel(sithCog *pCog)
     if ( pThing && pThing->moveType == SITH_MT_PHYSICS)
     {
         rdVector_Copy3(&pThing->physicsParams.angularVelocity, &popped_vector3);
+#ifdef QOL_IMPROVEMENTS
+        sithControl_ReleaseTurnRate(pThing);
+#endif
         if (COG_SHOULD_SYNC(pCog))
         {
             sithThing_SyncThing(pThing, SITHTHING_SYNC_POS);

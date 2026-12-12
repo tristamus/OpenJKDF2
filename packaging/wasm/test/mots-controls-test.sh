@@ -80,6 +80,10 @@ cut_range() {
     echo 'static flex_t sithControl_turnCarry = 0.0;'
     echo 'static int sithControl_bTurnedThisUpdate = 0;'
     echo 'static int sithControl_bTurnVetoed = 0;'
+    echo 'static SithThing* sithControl_turnPlayer;'
+    echo 'static int sithControl_ownsYaw;'
+    echo 'static uint32_t sithControl_turnSignature, sithControl_turnIndex;'
+    echo 'static flex_t sithControl_keyYawWritten;'
     cut_function 'static const char *sithControl_aFunctionStrs[' "$top/src/Devices/sithControl.c"
     cut_function 'int sithControl_IsOpen(' "$top/src/Devices/sithControl.c"
     cut_function 'int sithControl_Open(' "$top/src/Devices/sithControl.c"
