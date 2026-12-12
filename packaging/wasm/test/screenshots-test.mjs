@@ -957,8 +957,9 @@ test('Community lists the sites, each opening in a new tab', () => {
         ['https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345', 'The best way to play JK &amp; MotS today'],
         ['https://www.moddb.com/mods/jediknightzone', 'jediknight.zone on ModDB'],
     ]);
-    // And the Level Library's status, on this site.
-    assert.equal([...section.matchAll(/<a /g)].length, links.length + 1, 'no other links');
+    // Nothing else: the Level Library's status page is beta's (live doesn't
+    // run the copier, so live's says nothing was copied).
+    assert.equal([...section.matchAll(/<a /g)].length, links.length, 'no other links');
 });
 
 test('the page tells the sharer which level is being played, lets one tab send at a time, and asks again when it gets the list', async () => {

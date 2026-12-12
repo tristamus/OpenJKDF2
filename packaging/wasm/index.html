@@ -3887,6 +3887,7 @@
         background: rgba(0, 0, 0, 0.3); color: #fff; font: bold 13px Verdana, Geneva, sans-serif; cursor: pointer; }
       #zone .a2-seg button + button { border-left: 0; }
       #zone .a2-seg button[aria-pressed=true], #zone .a2-seg button[aria-selected=true] { background: var(--a-acc); color: #000; }
+      html.style-2001 #zone .a2-win .a2-seg button:not([aria-pressed=true]):not([aria-selected=true]) { background: var(--a-bgd); color: #fff; }
       #zone .a2-side-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
       #zone .a2-check { display: flex; gap: 9px; align-items: flex-start; font: bold 14px Arial, Helvetica, sans-serif;
         cursor: pointer; }
@@ -3955,7 +3956,8 @@
       #zone .a2-page-note { margin: 0; font: 13px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
 
       /* Footer: the links, Donate, the look. */
-      #zone .a2-foot { background: var(--a-bgd); border-top: 1px solid #000; padding: 14px 20px; font: 12px Arial, Helvetica, sans-serif;
+      #zone .a2-foot { background: var(--a-bgd); border-top: 1px solid #000;
+        padding: 14px max(24px, calc((100% - 1280px) / 2 + 24px)); font: 12px Arial, Helvetica, sans-serif;
         color: var(--a-mut); display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: center; }
       #zone .a2-foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
       #zone .a2-foot-links a { color: var(--a-mut); }
@@ -4005,6 +4007,12 @@
       /* Narrower computers: the windows stack sooner. */
       @media (max-width: 1100px) {
         #zone .a2-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #zone .a2-row3 > section:last-child { grid-column: 1 / -1; }
+        #zone .a2-row3 > section:last-child .a2-find { flex-direction: row; flex-wrap: wrap; gap: 10px 28px; }
+        #zone .a2-row3 > section:last-child .a2-find > li { flex: 1 1 220px; }
+        /* The hero's text runs wider here, over brighter parts of the picture. */
+        #zone .a2-hero-shade { background: linear-gradient(90deg, var(--a-bgd) 0, var(--a-bgd) 42%, rgba(0, 0, 0, 0.74) 72%,
+          rgba(0, 0, 0, 0.5) 100%); }
         #zone .a2-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         #zone .a2-help-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         #zone .a2-help-grid > .a2-toc { display: none; }
@@ -4027,6 +4035,7 @@
         #zone .a2-tabs a { flex: 1 1 auto; padding: 10px 0; text-align: center; white-space: nowrap; border-left: 0; }
         #zone .a2-tabs a:last-child { border-right: 0; }
         #zone .a2-tabs a[data-tab=watch] { display: none; }
+        #zone .a2-tabs a.a2-also-here { background: var(--a-bgd); color: var(--a-acc); }
         #zone .a2-tabs .a2-desk-label { display: none; }
         #zone .a2-tabs .a2-phone-label { display: inline; }
         #zone .a2 > .gfx-notice { margin: 12px 12px 0; }
@@ -4038,7 +4047,7 @@
         #zone .a2-phone-intro h1 { font-size: 21px; letter-spacing: 0; line-height: 1.2; }
         #zone .a2-phone-intro p { margin: 4px 0 0; font: 13px Arial, Helvetica, sans-serif; color: var(--a-mut); }
         #zone .a2-games img { width: 56px; height: 37px; }
-        #zone .a2-g-acts [data-a2-join-game] { display: none; }
+        #zone [data-a2-join-game] { display: none; }
         #zone .a2-g-acts .a2-btn { padding: 8px 14px; }
         #zone .a2-row3 { padding-top: 14px; padding-bottom: 14px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
         #zone .a2-row3 > :not(.a2-top-win) { display: none; }
@@ -4138,6 +4147,18 @@
       #zone ul.a2-files .link-button { color: var(--a-plnk); text-decoration: underline; }
       #zone .a2-files-why { margin: 8px 0 0; color: var(--a-acc); }
       #zone .a2-check[hidden] { display: none; }
+
+      /* Touch screens: small links and buttons get room to tap (at least 24 px). */
+      @media (pointer: coarse) {
+        #zone .a2-foot-links a, #zone .a2-links a, #zone .a2-win h2 .a2-right a { display: inline-block; padding: 5px 0; margin: -5px 0; }
+        #zone .a2-top-you a { padding: 5px 0; margin: -5px 0; }
+        #zone .a2-qa > summary { padding: 6px 0; }
+        #zone .a2-seg-mini button { min-height: 24px; padding: 0 9px; }
+        #zone .gfx-notice.a2-strip .a2-strip-how { padding: 5px 0; margin: -5px 0; }
+      }
+      /* The game's own controls stay out of reach (and out of Tab) while the page covers the game. */
+      html.zone-open #controls { visibility: hidden; }
+      #zone .a2-phone-play { margin: 12px 0 0; font: 14px/1.45 Arial, Helvetica, sans-serif; }
       /* ---- The Join / Host windows on the A2 page (Antonio's picks,
          2026-12-12). Step 1, Choose your game: the game cards side by side,
          or the one game a room or Join / Host asked for; what the folder
@@ -5023,7 +5044,7 @@
                 <div class="a2-title-right" data-alerts-row hidden><button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Game alerts</button></div></div>
               <div id="a2-watch"><p class="a2-page-note">Connecting to the lobby&hellip;</p></div>
               <p class="a2-page-note">Watching runs the real game in this tab from your copy's files, so the first time
-                you'll pick your game folder, the same step as Join.</p>
+                you'll pick your game folder.</p>
             </div>
           </div>
 
@@ -5216,7 +5237,6 @@
                         mods from these two sites, with their permission, to browse and play inside the game. Join a game
                         with one you don't have and it downloads as you join.</span>
                     </div>
-                    <p style="margin:8px 0 0;font-size:12px"><a href="/levels/status">Library status: what's copied so far</a></p>
                   </div>
                 </section>
                 <section class="a2-win" aria-labelledby="a2-guides-title">
@@ -5267,8 +5287,11 @@
                         <li><span class="a2-n">3</span><div><b class="a2-st">Pick your mods, then Start</b><div class="a2-sub-line">Players who join you get your mods, and you get the host's when you join. To play in a window, untick Play in fullscreen before you start.</div></div></li>
                         <li><span class="a2-n">4</span><div><b class="a2-st">Next time it's quicker</b><div class="a2-sub-line">This browser remembers your game files, mods and character.</div></div></li>
                       </ol>
-                      <p class="a2-btns" style="margin-top:12px"><a class="a2-cta mid" href="/" data-tab-go="play">Join or host a game</a>
+                      <p class="a2-btns a2-only-desk" style="margin-top:12px"><a class="a2-cta mid" href="/" data-tab-go="play">Join or host a game</a>
                         <button class="a2-btn" type="button" data-play-demo>Try the free demo</button></p>
+                      <p class="a2-only-phone a2-phone-play">Playing needs a computer with your copy of the game. On a phone you
+                        can watch the games, chat in the rooms and check the standings.</p>
+                      <p class="a2-only-phone a2-phone-play"><a class="a2-cta mid" href="/" data-tab-go="play">Watch a game</a></p>
                     </div>
                   </section>
                   <section class="a2-win" id="a2-help-mods" aria-labelledby="a2-mods-title">
@@ -19134,6 +19157,8 @@
         document.querySelectorAll('.a2-tabs a[data-tab]').forEach(function(a) {
           if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
           else a.removeAttribute('aria-current');
+          // Phones have no Watch tab: Live (Play) is lit on Watch too.
+          a.classList.toggle('a2-also-here', a.dataset.tab === 'play' && tab === 'watch');
         });
         document.title = A2_TITLES[tab];
         if (push && a2.web && a2TabOf(location.pathname) !== tab)
@@ -19290,7 +19315,30 @@
       function a2Minutes(g) {
         if (!g.live || !g.live.at) return '';
         var min = Math.max(0, Math.floor((lobbyNow() - g.live.at) / 60000));
-        return min < 1 ? 'just started' : min + ' min in';
+        if (min < 1) return 'just started';
+        return (min < 60 ? min + ' min' : Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '')) + ' in';
+      }
+      // A bot, by the match record's rule (ladder.js botName in the lobby):
+      // a name starting with the word "bot", or one of A2_BOT_NAMES.
+      var A2_BOT_NAMES = ['darth_lilitari'];
+      function a2IsBot(name) {
+        var text = String(name || '');
+        if (A2_BOT_NAMES.indexOf(text.trim().toLowerCase()) >= 0) return true;
+        var m = /^[^\p{L}\p{N}]*(bot)(.?)/iu.exec(text);
+        return !!m && (!/\p{L}/u.test(m[2]) || (m[1] === 'Bot' && /\p{Lu}/u.test(m[2])));
+      }
+      // A game's bots (by its players' names) and people.
+      function a2Bots(g) { return Math.min(g.players || 0, (g.names || []).filter(a2IsBot).length); }
+      function a2People(g) { return Math.max(0, (g.players || 0) - a2Bots(g)); }
+      // People online: the lobby's count without the bots in games.
+      function a2Online(s) {
+        return Math.max(0, s.online - a2Games().reduce(function(n, x) { return n + a2Bots(x.g); }, 0));
+      }
+      // A game's tags after its title: Custom level, Free demo, Bots.
+      function a2Tags(t, g) {
+        if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
+        if (isDemoGame(g)) t.append(' ', el('span', 'a2-tag', 'Free demo'));
+        if (a2Bots(g)) t.append(' ', el('span', 'a2-tag', a2People(g) ? 'With bots' : 'Bots'));
       }
       function a2Title(g) {
         return (g.imperial && !g.listed ? '' : levelTitle(g)) || String(g.map || '').replace(/\.jkl$/i, '') || g.name ||
@@ -19409,23 +19457,26 @@
       function a2RenderLive() {
         var s = lobbyLive.status, now = Date.now();
         var games = a2Games();
-        var playing = { jk1: 0, mots: 0 }, n = { jk1: 0, mots: 0 }, demo = 0;
+        // People only: a game's bots are counted apart.
+        var playing = { jk1: 0, mots: 0 }, n = { jk1: 0, mots: 0 }, demo = 0, bots = 0;
         games.forEach(function(x) {
-          if (isDemoGame(x.g)) demo += x.g.players;
-          else playing[x.g.game] += x.g.players;
+          bots += a2Bots(x.g);
+          if (isDemoGame(x.g)) demo += a2People(x.g);
+          else playing[x.g.game] += a2People(x.g);
           if (!isDemoGame(x.g)) n[x.g.game]++;
         });
         var total = playing.jk1 + playing.mots + demo;
-        var online = s ? plural(s.online, 'online', 'online') + ' · ' + plural(games.length, 'game', 'games') :
+        var people = s ? a2Online(s) : 0;
+        var online = s ? plural(people, 'online', 'online') + ' · ' + plural(games.length, 'game', 'games') :
           lobbyLive.state === 'down' ? 'Lobby not answering' : 'Connecting…';
         document.getElementById('a2-online').textContent = online;
         document.getElementById('a2-phone-online').textContent = s ?
-          s.online + ' online · ' + (games.length ? plural(games.length, 'game', 'games') + ' right now' : 'nobody in a game') : online;
+          people + ' online · ' + (games.length ? plural(games.length, 'game', 'games') + ' right now' : 'nobody in a game') : online;
         document.querySelectorAll('.a2-head .a2-dot, .a2-phone-intro .a2-dot').forEach(function(d) {
           d.classList.toggle('off', !s);
         });
         document.querySelectorAll('[data-a2-online-short]').forEach(function(e) {
-          e.textContent = s ? s.online + ' online' : '';
+          e.textContent = s ? people + ' online' : '';
         });
         document.querySelectorAll('[data-a2-count]').forEach(function(e) {
           var k = e.dataset.a2Count;
@@ -19441,7 +19492,8 @@
         join.disabled = !!s && !pick;
         sub.textContent = !s ? 'The game with the most players' : pick ?
           'Quick join: ' + a2Title(pick.g) + ' · ' + GAME_NAMES[pick.game] + ', ' + plural(pick.g.players, 'player', 'players') :
-          'No open games right now';
+          (games.some(function(x) { return isDemoGame(x.g) && !isFull(x.g) && !x.g.locked; }) ?
+            'Only the free demo game is open' : 'No open games right now');
         document.querySelector('.a2-ctas').classList.toggle('a2-nojoin', !!s && !pick);
         document.getElementById('a2-host-sub').textContent = s && !pick ?
           "We'll post it in the Discord and send Game alerts" : 'Your level, your mods';
@@ -19463,8 +19515,9 @@
 
         // Live now.
         var live = document.getElementById('a2-live');
-        document.getElementById('a2-live-right').textContent = s ? plural(total, 'playing', 'playing') +
-          (games.length ? ' · ' + plural(games.length, 'game', 'games') : '') : '';
+        document.getElementById('a2-live-right').textContent = s ? [total || !bots ? plural(total, 'playing', 'playing') : '',
+          bots ? plural(bots, 'bot', 'bots') : '', games.length ? plural(games.length, 'game', 'games') : '']
+          .filter(Boolean).join(' · ') : '';
         if (!s) {
           live.replaceChildren(el('p', 'a2-mut', lobbyLive.state === 'down' ?
             "The lobby isn't answering right now. The rooms below still open." : 'Connecting to the lobby…'));
@@ -19481,7 +19534,7 @@
             img.src = a2Picture(x);
             var main = el('div', 'a2-g-main');
             var t = el('div', 'a2-g-title', a2Title(g));
-            if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
+            a2Tags(t, g);
             var l2 = el('div', 'a2-g-line');
             l2.append(el('span', 'a2-dot'), [a2Seats(g), a2Minutes(g)].filter(Boolean).join(' · '));
             main.append(t, el('div', 'a2-g-line', a2Facts(g, true)), l2);
@@ -19549,9 +19602,11 @@
         var games = a2Games();
         if (games.length) {
           var watching = games.reduce(function(n, x) { return n + (x.g.watching || 0); }, 0);
-          var playing = games.reduce(function(n, x) { return n + x.g.players; }, 0);
+          var playing = games.reduce(function(n, x) { return n + a2People(x.g); }, 0);
+          var bots = games.reduce(function(n, x) { return n + a2Bots(x.g); }, 0);
           var h = el('h2', 'a2-h2', 'Live now');
-          h.append(el('small', null, [plural(games.length, 'game', 'games'), playing + ' playing', watching + ' watching'].join(' · ')));
+          h.append(el('small', null, [plural(games.length, 'game', 'games'), playing + ' playing',
+                                      bots ? plural(bots, 'bot', 'bots') : '', watching + ' watching'].filter(Boolean).join(' · ')));
           var ul = el('ul', 'a2-cards');
           games.forEach(function(x) {
             var g = x.g, li = el('li', 'a2-win a2-card');
@@ -19571,7 +19626,7 @@
             if (canWatch(g)) pic.append(el('span', 'a2-watching', g.watching ? g.watching + ' watching' : 'nobody watching'));
             var b = el('div', 'a2-card-b');
             var t = el('div', 'a2-g-title', a2Title(g));
-            if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
+            a2Tags(t, g);
             var top = el('div');
             top.append(t, el('div', 'a2-g-line', a2Facts(g, true) + ' · ' + a2Seats(g)));
             b.append(top);
@@ -19746,7 +19801,7 @@
       renderRoomCount = function() {
         a2BaseRoomCount();
         var s = lobbyLive.status, total = document.getElementById('total-players');
-        if (s) total.textContent = plural(s.online, 'player', 'players') + ' online';
+        if (s) total.textContent = plural(a2Online(s), 'player', 'players') + ' online';
         a2RenderLive();
         a2RenderWatch();
       };
