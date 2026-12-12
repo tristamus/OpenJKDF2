@@ -3698,6 +3698,13 @@
         --a-btn: #1f7fb8; --a-btnbr: #8fd0f2; --a-btnink: #fff; --a-live: #17803f; --a-bars: #1f7fb8;
         --a-you: rgba(31, 127, 184, 0.14);
       }
+      /* The scrollbar's room is kept on every tab, also on a short one that
+         doesn't scroll, so moving between tabs (or between This week and All
+         time) never moves the page sideways. Windows with a scrollbar that
+         takes room only; phones and Macs float theirs over the page. The
+         record and site pages keep the same room (A2_STYLE), so the column
+         sits in the same place on every page. */
+      #zone { scrollbar-gutter: stable; }
       #zone .zone-page.a2 { max-width: none; font: 14px/1.4 Arial, Helvetica, sans-serif; }
       #zone .a2-col { max-width: 1280px; margin: 0 auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
 
