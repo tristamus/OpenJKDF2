@@ -124,6 +124,16 @@ int stdComm_WSRelay_ListReady();
 int stdComm_WSRelay_StraightStep(int step);
 // Whether step is the one due, without taking it.
 int stdComm_WSRelay_StraightPending(int step);
+// Added: the page's Join of an Imperial relay game goes the same way, on the
+// Imperial Network Protocol's connection (stdComm_Imperial.c). Whether the
+// steps under way are that one's.
+int stdComm_WSRelay_StraightImperial();
+// Whether the step due became due less than ms ago (the Imperial list's wait).
+int stdComm_WSRelay_StraightWaiting(uint32_t ms);
+// Called as the join screen's Ok joins an Imperial game: whether it was the
+// page's straight Join, which is done with then. bRestart: the engine
+// restarts into the game's mod, and the steps start again after it.
+int stdComm_WSRelay_TakeStraightImperial(int bRestart);
 
 // Called when the join screen opens: if its first list is late, it gives up
 // with no games, as on the first visit, not with the last visit's.

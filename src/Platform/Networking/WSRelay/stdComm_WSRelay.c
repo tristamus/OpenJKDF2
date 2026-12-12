@@ -2798,10 +2798,14 @@ EM_JS(int, wsrelay_js_take_join_room, (), {
 
 // Whether that Join came from a Join game link (the page's #join-<room>, on
 // JK Zone Bot's cards in Discord): Module.jkJoinStraight is the same room.
-// Called before wsrelay_js_take_join_room, which drops the room.
+// Called before wsrelay_js_take_join_room, which drops the room. 2: the
+// page's Join of an Imperial relay game ('imperial'), whose game
+// stdComm_Imperial_Startup took (Module.jkJoinImperial).
 EM_JS(int, wsrelay_js_take_join_straight, (), {
-    var straight = Number(Module['jkJoinStraight']);
+    var want = Module['jkJoinStraight'];
     delete Module['jkJoinStraight'];
+    if (want === 'imperial') return 2;
+    var straight = Number(want);
     return straight > 0 && straight === Number(Module['jkJoinRoom']) ? 1 : 0;
 });
 
@@ -3111,6 +3115,15 @@ static int wsrelay_pendingRoom = -1;
 // and the link's room for that (wsrelay_straightRoom).
 static int wsrelay_straightStep = 0;
 static int wsrelay_straightRoom = -1;
+// Added: the same for the page's Join of an Imperial relay game (Antonio,
+// 2026-12-12: "When I click Join on the website from anywhere I can join a
+// game, I expect to be taken all the way to the character select menu"):
+// the Imperial Network Protocol's connection, and its game once it's listed
+// (stdComm_Imperial_EnumSessions selects it). Lasts through a restart into
+// the game's mod too (stdComm_WSRelay_TakeStraightImperial).
+static int wsrelay_bStraightImperial = 0;
+// When the step due now became due, for the Imperial list's wait.
+static uint32_t wsrelay_msecStraightStep = 0;
 
 // The relay's latest game list, and the rooms behind the entries the join
 // screen is showing right now (jkGuiMultiplayer_aEntries).
@@ -3773,10 +3786,22 @@ void stdComm_WSRelay_Startup()
     if (room > 0)
     {
         wsrelay_pendingRoom = room;
-        wsrelay_straightStep = straight ? STDCOMM_WSRELAY_STRAIGHT_MAIN : 0;
-        wsrelay_straightRoom = straight ? room : -1;
-        if (straight)
+        wsrelay_straightStep = straight == 1 ? STDCOMM_WSRELAY_STRAIGHT_MAIN : 0;
+        wsrelay_straightRoom = straight == 1 ? room : -1;
+        wsrelay_bStraightImperial = 0;
+        wsrelay_msecStraightStep = stdPlatform_GetTimeMsec();
+        if (straight == 1)
             stdPlatform_Printf("OpenJKDF2: Joining room %d from a link, straight to its character screen.\n", room);
+    }
+    // Added: the page's Join of an Imperial relay game: its game is the one
+    // stdComm_Imperial_Startup took, on the connection it added.
+    else if (straight == 2 && stdComm_Imperial_WantsJoin())
+    {
+        wsrelay_straightStep = STDCOMM_WSRELAY_STRAIGHT_MAIN;
+        wsrelay_straightRoom = -1;
+        wsrelay_bStraightImperial = 1;
+        wsrelay_msecStraightStep = stdPlatform_GetTimeMsec();
+        stdPlatform_Printf("OpenJKDF2: Joining an Imperial relay game from the site, straight to its character screen.\n");
     }
 
     // Added: watching a match in the game (Main_StartupViewer): no part in
@@ -3806,12 +3831,42 @@ int stdComm_WSRelay_StraightStep(int step)
     if (wsrelay_straightStep && wsrelay_straightStep == step)
     {
         wsrelay_straightStep = step < STDCOMM_WSRELAY_STRAIGHT_LIST ? step + 1 : 0;
+        wsrelay_msecStraightStep = stdPlatform_GetTimeMsec();
         return 1;
     }
     if (wsrelay_straightStep)
         stdPlatform_Printf("OpenJKDF2: Joining from a link stopped at step %d (expected %d).\n", step, wsrelay_straightStep);
     wsrelay_straightStep = 0;
+    wsrelay_bStraightImperial = 0;
     return 0;
+}
+
+int stdComm_WSRelay_StraightImperial()
+{
+    return wsrelay_straightStep && wsrelay_bStraightImperial;
+}
+
+int stdComm_WSRelay_StraightWaiting(uint32_t ms)
+{
+    return wsrelay_straightStep && stdPlatform_GetTimeMsec() - wsrelay_msecStraightStep < ms;
+}
+
+int stdComm_WSRelay_TakeStraightImperial(int bRestart)
+{
+    if (bRestart)
+    {
+        // After the restart, the menus go to the character screen again by themselves.
+        wsrelay_straightStep = STDCOMM_WSRELAY_STRAIGHT_MAIN;
+        wsrelay_bStraightImperial = 1;
+        wsrelay_msecStraightStep = stdPlatform_GetTimeMsec();
+        return 1;
+    }
+    // Only straight right after the join screen's own Ok (the last step, just
+    // taken), not on a later join of the player's.
+    int was = wsrelay_bStraightImperial && !wsrelay_straightStep
+              && stdPlatform_GetTimeMsec() - wsrelay_msecStraightStep < 60000;
+    wsrelay_bStraightImperial = 0;
+    return was;
 }
 
 void stdComm_WSRelay_Shutdown()

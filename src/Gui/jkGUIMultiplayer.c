@@ -191,9 +191,12 @@ LABEL_1:
 #ifdef PLATFORM_WSRELAY
                     // Added: joining from a link, the relay's connection (the
                     // first) and Ok without this menu (stdComm_WSRelay_StraightStep).
-                    if ( !stdComm_Imperial_WantsJoin() && stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_CONNECTION) )
+                    // The page's Join of an Imperial relay game: the Imperial
+                    // Network Protocol's, which its game is on.
+                    if ( stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_CONNECTION) )
                     {
-                        jkGuiMultiplayer_aElements2[3].selectedTextEntry = 0;
+                        jkGuiMultiplayer_aElements2[3].selectedTextEntry =
+                            stdComm_WSRelay_StraightImperial() && stdComm_Imperial_WantsJoin() ? STDCOMM_IMPERIAL_CONNECTION : 0;
                         v3 = 1;
                     }
                     else
@@ -643,13 +646,24 @@ void jkGuiMultiplayer_sub_4140B0(jkGuiMenu *pMenu)
                 // screen. Not when it isn't listed any more, nor when it has
                 // no Ok (closed or full), nor with a password to type: the
                 // player is on the join screen then, as after pressing Join.
-                if ( bListIn && stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_LIST) )
+                // The Imperial Network Protocol's list comes in on the ask
+                // every 5 s (stdComm_EnumSessions), not as the lobby's does
+                // (bListIn), and selects the page's game once it's listed
+                // (stdComm_Imperial_EnumSessions), which ends its WantsJoin.
+                // Not listed for 15 s: the join screen is the player's.
+                int bStraightNow = bListIn;
+                if ( stdComm_WSRelay_StraightImperial() && stdComm_WSRelay_StraightPending(STDCOMM_WSRELAY_STRAIGHT_LIST) )
+                    bStraightNow = !stdComm_Imperial_WantsJoin() || !stdComm_WSRelay_StraightWaiting(15000);
+                if ( bStraightNow && stdComm_WSRelay_StraightStep(STDCOMM_WSRELAY_STRAIGHT_LIST) )
                 {
                     if ( v2 >= 0 && jkGuiMultiplayer_aElements3[9].bIsVisible
                          && !(jkGuiMultiplayer_aEntries[v2].sessionFlags & SESSIONFLAG_PASSWORD) )
                         pMenu->lastClicked = 1;
                     else
+                    {
                         stdPlatform_Printf("OpenJKDF2: Joining from a link: the game isn't there to join (%d), staying on the join screen.\n", v2);
+                        stdComm_WSRelay_TakeStraightImperial(0); // a join of the player's isn't straight
+                    }
                 }
 #endif
             }

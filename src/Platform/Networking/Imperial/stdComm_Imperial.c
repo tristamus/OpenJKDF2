@@ -778,6 +778,10 @@ int stdComm_Imperial_Open(int idx, char16_t* pwPassword)
 {
     jkrelay_StopEnumSessions();
     imperial_aJoinError[0] = 0;
+    // Added: whether the page's Join brought the menus here by themselves
+    // (stdComm_WSRelay_StraightImperial): only a restart into the mod, below,
+    // keeps that going.
+    int bStraight = stdComm_WSRelay_TakeStraightImperial(0);
 
     if (idx < 0 || idx >= imperial_numListed)
         return (int)0x80004005; // E_FAIL
@@ -825,6 +829,13 @@ int stdComm_Imperial_Open(int idx, char16_t* pwPassword)
             for (int i = 0; i < 16; i++)
                 snprintf(guid + 2 * i, 3, "%02x", g[i]);
             imperial_js_pending(guid, NULL, 0);
+            // The page's Join: after the restart, the menus go to the
+            // character screen again by themselves, on this connection and game.
+            if (bStraight)
+            {
+                stdComm_WSRelay_TakeStraightImperial(1);
+                stdString_SafeStrCopy(imperial_aJoinGuid, guid, sizeof(imperial_aJoinGuid));
+            }
             stdPlatform_Printf("OpenJKDF2: Restarting with mod path \"%s\" to join the game\n", path);
             jkrelay_Close();
             stdString_SafeStrCopy(openjkdf2_aRestartPath, path, sizeof(openjkdf2_aRestartPath));
