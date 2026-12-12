@@ -18947,7 +18947,7 @@
       var A2_TABS = { play: '/', watch: '/watch', leaderboard: '/leaderboard', 'my-zone': '/my-zone',
                       community: '/community', help: '/help' };
       var A2_TITLES = {
-        play: document.title,
+        play: 'Jedi Knight: Dark Forces II & MotS Multiplayer in Your Browser | jediknight.zone',
         watch: 'Watch Live Jedi Knight Matches | jediknight.zone',
         leaderboard: 'Jedi Knight Multiplayer Leaderboard | jediknight.zone',
         'my-zone': 'My Zone | jediknight.zone',
@@ -19649,7 +19649,7 @@
         var old = A2_HASHES[location.hash.substring(1)];
         if (old) {
           if (old[0] === 'about') {
-            if (a2.web) location.replace('/about');
+            if (a2.web) location.replace('/about' + location.hash);
           } else {
             tab = old[0];
             at = old[1] || null;
