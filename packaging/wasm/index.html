@@ -10679,6 +10679,7 @@
           start.onclick = function() {
             if (removing) return;
             done();
+            if (typeof a2Step === 'function' && !(pickerWant && pickerWant.watch)) a2Step('folder');
             // A saved set says nothing about the folder's mods, and nor does
             // a folder without any.
             var mineNow = options.filter(function(o) { return isFolder(o) && shown(o); });
@@ -12140,6 +12141,7 @@
       // Downloads the demo, in the folder prompt's box, and starts it.
       async function startDemo(want) {
         if (demoDownloading) return;
+        if (typeof a2Step === 'function' && !(want && want.watch)) a2Step('folder');
         pickerWant = want;  // Quit comes back to its room window (jkQuitToLobby)
         pickerTitle.textContent = 'Starting the free demo';
         picker.querySelectorAll('.picker-intro').forEach(function(e) { e.hidden = true; });
@@ -13479,6 +13481,7 @@
           showRoomNote(window.jkLobbyMock.describe(kind, label, quick, want));
           return null;
         }
+        if (typeof a2Step === 'function') a2Step('start');
         // A Join that was closed before picking a folder doesn't carry over.
         if (kind === 'join' && id) Module.jkJoinRoom = Number(id);
         else delete Module.jkJoinRoom;
@@ -19228,6 +19231,37 @@
         openPicker(null);
         pickerIntent = a2HostIn;
       });
+
+      // ---- Five anonymous step counts (Antonio's pick, 2026-12-12; the
+      // Worker's src/steps.js): the page opened (visit), a Join or Host
+      // chosen (start, roomWant), Start pressed with the game's files ready or
+      // the free demo starting (folder), and the game in a room (game); the
+      // lobby counts the players of each match it keeps. Each once per tab
+      // session, nothing about who, and none from automated browsers or the
+      // mock-up.
+      var a2GameWait = 0;
+      function a2Step(step) {
+        try {
+          if (navigator.webdriver || window.jkLobbyMock || !navigator.sendBeacon) return;
+          var key = 'jkdf2mp-step-' + step;
+          if (sessionStorage.getItem(key)) return;
+          sessionStorage.setItem(key, '1');
+          navigator.sendBeacon('/steps?s=' + step);
+        } catch (e) {}
+        // In a room: hosting one, or joined (not watching).
+        if (step === 'folder' && !a2GameWait) {
+          a2GameWait = setInterval(function() {
+            var net = window.Module && Module.jkNet;
+            if (!net || !net.seat || !net.seat.room || Module.jkWatchRoom) return;
+            clearInterval(a2GameWait);
+            a2Step('game');
+          }, 5000);
+        }
+      }
+      document.querySelectorAll('[data-play-demo]').forEach(function(b) {
+        b.addEventListener('click', function() { a2Step('start'); });
+      });
+      a2Step('visit');
 
       // ---- The games being played, in every room: [{key, g, no}], the
       // lobby's and the Imperial relay's that have players or a feed.
