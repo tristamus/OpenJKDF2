@@ -116,6 +116,48 @@ static int sithControl_bTurnVetoed = 0;
 // sithControl_GetKeyYawPerStep).
 static flex_t sithControl_keyYawRate = 0.0;
 static flex_t sithControl_keyYawWritten = 0.0;
+static SithThing* sithControl_turnPlayer;
+static uint32_t sithControl_turnSignature;
+static uint32_t sithControl_turnIndex;
+static int sithControl_ownsYaw;
+
+// A script can deliberately set the very same rate. Value comparison alone
+// cannot distinguish it from a turn that was meant for just one frame.
+void sithControl_ReleaseTurnRate(SithThing* player)
+{
+    if (player == sithControl_turnPlayer)
+        sithControl_ownsYaw = 0;
+}
+
+// In single player a script may suspend controls after the turn was read.
+// Don't replay an unspent turn on return, or keep turning during the pause.
+static void sithControl_BeginPlayerTurn(SithThing* player)
+{
+    if (sithNet_isMulti || !player || player != sithPlayer_g_pLocalPlayerThing
+        || player->type != SITH_THING_PLAYER || player->moveType != SITH_MT_PHYSICS
+        || (player->flags & (SITH_TF_DEAD | SITH_TF_DESTROYED)))
+    {
+        sithControl_turnPlayer = NULL;
+        sithControl_ownsYaw = 0;
+        return;
+    }
+
+    int same = player == sithControl_turnPlayer && player->signature == sithControl_turnSignature;
+    int disabled = (player->actorParams.flags & SITH_AF_CONTROLSDISABLED) != 0;
+    if (!same || disabled)
+    {
+        sithControl_turnCarry = 0.0;
+        sithControl_bTurnVetoed = 0;
+    }
+    if (same && disabled && sithControl_ownsYaw
+        && player->physicsParams.angularVelocity.y == sithControl_keyYawWritten)
+        player->physicsParams.angularVelocity.y = 0.0;
+
+    sithControl_turnPlayer = player;
+    sithControl_turnSignature = player->signature;
+    sithControl_turnIndex = player->idx;
+    sithControl_ownsYaw = 0;
+}
 
 // The mouse's X and Y axes bound to turning or looking without "Map directly".
 static int sithControl_IsMouseLook(int axisId, int dxKeyNum)
@@ -152,12 +194,6 @@ static flex_t sithControl_TurnSpeed(flex_t degrees)
     return degrees / sithControl_turnSecs;
 }
 
-// The yaw the next physics step will turn the player by for the mouse
-// movement of a frame that got no step: the carry, times MotS's turn scale
-// (the camera's zoom, which the step applies too). 0 when this frame's input
-// didn't go through sithControl_TurnSpeed (dead, controls disabled, strafe
-// toggle held, not walking), so a carry left from earlier isn't shown, and in
-// MotS while the action cog turns turning down, as the step won't turn then.
 // The keys' turn in one physics step, for a player whose yaw rate is still
 // what the controls wrote this frame; 0 otherwise (a cog or physics changed
 // it, or the input didn't turn the player).
@@ -174,17 +210,20 @@ static void sithControl_NoteKeyYaw(flex_t rate, flex_t written)
 {
     sithControl_keyYawRate = rate;
     sithControl_keyYawWritten = written;
+    sithControl_ownsYaw = written != 0.0;
 }
 
+// Pending mouse input is in degrees, already scaled at the time of
+// the movement. MotS scales ground turns by FOV, but not free movement.
 // In MotS the action cog can refuse a turn; the refusal shown here is the one
-// from the last update that turned (the cog isn't asked on frames with no
-// step), so a refusal that starts or ends in between shows for one frame.
+// from the last turn callback. A mouse-only frame with no physics step
+// doesn't ask the cog, so a change in its decision can show for one frame.
 flex_t sithControl_GetPendingTurn(void)
 {
     if (!sithControl_bTurnedThisUpdate)
         return 0.0;
     if (Main_bMotsCompat)
-        return sithControl_bTurnVetoed ? 0.0 : sithControl_turnCarry * sithControl_008d7f44;
+        return sithControl_bTurnVetoed ? 0.0 : sithControl_turnCarry;
     return sithControl_turnCarry;
 }
 #endif
@@ -346,6 +385,8 @@ int sithControl_Open()
         sithControl_bOpened = 1;
 #ifdef QOL_IMPROVEMENTS
         // Added: a turn left over from the last level isn't the next one's.
+        sithControl_turnPlayer = NULL;
+        sithControl_ownsYaw = 0;
         sithControl_turnCarry = 0.0;
         sithControl_bTurnedThisUpdate = 0;
         sithControl_bTurnVetoed = 0;
@@ -359,6 +400,27 @@ void sithControl_Close()
 {
     if ( sithControl_bOpened )
     {
+#ifdef QOL_IMPROVEMENTS
+        // MotS can reopen controls with the same player still locked.
+        // Resolve the slot in the live world before touching the player.
+        SithWorld* world = sithWorld_g_pCurrentWorld;
+        if (!sithNet_isMulti && sithControl_ownsYaw && world && world->aThings
+            && world->numThingsLoaded > 0 && sithControl_turnIndex < (uint32_t)world->numThingsLoaded)
+        {
+            SithThing* player = &world->aThings[sithControl_turnIndex];
+            if (player == sithControl_turnPlayer && player == world->pLocalPlayer
+                && player == sithPlayer_g_pLocalPlayerThing && player->signature == sithControl_turnSignature
+                && player->type == SITH_THING_PLAYER && player->moveType == SITH_MT_PHYSICS
+                && !(player->flags & (SITH_TF_DEAD | SITH_TF_DESTROYED))
+                && player->physicsParams.angularVelocity.y == sithControl_keyYawWritten)
+                player->physicsParams.angularVelocity.y = 0.0;
+        }
+        sithControl_turnPlayer = NULL;
+        sithControl_ownsYaw = 0;
+        sithControl_turnCarry = 0.0;
+        sithControl_bTurnedThisUpdate = 0;
+        sithControl_bTurnVetoed = 0;
+#endif
         if ( stdControl_Close() )
             sithControl_bOpened = 0;
     }
@@ -478,6 +540,9 @@ void sithControl_Update(flex_t secDeltaTime, int msecDeltaTime)
             }
         }
     }
+#ifdef QOL_IMPROVEMENTS
+    sithControl_BeginPlayerTurn(sithWorld_g_pCurrentWorld->pLocalPlayer);
+#endif
     if ( sithWorld_g_pCurrentWorld->pLocalPlayer && sithControl_numHandlers > 0 )
     {
 #ifndef FIXED_TIMESTEP_PHYS
@@ -2065,12 +2130,8 @@ void sithControl_PlayerLook(SithThing *player, flex_t deltaSecs)
 LABEL_20:
                 if ( sithControl_GetKey(INPUT_FUNC_CENTER, 0) || (player->actorParams.flags & SITH_AF_VIEWCENTRING) != 0 )
                 {
-#ifdef QOL_IMPROVEMENTS
-                    // Scale appropriately to high framerates
-                    v8 = deltaSecs * 180.0 * (sithTime_g_fps / 50.0);
-#else
+                    // Center at 180 degrees per second, independent of the input rate.
                     v8 = deltaSecs * 180.0;
-#endif
                     player->actorParams.flags |= SITH_AF_VIEWCENTRING;
                     v9 = stdMath_ClipNearZero(stdMath_ClampValue(-player->actorParams.headPYR.x, v8));
                     if ( v9 == 0.0 )
@@ -2104,7 +2165,8 @@ void sithControl_PlayerMovementMots(SithThing *player)
     flex_t local_8;
     int local_4;
     SithThing *thing;
-    
+    flex_t pending;
+
     thing = player;
     flex_t move_multiplier = 1.0;
     if (((sithWeapon_controlOptions & 2) != 0) ||
@@ -2155,8 +2217,9 @@ void sithControl_PlayerMovementMots(SithThing *player)
         fVar4 = sithControl_GetAxis(INPUT_FUNC_TURN);
 #ifdef QOL_IMPROVEMENTS
         // Added: the mouse turns by how far it moved this frame, over this frame's physics steps
-        fVar4 = sithControl_TurnSpeed(fVar4 + sithControl_GetMouseLook(INPUT_FUNC_TURN) * thing->actorParams.maxRotVelocity
-                                              * (move_multiplier < 1.0 ? move_multiplier : 1.0) * SITHCONTROL_MOUSE_AXIS_SECS);
+        fVar4 += sithControl_GetMouseLook(INPUT_FUNC_TURN) * thing->actorParams.maxRotVelocity
+                 * (move_multiplier < 1.0 ? move_multiplier : 1.0) * SITHCONTROL_MOUSE_AXIS_SECS;
+        fVar4 = sithControl_TurnSpeed(fVar4 * sithControl_008d7f44);
 #else
         fVar4 = fVar4 * sithTime_g_fps;
 #endif
@@ -2172,9 +2235,11 @@ void sithControl_PlayerMovementMots(SithThing *player)
         //fVar3 *= (sithTime_g_fps / 25.0) * 2.0;
 #endif
 
-        fVar4 += fVar3 * thing->actorParams.maxRotVelocity * local_8;
 #ifdef QOL_IMPROVEMENTS
-        flex_t keyYawRate = fVar3 * thing->actorParams.maxRotVelocity * local_8; // Added: render interpolation
+        flex_t keyYawRate = fVar3 * thing->actorParams.maxRotVelocity * local_8 * sithControl_008d7f44;
+        fVar4 += keyYawRate;
+#else
+        fVar4 += fVar3 * thing->actorParams.maxRotVelocity * local_8;
 #endif
 
         if (fVar4 == 0.0) {
@@ -2195,11 +2260,15 @@ void sithControl_PlayerMovementMots(SithThing *player)
             }
         }
         else {
+#ifndef QOL_IMPROVEMENTS
             fVar4 = fVar4 * sithControl_008d7f44;
+#endif
             sithControl_008d7f50 = 1;
             iVar2 = sithThing_MotsTick(5,0,fVar4);
 #ifdef QOL_IMPROVEMENTS
             sithControl_bTurnVetoed = (iVar2 == 0); // Added: see sithControl_GetPendingTurn
+            // A turn key can trigger the callback while mouse input is still queued.
+            if (sithControl_bTurnVetoed) sithControl_turnCarry = 0.0;
 #endif
             if (iVar2 == 0) {
                 thing->physicsParams.angularVelocity.y = 0.0;
@@ -2207,7 +2276,7 @@ void sithControl_PlayerMovementMots(SithThing *player)
             else {
                 thing->physicsParams.angularVelocity.y = fVar4;
 #ifdef QOL_IMPROVEMENTS
-                sithControl_NoteKeyYaw(keyYawRate * sithControl_008d7f44, fVar4); // Added: render interpolation
+                sithControl_NoteKeyYaw(keyYawRate, fVar4); // Added: render interpolation
 #endif
                 fVar4 = sithControl_GetKeyAsAxisNormalized(INPUT_FUNC_SLIDE);
                 fVar4 = (thing->actorParams.maxThrust +
@@ -2223,6 +2292,21 @@ void sithControl_PlayerMovementMots(SithThing *player)
         }
     }
     else {
+#ifdef QOL_IMPROVEMENTS
+        // Keep an already displayed turn through strafe. Never reuse the last velocity.
+        pending = sithControl_TurnSpeed(0.0);
+        if (pending != 0.0) {
+            sithControl_008d7f50 = 1;
+            sithControl_bTurnVetoed = !sithThing_MotsTick(5, 0, pending);
+            if (sithControl_bTurnVetoed) pending = 0.0;
+        }
+#else
+        pending = 0.0;
+#endif
+        if (pending == 0.0 && sithControl_008d7f50) {
+            sithThing_MotsTick(5, 0, 0.0);
+            sithControl_008d7f50 = 0;
+        }
         fVar3 = sithControl_GetKeyAsAxisNormalized(INPUT_FUNC_TURN);
         fVar4 = sithControl_GetKeyAsAxisNormalized(INPUT_FUNC_SLIDE);
         fVar4 = -fVar4 - fVar3;
@@ -2237,16 +2321,22 @@ void sithControl_PlayerMovementMots(SithThing *player)
         if (fVar4 != 0.0) {
             sithControl_008d7f54 = 1;
             iVar2 = sithThing_MotsTick(4,0,fVar4 * move_multiplier);
+            thing->physicsParams.angularVelocity.y = pending;
+#ifdef QOL_IMPROVEMENTS
+            sithControl_NoteKeyYaw(0.0, pending);
+#endif
             if (iVar2 == 0) {
                 thing->physicsParams.acceleration.x = 0.0;
-                thing->physicsParams.angularVelocity.y = 0.0;
             }
             else {
-                thing->physicsParams.angularVelocity.y = 0.0;
                 thing->physicsParams.acceleration.x = fVar4;
             }
             goto LAB_00527d1c;
         }
+        thing->physicsParams.angularVelocity.y = pending;
+#ifdef QOL_IMPROVEMENTS
+        sithControl_NoteKeyYaw(0.0, pending);
+#endif
 joined_r0x00527cfa:
         if (sithControl_008d7f54 != 0) {
             sithThing_MotsTick(4,0,0.0);
@@ -2372,7 +2462,12 @@ void sithControl_PlayerMovement(SithThing *player)
                 v6 = 1.0;
             }
             v7 = player->actorParams.maxThrust + player->actorParams.extraSpeed;
+#ifdef QOL_IMPROVEMENTS
+            player->physicsParams.angularVelocity.y = sithControl_TurnSpeed(0.0);
+            sithControl_NoteKeyYaw(0.0, player->physicsParams.angularVelocity.y);
+#else
             player->physicsParams.angularVelocity.y = 0.0;
+#endif
             player->physicsParams.acceleration.x = v7 * v6 * 0.7;
         }
         else
@@ -2493,7 +2588,13 @@ void sithControl_FreeCam(SithThing *player)
                 v11 = 1.0;
             }
             v12 = v1->actorParams.extraSpeed + v1->actorParams.maxThrust;
+#ifdef QOL_IMPROVEMENTS
+            sithControl_bTurnVetoed = 0;
+            v1->physicsParams.angularVelocity.y = sithControl_TurnSpeed(0.0);
+            sithControl_NoteKeyYaw(0.0, v1->physicsParams.angularVelocity.y);
+#else
             v1->physicsParams.angularVelocity.y = 0.0;
+#endif
             v7->x = v12 * v11 * 0.7;
         }
         else
@@ -2503,6 +2604,8 @@ void sithControl_FreeCam(SithThing *player)
             
 #ifdef QOL_IMPROVEMENTS
             // Added: the mouse turns by how far it moved this frame, over this frame's physics steps
+            // Free turns have no MotS ground action callback.
+            sithControl_bTurnVetoed = 0;
             v1->physicsParams.angularVelocity.y = sithControl_TurnSpeed(sithControl_GetAxis(INPUT_FUNC_TURN)
                 + sithControl_GetMouseLook(INPUT_FUNC_TURN) * v1->actorParams.maxRotVelocity * SITHCONTROL_MOUSE_AXIS_SECS);
             flex_t keyYawRate = sithControl_GetKeyAsAxis(INPUT_FUNC_TURN) * v1->actorParams.maxRotVelocity;// * (sithTime_g_fps / 25.0) * 2.0;
