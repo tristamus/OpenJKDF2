@@ -23,25 +23,32 @@ const ROOMS = new Function(cut('      var ROOMS = {', "      var room = document
 const wiring = cut("      document.querySelectorAll('[data-room], [data-opens-room]')",
                    "      if (typeof ResizeObserver === 'function') {");
 
-// Each room button in the list, under its heading: its name, its data-
-// attributes and whether it has the count spans the live counts fill in.
+// Each room in the list, under its group's heading: its name (the link-
+// button in its row), its data- attributes, and the Enter room button beside
+// it, which must open the same room. The live counts sit in the headings
+// ([data-a2-count]), one per game, filled in by the A2 script.
+function roomList() {
+    return cut('id="rooms"', '<!-- Watch:');
+}
 function roomButtons() {
-    const list = cut('<section id="rooms"', '</section>');
+    const list = roomList();
     const out = [];
     let heading = '';
-    for (const m of list.matchAll(/<h3>([\s\S]*?)<\/h3>|<button([^>]*)>([\s\S]*?)<\/button>/g)) {
-        // A heading's words, without its <small> aside (the Free Demo Room's).
-        if (m[1] !== undefined) { heading = m[1].replace(/<small>[\s\S]*?<\/small>|<[^>]+>/g, '').trim(); continue; }
+    const attrs = s => {
         const dataset = {};
-        for (const a of m[2].matchAll(/data-([a-z-]+)(?:="([^"]*)")?/g))
-            dataset[a[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = a[2] ?? '';
-        // The Game alerts line above the rooms (its window, not a room).
-        if ('alerts' in dataset)
-            continue;
-        const nameTag = /<span class="room-name">([^<]*)<\/span>/.exec(m[3]);
-        out.push({ heading, dataset, haspopup: /aria-haspopup="dialog"/.test(m[2]),
-                   name: nameTag ? nameTag[1] : m[3].trim(),
-                   count: m[3].includes('class="count'), gameCount: m[3].includes('game-count') });
+        for (const a of s.matchAll(/data-([a-z0-9-]+)(?:="([^"]*)")?/g))
+            dataset[a[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())] = a[2] ?? '';
+        return dataset;
+    };
+    for (const m of list.matchAll(/<section class="a2-win"[^>]*>\s*<h2>([^<]*)<|<li>([\s\S]*?)<\/li>/g)) {
+        if (m[1] !== undefined) { heading = m[1].trim(); continue; }
+        const buttons = [...m[2].matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
+        const name = buttons.find(b => /class="link-button"/.test(b[1]));
+        const enter = buttons.find(b => /class="a2-btn small"/.test(b[1]));
+        assert.ok(name && enter, 'each room row has its name and an Enter room button');
+        out.push({ heading, dataset: attrs(name[1]), enter: attrs(enter[1]),
+                   haspopup: /aria-haspopup="dialog"/.test(name[1]) && /aria-haspopup="dialog"/.test(enter[1]),
+                   name: name[2].trim() });
     }
     return out;
 }
@@ -78,18 +85,19 @@ const GAME_OF_HEADING = { 'Standard Rooms': 'jk1', 'Capture the Flag Rooms': 'jk
 const ROOM_OF_HEADING = { 'Standard Rooms': 'nar-shaddaa', 'Capture the Flag Rooms': 'nar-shaddaa',
                           'Mysteries of the Sith Rooms': 'sith-asteroid', 'Free Demo Room': 'bespin-demo' };
 
-// The list's room buttons, without the Free Demo Room's Play the Free Demo.
 function rooms() {
-    return roomButtons().filter(b => !('playDemo' in b.dataset));
+    return roomButtons();
 }
 
 test('the list has the rooms it always had, and the Free Demo Room', () => {
     assert.deepEqual(roomButtons().map(b => b.name), [
         'Nar Shaddaa', 'The Cantina', 'Sulon', 'Bespin', 'Canyon Oasis', 'Dark Palace',
-        'CTF Room 1', 'CTF Room 2', 'Sith: Asteroid', 'Sith: Altyr 5', 'Bespin Mining Station', 'Play the Free Demo']);
-    const play = roomButtons().find(b => b.name === 'Play the Free Demo');
-    assert.equal(play.heading, 'Free Demo Room');
-    assert.ok(!('room' in play.dataset) && !('opensRoom' in play.dataset), 'Play the Free Demo starts the demo, not a window');
+        'CTF Room 1', 'CTF Room 2', 'Sith: Asteroid', 'Sith: Altyr 5', 'Bespin Mining Station']);
+    assert.equal(roomButtons().at(-1).heading, 'Free Demo Room');
+    // The free demo starts from Play's hero line, not from a window.
+    const demo = /<button([^>]*data-play-demo[^>]*)>/.exec(cut('data-panel="play"', 'id="rooms"'));
+    assert.ok(demo, 'Play has a Play the free demo button');
+    assert.ok(!/data-room|data-opens-room/.test(demo[1]), 'the demo button starts the demo, not a window');
     assert.ok(ROOMS['bespin-demo'].demo && !ROOMS['nar-shaddaa'].demo && !ROOMS['sith-asteroid'].demo,
               "only the Free Demo Room's games are the demo's");
 });
@@ -101,19 +109,19 @@ test("every room opens its game's room window", () => {
         const game = GAME_OF_HEADING[b.heading], key = ROOM_OF_HEADING[b.heading];
         assert.ok(game, b.name + ' is under a known heading');
         assert.deepEqual(opens[i].opened, [key], b.name + ' opens ' + key);
+        assert.equal(b.enter.opensRoom, b.dataset.opensRoom, b.name + "'s Enter room opens the same room");
         assert.equal(ROOMS[key].game, game, key + ' is ' + game + "'s room");
         assert.ok(b.haspopup, b.name + ' says it opens a window');
         assert.ok(!('play' in b.dataset), b.name + ' does not skip the window for the folder prompt');
     });
 });
 
-test('only the main rooms show live counts', () => {
-    const counted = roomButtons().filter(b => 'room' in b.dataset);
-    assert.deepEqual(counted.map(b => b.dataset.room), ['nar-shaddaa', 'sith-asteroid', 'bespin-demo']);
-    // renderRoomCount fills in both spans on every [data-room] button.
-    counted.forEach(b => assert.ok(b.count && b.gameCount, b.name + ' has the count spans'));
-    roomButtons().filter(b => 'opensRoom' in b.dataset).forEach(b =>
-        assert.ok(b.dataset.opensRoom in ROOMS, b.name + ' opens a room the page has'));
+test('each game shows its live count once per group heading, and every room is one the page has', () => {
+    const counts = [...roomList().matchAll(/data-a2-count="([a-z0-9]+)"/g)].map(m => m[1]);
+    // Two spans per heading: the desktop one and the phone one.
+    assert.deepEqual(counts, ['jk1', 'jk1', 'mots', 'mots', 'demo', 'demo']);
+    assert.ok(!/data-room=/.test(roomList()), 'no old [data-room] buttons are left in the list');
+    roomButtons().forEach(b => assert.ok(b.dataset.opensRoom in ROOMS, b.name + ' opens a room the page has'));
 });
 
 // The room window's tables: the games' and the open ones fillTables adds,

@@ -918,7 +918,7 @@ test('the page has what the sharing fills in, and the box is in the prompt a gam
     assert.equal(labels.length, 2);
     const picker = html.substring(html.indexOf('<dialog id="picker"'), html.indexOf('</dialog>', html.indexOf('<dialog id="picker"')));
     assert.ok(picker.includes('data-shots-share'), 'in the prompt');
-    assert.ok(html.substring(html.indexOf('<section id="screenshots"')).includes('data-shots-share'), 'and under Your Screenshots');
+    assert.ok(html.substring(html.indexOf('id="screenshots"')).includes('data-shots-share'), 'and under Your Screenshots');
     // Nothing a lobby or a player typed goes into the page as markup.
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(cut('      var SHOT_GAMES', '      showShots();\n    </script>')));
     // Told only by a game started from a prompt that showed the box, or by changing it.
@@ -926,23 +926,25 @@ test('the page has what the sharing fills in, and the box is in the prompt a gam
     assert.match(glue, /function shotShareAllowed\(\) \{\s+return shotSharing\.on && shotSharing\.told && !Module\.jkLadderAnon &&/);
 });
 
-test('Your Screenshots is right under the Leaderboard, and both section lists say so', () => {
-    const at = id => html.indexOf(`<section id="${id}"`);
-    const order = ['rooms', 'leaderboard', 'screenshots', 'features', 'community', 'start', 'files', 'help', 'support'];
-    assert.ok(order.every((id, i) => at(id) > 0 && (!i || at(id) > at(order[i - 1]))), 'sections in that order');
-    const board = at('leaderboard');
-    assert.ok(!html.substring(html.indexOf('</section>', board) + 10, at('screenshots')).trim(), 'nothing between them');
-    // The sidebar and the gold bar list them in the same order.
-    for (const list of [html.substring(html.indexOf('<nav class="goldnav"'), html.indexOf('</nav>', html.indexOf('<nav class="goldnav"'))),
-                        html.substring(html.indexOf('<aside class="sidebar">'), html.indexOf('</ul>', html.indexOf('<aside class="sidebar">')))]) {
-        const links = [...list.matchAll(/href="#([a-z]+)"/g)].map(m => m[1]);
-        assert.deepEqual(links, ['rooms', 'leaderboard', 'screenshots', 'features', 'community', 'start', 'files', 'help']);
-    }
+test('Your Screenshots is in My Zone, the tab right after the Leaderboard, and the tab bar says so', () => {
+    // The A2 page (Antonio's pick, 2026-12-12): one page of tabs, each with
+    // today's sections; Features and Keep the Lobby Running are on /about.
+    const tabs = ['play', 'watch', 'leaderboard', 'my-zone', 'community', 'help'];
+    const panel = t => html.indexOf(`data-panel="${t}"`);
+    assert.ok(tabs.every((t, i) => panel(t) > 0 && (!i || panel(t) > panel(tabs[i - 1]))), 'the tabs in that order');
+    const inTab = (id, tab) => {
+        const at = html.indexOf(`id="${id}"`), next = tabs[tabs.indexOf(tab) + 1];
+        return at > panel(tab) && (!next || at < panel(next));
+    };
+    for (const [id, tab] of [['rooms', 'play'], ['leaderboard', 'leaderboard'], ['screenshots', 'my-zone'], ['files', 'my-zone'],
+                             ['community', 'community'], ['start', 'help'], ['help', 'help']])
+        assert.ok(inTab(id, tab), id + ' is in ' + tab);
+    const bar = html.substring(html.indexOf('<nav class="a2-tabs'), html.indexOf('</nav>', html.indexOf('<nav class="a2-tabs')));
+    assert.deepEqual([...bar.matchAll(/data-tab="([a-z-]+)"/g)].map(m => m[1]), tabs);
 });
 
-test('Community lists the seven sites, each opening in a new tab', () => {
-    const at = html.indexOf('<section id="community"');
-    const section = html.substring(at, html.indexOf('</section>', at));
+test('Community lists the sites, each opening in a new tab', () => {
+    const section = html.substring(html.indexOf('id="community"'), html.indexOf('data-panel="help"'));
     const links = [...section.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
     assert.deepEqual(links, [
         ['https://discord.gg/gdjhdcHgyX', 'Jedi Knight Dark Forces II Discord'],
@@ -952,8 +954,12 @@ test('Community lists the seven sites, each opening in a new tab', () => {
         ['https://x.com/jkdf2net', 'JKDF2 X Page'],
         ['https://www.jkdf2.net/', 'jkdf2.net'],
         ['https://www.massassi.net/', 'Massassi'],
+        ['https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345', 'The best way to play JK &amp; MotS today'],
+        ['https://www.moddb.com/mods/jediknightzone', 'jediknight.zone on ModDB'],
     ]);
-    assert.equal([...section.matchAll(/<a /g)].length, 7, 'no other links');
+    // Nothing else: the Level Library's status page is beta's (live doesn't
+    // run the copier, so live's says nothing was copied).
+    assert.equal([...section.matchAll(/<a /g)].length, links.length, 'no other links');
 });
 
 test('the page tells the sharer which level is being played, lets one tab send at a time, and asks again when it gets the list', async () => {

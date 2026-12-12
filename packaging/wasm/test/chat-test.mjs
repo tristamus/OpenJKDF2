@@ -160,7 +160,7 @@ async function open({ chat = true, noName = false, hash = '', store = {}, device
     return page;
 }
 async function openRoom(page, key = 'nar-shaddaa') {
-    await page.evaluate(k => document.querySelector('[data-room="' + k + '"]').click(), key);
+    await page.evaluate(k => document.querySelector('[data-opens-room="' + k + '"]').click(), key);
 }
 const logText = page => page.$$eval('#chat-log p', ps => ps.map(p => p.textContent));
 async function eventually(fn, what, ms = 2000) {

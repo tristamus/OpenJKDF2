@@ -267,7 +267,8 @@ test("an iPhone's silent switch doesn't mute watching: its sound plays as a vide
     const odd = { get audioSession() { throw new Error('no'); } };
     set('a phone', odd)(true);  // and nothing thrown
     assert.match(html, /Module\.jkWatchRoom = w\.g\.id;\n\s*watchSoundAsVideo\(true\);/, 'asked in the tap that starts watching');
-    assert.match(html, /delete Module\.jkWatchPack;\n\s*watchSoundAsVideo\(false\);\n\s*room\.close\(\);/, 'playing: as before');
+    // roomWant gets every Join and Host ready (roomAction, the A2 page's Host).
+    assert.match(html, /delete Module\.jkWatchPack;\n\s*watchSoundAsVideo\(false\);\n\s*return want;/, 'playing: as before');
 });
 
 test("a finger held on Up or Down is no long press: no buzz, but Messages and its window still get their touches", () => {
