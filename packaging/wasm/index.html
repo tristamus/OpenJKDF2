@@ -13485,8 +13485,13 @@
       // first, then "for everyone who clicks Join on game lobby tables as
       // well". The room window's Join still has the start window (Ready to
       // play, the mods: "I dont want to skip that"); the link's starts with
-      // none (fromLink). Not on a phone, where joining needs a computer, nor
-      // for the Free Demo Room or the Imperial relay's games.
+      // none (fromLink). So do the Free Demo Room's games (the demo starts
+      // with no start window) and the Imperial relay's (Module.jkJoinStraight
+      // 'imperial': its connection, then its game): Antonio, 2026-12-12, "When
+      // I click Join on the website from anywhere I can join a game, I expect
+      // to be taken all the way to the character select menu". Not on a
+      // phone, where joining needs a computer. A game with a password stops
+      // on the join screen, with the game picked, for the password.
       // Gets a Join or Host in lobbyLive.room ready: what the prompt wants,
       // and the game's join settings. Null in the mock-up, which only says.
       function roomWant(kind, id, label, fromLink) {
@@ -13509,11 +13514,13 @@
         // A Join that was closed before picking a folder doesn't carry over.
         if (kind === 'join' && id) Module.jkJoinRoom = Number(id);
         else delete Module.jkJoinRoom;
-        if (kind === 'join' && id && !want.demo && !phoneNote()) {
+        var imperial = kind === 'join-imperial' && /^[0-9a-f]{32}$/.test(id);
+        if (kind === 'join' && id && !phoneNote()) {
           Module.jkJoinStraight = Number(id);
           want.fromLink = !!fromLink;
-        } else delete Module.jkJoinStraight;
-        if (kind === 'join-imperial' && /^[0-9a-f]{32}$/.test(id)) Module.jkJoinImperial = id;
+        } else if (imperial && !phoneNote()) Module.jkJoinStraight = 'imperial';
+        else delete Module.jkJoinStraight;
+        if (imperial) Module.jkJoinImperial = id;
         else delete Module.jkJoinImperial;
         delete Module.jkWatchRoom;
         delete Module.jkWatchPack;
