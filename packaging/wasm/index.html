@@ -3752,6 +3752,9 @@
       #zone .a2-win a:hover { color: var(--a-plnkh); }
       #zone .a2-win .link-button { color: var(--a-plnk); }
       #zone .a2-win .link-button:hover { color: var(--a-plnkh); }
+      /* Screenshots' Download / Delete: the window's link colour (pale yellow on the 2001 look's light cards was unreadable). */
+      #zone .a2-win .text-button { color: var(--a-plnk); }
+      #zone .a2-win .text-button:hover { color: var(--a-plnkh); }
       #zone .a2-mut, #zone .a2-win .fine { color: var(--a-panmut); }
       #zone .a2-win p { margin: 0 0 8px; }
       #zone .a2-win p:last-child { margin-bottom: 0; }
@@ -3916,7 +3919,20 @@
       #zone .a2-toc a { display: block; padding: 6px 14px; font: bold 14px Arial, Helvetica, sans-serif; text-decoration: none; }
       #zone .a2-toc a:hover { background: var(--a-ph); color: var(--a-phink); }
       #zone .a2-help-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-      #zone .a2-zone-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+      /* My Zone: the small windows side by side, as many to a row as fit (a
+         window alone on its row takes the width), the same height; the
+         screenshots under them, the full width. */
+      #zone .a2-zone-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+      #zone .a2-zone-top > .a2-win { flex: 1 1 196px; min-width: 0; }
+      #zone .a2-zone-top > .a2-z-you, #zone .a2-zone-top > .a2-z-all, #zone .a2-zone-top > .a2-z-move { flex-basis: 226px; }
+      #zone .a2-zone-top > .a2-z-files { flex-basis: 280px; }
+      #zone .a2-zone-top > .a2-z-alerts { flex-basis: 180px; }
+      #zone .a2-zone-top > [hidden] { display: none; }
+      #zone .a2-shots-head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+      #zone .a2-shots-head > p { flex: 1 1 320px; margin: 0; }
+      #zone .a2-shots-head .shots-bar { margin: 0; }
+      #zone #screenshots .shots-share { margin: 12px 0 0; }
+      #zone #screenshots .shots { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
       #zone .a2-bot { display: flex; gap: 16px; align-items: center; padding: 12px 16px; flex-wrap: wrap; }
       #zone .a2-bot-badge { flex: none; padding: 4px 8px; background: #5865f2; color: #fff; font: bold 12px Verdana, Geneva, sans-serif; }
 
@@ -3992,8 +4008,6 @@
         #zone .a2-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         #zone .a2-help-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         #zone .a2-help-grid > .a2-toc { display: none; }
-        #zone .a2-zone-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-        #zone .a2-zone-grid > :last-child { grid-column: 1 / -1; }
       }
       @media (max-width: 900px) {
         #zone .a2-side-grid, #zone .a2-grid2, #zone .a2-3col, #zone .a2-watch-empty { grid-template-columns: minmax(0, 1fr); }
@@ -4053,7 +4067,8 @@
         #zone .a2-title h1 { font-size: 21px; letter-spacing: 0; }
         #zone .a2-title p { font-size: 13px; }
         #zone .a2-cards { grid-template-columns: minmax(0, 1fr); }
-        #zone .a2-help-grid, #zone .a2-zone-grid { grid-template-columns: minmax(0, 1fr); }
+        #zone .a2-help-grid { grid-template-columns: minmax(0, 1fr); }
+        #zone .a2-zone-top { gap: 14px; }
         #zone .a2-foot { padding: 14px; }
         #zone .a2-title-right { flex: 1 1 100%; }
         #zone .a2-title-right .a2-seg { width: 100%; }
@@ -5088,87 +5103,85 @@
             <div class="a2-col a2-wrap">
               <div class="a2-title"><div><h1>My Zone</h1><p>What this browser keeps for you: your name and record,
                 screenshots, game files, alerts and look. No account, no sign-in.</p></div></div>
-              <div class="a2-zone-grid">
-                <div class="a2-stack">
-                  <section class="a2-win" aria-labelledby="a2-you-title">
-                    <h2><span id="a2-you-title">You</span></h2>
-                    <div class="a2-win-b" style="padding:12px 14px 14px">
-                      <p data-my-record-none>Play one match in a room and your name and record show up here. There are
-                        no accounts: this browser remembers you.</p>
-                      <p class="a2-btns"><a class="a2-btn" href="/players" data-my-record hidden>Open my record</a>
-                        <a href="/matches" data-my-match hidden>Your last match</a></p>
-                      <div class="a2-rule"><label class="a2-check"><input type="checkbox" data-match-name checked>
-                        <span>Put my name on match pages <span class="fine">Unticked, you're in your matches as
-                          Anonymous, and they aren't kept together as one player's.</span></span></label></div>
+              <!-- The small windows side by side, as many to a row as fit; the
+                   screenshots under them, the full width (Antonio, 2026-12-12). -->
+              <div class="a2-zone-top">
+                <section class="a2-win a2-z-you" aria-labelledby="a2-you-title">
+                  <h2><span id="a2-you-title">You</span></h2>
+                  <div class="a2-win-b" style="padding:12px 14px 14px">
+                    <p data-my-record-none>Play one match in a room and your name and record show up here. There are
+                      no accounts: this browser remembers you.</p>
+                    <p class="a2-btns"><a class="a2-btn" href="/players" data-my-record hidden>Open my record</a>
+                      <a href="/matches" data-my-match hidden>Your last match</a></p>
+                    <div class="a2-rule"><label class="a2-check"><input type="checkbox" data-match-name checked>
+                      <span>Put my name on match pages <span class="fine">Unticked, you're in your matches as
+                        Anonymous, and they aren't kept together as one player's.</span></span></label></div>
+                  </div>
+                </section>
+                <section class="a2-win a2-z-files" id="files" aria-labelledby="a2-files-title">
+                  <h2><span id="a2-files-title">Your game files</span></h2>
+                  <div class="a2-win-b" style="padding:10px 14px 14px">
+                    <div id="a2-files">
+                      <p class="a2-mut">The first time you Join or Host, you pick your game folder once and this browser
+                        keeps what the game needs: about 250 MB for Jedi Knight, 500 MB for Mysteries of the Sith,
+                        plus mods.</p>
                     </div>
-                  </section>
-                  <section class="a2-win" id="files" aria-labelledby="a2-files-title">
-                    <h2><span id="a2-files-title">Your game files</span></h2>
-                    <div class="a2-win-b" style="padding:10px 14px 14px">
-                      <div id="a2-files">
-                        <p class="a2-mut">The first time you Join or Host, you pick your game folder once and this browser
-                          keeps what the game needs: about 250 MB for Jedi Knight, 500 MB for Mysteries of the Sith,
-                          plus mods.</p>
-                      </div>
-                      <p class="a2-mut" style="margin:8px 0 0">Mods you don't
-                        want any more come out with <b>Remove mods</b>, in the window before the game starts.</p>
+                    <p class="a2-mut" style="margin:8px 0 0">Mods you don't
+                      want any more come out with <b>Remove mods</b>, in the window before the game starts.</p>
+                  </div>
+                </section>
+                <section class="a2-win a2-z-alerts" data-alerts-row hidden aria-labelledby="a2-alerts-title">
+                  <h2><span id="a2-alerts-title">Game alerts</span></h2>
+                  <div class="a2-win-b" style="padding:10px 14px 14px">
+                    <p class="a2-mut">A note when a game starts, even with this tab closed. Tap it to watch.</p>
+                    <button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Game alerts</button>
+                  </div>
+                </section>
+                <section class="a2-win a2-z-look" aria-labelledby="a2-look-title">
+                  <h2><span id="a2-look-title">Look</span></h2>
+                  <div class="a2-win-b" style="padding:10px 14px 14px">
+                    <p class="a2-mut">How every page looks, in this browser.</p>
+                    <div class="a2-seg" role="group" aria-label="Page style">
+                      <button type="button" data-page-style="2000" aria-pressed="true">2000</button><button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
                     </div>
-                  </section>
-                </div>
-                <div class="a2-stack">
-                  <section class="a2-win" id="screenshots" aria-labelledby="screenshots-title">
-                    <h2><span id="screenshots-title">Your screenshots</span><span class="a2-right" id="shots-summary"></span></h2>
-                    <div class="a2-win-b" style="padding:12px 14px 14px">
-                      <p class="a2-mut">Press F8 or F12 in a game (or your screenshot key) to save a picture here, in
-                        this browser. In Edge, use F8.</p>
-                      <div class="shots-bar a2-btns" id="shots-bar" hidden>
-                        <button class="a2-btn small" type="button" id="shots-zip">Download all (.zip)</button>
-                        <button class="a2-btn small" type="button" id="shots-clear">Delete all</button>
-                      </div>
-                      <ul class="shots" id="shots"></ul>
-                      <label class="a2-check a2-rule shots-share" data-shots hidden><input type="checkbox" data-shots-share checked>
-                        <span>Share my screenshots on match pages <span class="fine">A screenshot you take in a recorded
-                          match also goes on that match's page, as a smaller copy anyone can see, with your name. You
-                          can take any of them off again. Unticked, they stay in this browser.</span></span></label>
-                    </div>
-                  </section>
-                </div>
-                <div class="a2-stack">
-                  <section class="a2-win" data-alerts-row hidden aria-labelledby="a2-alerts-title">
-                    <h2><span id="a2-alerts-title">Game alerts</span></h2>
-                    <div class="a2-win-b" style="padding:10px 14px 14px">
-                      <p class="a2-mut">A note when a game starts, even with this tab closed. Tap it to watch.</p>
-                      <button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Game alerts</button>
-                    </div>
-                  </section>
-                  <section class="a2-win" aria-labelledby="a2-look-title">
-                    <h2><span id="a2-look-title">Look</span></h2>
-                    <div class="a2-win-b" style="padding:10px 14px 14px">
-                      <p class="a2-mut">How every page looks, in this browser.</p>
-                      <div class="a2-seg" role="group" aria-label="Page style">
-                        <button type="button" data-page-style="2000" aria-pressed="true">2000</button><button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
-                      </div>
-                    </div>
-                  </section>
-                  <section class="a2-win" id="move-files" hidden aria-labelledby="a2-move-title">
-                    <h2><span id="a2-move-title">Played at the old address?</span></h2>
-                    <div class="a2-win-b" style="padding:10px 14px 14px">
-                      <p class="a2-mut">Bring your characters, controls, saved game files, mods and screenshots over
-                        from jkdf2mp.jkdf2mp-lobby.workers.dev. If the game then asks for your folder, pick it once more.</p>
-                      <button class="a2-btn small" type="button" data-move-in>Bring them over</button>
-                    </div>
-                  </section>
-                  <section class="a2-win" aria-labelledby="a2-all-title">
-                    <h2><span id="a2-all-title">All of it, in one place</span></h2>
-                    <div class="a2-win-b" style="padding:10px 14px 14px">
-                      <p class="a2-mut">Everything on this page lives in this browser only. Clearing this site's data
-                        deletes it all, and other browsers don't see it. Download the screenshots you want to keep
-                        first.</p>
-                      <p style="font-size:12px"><a href="/help#files" data-tab-go="help" data-tab-at="a2-help-files">How your files are kept</a></p>
-                    </div>
-                  </section>
-                </div>
+                  </div>
+                </section>
+                <section class="a2-win a2-z-move" id="move-files" hidden aria-labelledby="a2-move-title">
+                  <h2><span id="a2-move-title">Played at the old address?</span></h2>
+                  <div class="a2-win-b" style="padding:10px 14px 14px">
+                    <p class="a2-mut">Bring your characters, controls, saved game files, mods and screenshots over
+                      from jkdf2mp.jkdf2mp-lobby.workers.dev. If the game then asks for your folder, pick it once more.</p>
+                    <button class="a2-btn small" type="button" data-move-in>Bring them over</button>
+                  </div>
+                </section>
+                <section class="a2-win a2-z-all" aria-labelledby="a2-all-title">
+                  <h2><span id="a2-all-title">All of it, in one place</span></h2>
+                  <div class="a2-win-b" style="padding:10px 14px 14px">
+                    <p class="a2-mut">Everything on this page lives in this browser only. Clearing this site's data
+                      deletes it all, and other browsers don't see it. Download the screenshots you want to keep
+                      first.</p>
+                    <p style="font-size:12px"><a href="/help#files" data-tab-go="help" data-tab-at="a2-help-files">How your files are kept</a></p>
+                  </div>
+                </section>
               </div>
+              <section class="a2-win" id="screenshots" aria-labelledby="screenshots-title">
+                <h2><span id="screenshots-title">Your screenshots</span><span class="a2-right" id="shots-summary"></span></h2>
+                <div class="a2-win-b" style="padding:12px 14px 14px">
+                  <div class="a2-shots-head">
+                    <p class="a2-mut">Press F8 or F12 in a game (or your screenshot key) to save a picture here, in
+                      this browser. In Edge, use F8.</p>
+                    <div class="shots-bar a2-btns" id="shots-bar" hidden>
+                      <button class="a2-btn small" type="button" id="shots-zip">Download all (.zip)</button>
+                      <button class="a2-btn small" type="button" id="shots-clear">Delete all</button>
+                    </div>
+                  </div>
+                  <label class="a2-check shots-share" data-shots hidden><input type="checkbox" data-shots-share checked>
+                    <span>Share my screenshots on match pages <span class="fine">A screenshot you take in a recorded
+                      match also goes on that match's page, as a smaller copy anyone can see, with your name. You
+                      can take any of them off again. Unticked, they stay in this browser.</span></span></label>
+                  <ul class="shots" id="shots"></ul>
+                </div>
+              </section>
             </div>
           </div>
 
