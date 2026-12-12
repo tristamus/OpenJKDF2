@@ -3802,17 +3802,6 @@
         background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); font: 12px Arial, Helvetica, sans-serif;
         color: #fff; }
       #zone .a2-caption:empty { display: none; }
-      #zone .a2-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-      #zone .a2-pick-label { font: bold 13px Verdana, Geneva, sans-serif; color: var(--a-mut); }
-      #zone .a2-radios { display: flex; flex-wrap: wrap; }
-      #zone .a2-radios button { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid #000;
-        background: rgba(0, 0, 0, 0.35); color: #fff; font: bold 14px Verdana, Geneva, sans-serif; cursor: pointer; }
-      #zone .a2-radios button[aria-checked=true] { background: var(--a-acc); color: #000; }
-      #zone .a2-ring { flex: none; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
-        border: 2px solid currentColor; box-sizing: border-box; }
-      #zone [aria-checked=true] > .a2-ring::after { content: ""; width: 6px; height: 6px; border-radius: 50%;
-        background: currentColor; }
-      #zone .a2-radios .a2-n { font: 12px Arial, Helvetica, sans-serif; opacity: 0.85; }
       #zone .a2-ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
       #zone .a2-phone-intro { display: none; }
 
@@ -4901,12 +4890,6 @@
                   <h1>Play Jedi Knight online,<br>right in your browser.</h1>
                   <p class="a2-lede">Jedi Knight and Mysteries of the Sith multiplayer. Bring your own copy from Steam
                     or GOG. Nothing to install, no account, free.</p>
-                  <div class="a2-pick"><span class="a2-pick-label" id="a2-game-pick">Join or host in</span>
-                    <div class="a2-radios" role="radiogroup" aria-labelledby="a2-game-pick">
-                      <button type="button" role="radio" aria-checked="true" data-a2-game="jk1"><span class="a2-ring" aria-hidden="true"></span>Jedi Knight<span class="a2-n" data-a2-playing="jk1"></span></button>
-                      <button type="button" role="radio" aria-checked="false" data-a2-game="mots"><span class="a2-ring" aria-hidden="true"></span>Mysteries of the Sith<span class="a2-n" data-a2-playing="mots"></span></button>
-                    </div>
-                  </div>
                   <div class="a2-ctas">
                     <button class="a2-cta" type="button" data-a2-join>Join a game<span class="a2-cta-sub" id="a2-join-sub">Quick join: the game with the most players</span></button>
                     <button class="a2-cta" type="button" data-a2-host>Host a game<span class="a2-cta-sub" id="a2-host-sub">Your level, your mods</span></button>
@@ -8353,10 +8336,14 @@
       // The game a room starts, and the room's name, while its prompt is
       // open. Play JKDF2 takes either game.
       var pickerWant = null;
+      // The A2 page's Host: what a game card does with its game (a2HostIn),
+      // until the window opens again.
+      var pickerIntent = null;
 
       // A room's prompt starts its game from the files saved in the browser,
       // if there are some, instead of asking for the folder (folderOnly asks).
       function openPicker(want, folderOnly) {
+        pickerIntent = null;
         pickerWant = want && GAME_NAMES[want.game] ? want : null;
         picker.classList.remove('games-view');
         pickerTitle.textContent = pickerWant ? 'Pick your ' + GAME_NAMES[pickerWant.game] + ' folder' :
@@ -11145,6 +11132,8 @@
         var isMots = REQUIRED_MOTS.some(r => r.endsWith('.goo') && byLower[r.toLowerCase()]);
         // A room starts one game: a folder with both starts the room's, and
         // the other game's folder sends the player to its own room.
+        // The A2 page's Host, with a folder chosen outside the cards: its game's room.
+        if (!pickerWant && pickerIntent) pickerIntent(isMots ? 'mots' : 'jk1', true);
         var wantMots = pickerWant ? pickerWant.game === 'mots' : isMots;
         if (wantMots !== isMots && hasGameData(wantMots ? REQUIRED_MOTS : REQUIRED_JK, byLower))
           isMots = wantMots;
@@ -11990,7 +11979,7 @@
           var play = make('button', 'play', 'Play');
           play.type = 'button';
           play.setAttribute('aria-label', 'Play ' + GAME_NAMES[game]);
-          play.addEventListener('click', function() { startSaved(game); });
+          play.addEventListener('click', function() { if (pickerIntent) pickerIntent(game); else startSaved(game); });
           var remove = make('button', 'text-button', 'Remove');
           remove.type = 'button';
           remove.setAttribute('aria-label', 'Remove the ' + GAME_NAMES[game] + ' files saved in this browser');
@@ -12004,6 +11993,7 @@
           choose.setAttribute('role', 'button');
           choose.setAttribute('aria-label', 'Choose your ' + GAME_NAMES[game] + ' folder');
           pressWithKeys(choose);
+          choose.addEventListener('click', function() { if (pickerIntent) pickerIntent(game, true); });
           go.appendChild(choose);
         }
         about.appendChild(go);
@@ -13458,7 +13448,9 @@
       // play, the mods: "I dont want to skip that"); the link's starts with
       // none (fromLink). Not on a phone, where joining needs a computer, nor
       // for the Free Demo Room or the Imperial relay's games.
-      function roomAction(kind, id, label, fromLink) {
+      // Gets a Join or Host in lobbyLive.room ready: what the prompt wants,
+      // and the game's join settings. Null in the mock-up, which only says.
+      function roomWant(kind, id, label, fromLink) {
         // lobbyRoom: Quit comes back to this room window (jkQuitToLobby).
         // The Free Demo Room's start the demo (startDemo).
         var want = { game: ROOMS[lobbyLive.room].game, room: ROOMS[lobbyLive.room].name, lobbyRoom: lobbyLive.room,
@@ -13472,7 +13464,7 @@
         }
         if (window.jkLobbyMock) {
           showRoomNote(window.jkLobbyMock.describe(kind, label, quick, want));
-          return;
+          return null;
         }
         // A Join that was closed before picking a folder doesn't carry over.
         if (kind === 'join' && id) Module.jkJoinRoom = Number(id);
@@ -13486,6 +13478,12 @@
         delete Module.jkWatchRoom;
         delete Module.jkWatchPack;
         watchSoundAsVideo(false);
+        return want;
+      }
+
+      function roomAction(kind, id, label, fromLink) {
+        var want = roomWant(kind, id, label, fromLink);
+        if (!want) return;
         room.close();
         if (want.demo) startDemo(want);
         else openPicker(want);
@@ -19060,7 +19058,7 @@
                         files: ['my-zone', 'files'], 'move-files': ['my-zone', 'move-files'],
                         community: ['community'], start: ['help', 'start'],
                         help: ['help', 'help'], features: ['about'], support: ['about'] };
-      var a2 = { tab: 'play', web: /^https?:$/.test(location.protocol), game: 'jk1' };
+      var a2 = { tab: 'play', web: /^https?:$/.test(location.protocol) };
       var a2Zone = document.getElementById('zone');
       var a2Panels = Array.prototype.slice.call(document.querySelectorAll('.a2-panel'));
       var a2Menu = document.getElementById('a2-menu');
@@ -19163,30 +19161,7 @@
         if (tab && tab !== a2.tab) a2Show(tab, false);
       });
 
-      // ---- The game Join and Host are for: the one picked last, else the
-      // one whose files this browser has.
-      var A2_GAME_KEY = 'jkdf2mp-a2-game';
-      try {
-        var a2Saved = localStorage.getItem(A2_GAME_KEY);
-        if (a2Saved === 'jk1' || a2Saved === 'mots') a2.game = a2Saved;
-      } catch (e) {}
       function a2RoomOf(game) { return game === 'mots' ? 'sith-asteroid' : 'nar-shaddaa'; }
-      document.querySelectorAll('[data-a2-game]').forEach(function(b) {
-        b.addEventListener('click', function() {
-          a2.game = b.dataset.a2Game;
-          try { localStorage.setItem(A2_GAME_KEY, a2.game); } catch (e) {}
-          a2RenderLive();
-        });
-      });
-      // The radio group's arrow keys.
-      document.querySelector('.a2-radios').addEventListener('keydown', function(ev) {
-        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(ev.key) < 0) return;
-        ev.preventDefault();
-        a2.game = a2.game === 'jk1' ? 'mots' : 'jk1';
-        try { localStorage.setItem(A2_GAME_KEY, a2.game); } catch (e) {}
-        a2RenderLive();
-        document.querySelector('[data-a2-game="' + a2.game + '"]').focus();
-      });
 
       // The open game Join a game picks in a room (as the room window's
       // Quick Join does), or null.
@@ -19201,13 +19176,44 @@
         });
         return best ? { g: best, no: no } : null;
       }
+      // Join: the open game with the most players, in a game whose files
+      // this browser has if there is one, else in either game. Null with
+      // nothing to join.
+      function a2JoinPick() {
+        var all = [];
+        ['jk1', 'mots'].forEach(function(game) {
+          var p = lobbyLive.status ? a2QuickPick(a2RoomOf(game)) : null;
+          if (p) all.push({ game: game, g: p.g, no: p.no });
+        });
+        var mine = all.filter(function(x) { return savedKnown[x.game] === true; });
+        return (mine.length ? mine : all).reduce(function(best, x) {
+          return !best || x.g.players > best.g.players ? x : best;
+        }, null);
+      }
+      // The game this browser has files for (the one played last), else Jedi Knight.
+      function a2MyGame() {
+        var played = lastPlayed();
+        var mine = ['jk1', 'mots'].filter(function(game) { return savedKnown[game] === true; });
+        if (mine.length === 2) return (played.mots || 0) > (played.jk1 || 0) ? 'mots' : 'jk1';
+        return mine[0] || 'jk1';
+      }
       document.querySelector('[data-a2-join]').addEventListener('click', function() {
-        lobbyLive.room = a2RoomOf(a2.game);
+        var pick = a2JoinPick();
+        lobbyLive.room = a2RoomOf(pick ? pick.game : a2MyGame());
         roomAction('quick-join');
       });
+      // Host: the cards of both games first (Antonio's ask, 2026-12-12); a
+      // card's Play, or Choose its folder, hosts in that game's room.
+      function a2HostIn(game, folder) {
+        lobbyLive.room = a2RoomOf(game);
+        var want = roomWant('host');
+        if (!want) return;
+        if (folder) pickerWant = want;
+        else openPicker(want);
+      }
       document.querySelector('[data-a2-host]').addEventListener('click', function() {
-        lobbyLive.room = a2RoomOf(a2.game);
-        roomAction('host');
+        openPicker(null);
+        pickerIntent = a2HostIn;
       });
 
       // ---- The games being played, in every room: [{key, g, no}], the
@@ -19380,29 +19386,23 @@
           if (k === 'demo') { e.textContent = demo ? ' · ' + plural(demo, 'playing', 'playing') : ''; return; }
           e.textContent = ' · ' + playing[k] + ' playing' + (n[k] ? ' · ' + plural(n[k], 'game', 'games') : '');
         });
-        document.querySelectorAll('[data-a2-playing]').forEach(function(e) {
-          e.textContent = s ? playing[e.dataset.a2Playing] + ' playing' : '';
-        });
-        document.querySelectorAll('[data-a2-game]').forEach(function(b) {
-          var on = b.dataset.a2Game === a2.game;
-          b.setAttribute('aria-checked', String(on));
-          b.tabIndex = on ? 0 : -1;
-        });
 
         // Join and Host. With no open game, Host comes first and Join waits.
-        var key = a2RoomOf(a2.game);
-        var pick = s ? a2QuickPick(key) : null;
+        var pick = s ? a2JoinPick() : null;
         var join = document.querySelector('[data-a2-join]');
         var sub = document.getElementById('a2-join-sub');
         join.disabled = !!s && !pick;
         sub.textContent = !s ? 'The game with the most players' : pick ?
-          'Quick join: ' + a2Title(pick.g) + ', ' + plural(pick.g.players, 'player', 'players') : 'No open games right now';
+          'Quick join: ' + a2Title(pick.g) + ' · ' + GAME_NAMES[pick.game] + ', ' + plural(pick.g.players, 'player', 'players') :
+          'No open games right now';
         document.querySelector('.a2-ctas').classList.toggle('a2-nojoin', !!s && !pick);
         document.getElementById('a2-host-sub').textContent = s && !pick ?
           "We'll post it in the Discord and send Game alerts" : 'Your level, your mods';
         var first = document.getElementById('a2-first');
-        if (savedKnown[a2.game] === true) {
-          first.replaceChildren(el('b', null, 'Welcome back.'), ' Your ' + GAME_NAMES[a2.game] +
+        var mineSaved = ['jk1', 'mots'].filter(function(game) { return savedKnown[game] === true; });
+        if (mineSaved.length) {
+          first.replaceChildren(el('b', null, 'Welcome back.'), ' Your ' +
+                                mineSaved.map(function(game) { return GAME_NAMES[game]; }).join(' and ') +
                                 ' files are saved in this browser, so Join and Host start without asking for the folder.');
           var mine = Math.max(matchesLive.mine || 0, matchesLive.top && matchesLive.top.you ? matchesLive.top.you.last : 0);
           if (mine) {
@@ -19452,14 +19452,19 @@
             more.append(ma);
             parts.push(more);
           }
-          var looking = s.byGame[a2.game] ? s.byGame[a2.game].lobby.length : 0;
+          var looking = ['jk1', 'mots'].reduce(function(n, game) {
+            return n + (s.byGame[game] ? s.byGame[game].lobby.length : 0);
+          }, 0);
           var note = el('p', 'a2-foot-note');
-          if (looking) note.append(plural(looking, 'person', 'people') + ' in the ' + GAME_NAMES[a2.game] +
-                                   ' rooms ' + (looking === 1 ? 'is' : 'are') + ' looking for a game. ');
-          var open = el('button', 'link-button', 'Open the ' + GAME_NAMES[a2.game] + ' room');
-          open.type = 'button';
-          open.addEventListener('click', function() { openRoom(key); });
-          note.append(open, ' for tables and chat.');
+          if (looking) note.append(plural(looking, 'person', 'people') + ' in the rooms ' +
+                                   (looking === 1 ? 'is' : 'are') + ' looking for a game. ');
+          var opens = ['jk1', 'mots'].map(function(game) {
+            var b = el('button', 'link-button', GAME_NAMES[game]);
+            b.type = 'button';
+            b.addEventListener('click', function() { openRoom(a2RoomOf(game)); });
+            return b;
+          });
+          note.append('Open the ', opens[0], ' or ', opens[1], ' room for tables and chat.');
           parts.push(note);
           live.replaceChildren.apply(live, parts);
         } else {

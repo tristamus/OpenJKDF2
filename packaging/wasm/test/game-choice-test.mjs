@@ -3,9 +3,9 @@
 // the one played last first, so a player with both Jedi Knight and
 // Mysteries of the Sith saved starts either with one click (Antonio,
 // 2026-12-02: it offered only the game saved last). On the A2 page
-// (Antonio's pick, 2026-12-12) every window starts with the cards, for
-// the game Join, Host or a room asked for, or both, in place of the
-// folder prompt's words, which are in Help. Needs Playwright with
+// (Antonio's pick, 2026-12-12) every window starts with the cards, in
+// place of the folder prompt's words, which are in Help: Host shows both
+// games (his ask, the same day), Join and a room the game they ask for. Needs Playwright with
 // Chromium, as move-test.mjs does:
 // node packaging/wasm/test/game-choice-test.mjs
 //
@@ -304,10 +304,9 @@ await test('a room still starts its own game straight away', async () => {
     }
 });
 
-await test("the A2 page's Join, with the game's files not saved: that game's card alone, and its folder", async () => {
-    const { context, page, errors } = await pageWith({ mots: { daysAgo: 3 } });
+await test("the A2 page's Join, with no game's files saved: Jedi Knight's card alone, and its folder", async () => {
+    const { context, page, errors } = await pageWith({});
     try {
-        await page.locator('[data-a2-game="jk1"]').click();
         await page.locator('[data-a2-join]').click();
         await page.waitForFunction(() => document.getElementById('picker').open && !document.getElementById('picker').classList.contains('checking'));
         const s = await shown(page);
@@ -323,14 +322,57 @@ await test("the A2 page's Join, with the game's files not saved: that game's car
     }
 });
 
-await test("the A2 page's Host, with the game's files saved: straight to its start window", async () => {
-    const { context, page } = await pageWith({ mots: { daysAgo: 3 } });
+await test("the A2 page's Join, with one game's files saved: straight to that game's start window", async () => {
+    const { context, page, errors } = await pageWith({ mots: { daysAgo: 3 } });
     try {
-        await page.locator('[data-a2-game="mots"]').click();
-        await page.locator('[data-a2-host]').click();
+        await page.locator('[data-a2-join]').click();
         await page.waitForFunction(() => !document.getElementById('mod-choice').hidden, null, { timeout: 15000 });
         assert.match(await page.locator('#picker-title').textContent(), /Mysteries of the Sith/);
+        assert.equal(await page.evaluate(() => pickerWant.lobbyRoom), 'sith-asteroid');
+        assert.deepEqual(errors, []);
+    } finally {
+        await context.close();
+    }
+});
+
+// Host shows both games' cards, as Play JKDF2 did on the old page
+// (Antonio, 2026-12-12: "when someone taps on "Host a game", they can
+// choose"); the card's game is hosted in that game's room.
+await test("the A2 page's Host, with both saved: both cards, the one played last first; its Play hosts that game", async () => {
+    const { context, page, errors } = await pageWith({ jk1: { daysAgo: 1, played: 3 }, mots: { daysAgo: 4, played: 1 } });
+    try {
+        await page.locator('[data-a2-host]').click();
+        await page.waitForFunction(() => document.getElementById('picker').open && !document.getElementById('picker').classList.contains('checking') &&
+                                         document.querySelectorAll('.game-card').length === 2);
+        const s = await shown(page);
+        assert.equal(s.title, 'Choose your game');
+        assert.deepEqual(s.cards.map(c => [c[0], c[2], c[3]]), [['mots', 'Play', true], ['jk1', 'Play', false]]);
+        await page.locator('.game-card[data-game=mots] .play').click();
+        await page.waitForFunction(() => !document.getElementById('mod-choice').hidden, null, { timeout: 15000 });
+        assert.match(await page.locator('#picker-title').textContent(), /Mysteries of the Sith/);
+        assert.deepEqual(await page.evaluate(() => [pickerWant.game, pickerWant.lobbyRoom]), ['mots', 'sith-asteroid']);
         assert.equal(await page.locator('#saved-games').isVisible(), false);
+        assert.deepEqual(errors, []);
+    } finally {
+        await context.close();
+    }
+});
+
+await test("the A2 page's Host, with one game saved: the other's card asks for its folder, for a game in its room", async () => {
+    const { context, page, errors } = await pageWith({ mots: { daysAgo: 3 } });
+    try {
+        await page.locator('[data-a2-host]').click();
+        await page.waitForFunction(() => document.getElementById('picker').open && !document.getElementById('picker').classList.contains('checking') &&
+                                         document.querySelectorAll('.game-card').length === 2);
+        const s = await shown(page);
+        assert.equal(s.title, 'Choose your game');
+        const byGame = Object.fromEntries(s.cards.map(c => [c[0], [c[2], c[4]]]));
+        assert.deepEqual(byGame, { mots: ['Play', false], jk1: ['Choose its folder', true] });
+        const chooser = page.waitForEvent('filechooser', { timeout: 3000 });
+        await page.locator('.game-card[data-game=jk1] label.play').click();
+        await chooser;
+        assert.deepEqual(await page.evaluate(() => [pickerWant.game, pickerWant.lobbyRoom]), ['jk1', 'nar-shaddaa']);
+        assert.deepEqual(errors, []);
     } finally {
         await context.close();
     }
