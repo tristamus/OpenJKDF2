@@ -3124,6 +3124,9 @@ static int wsrelay_straightRoom = -1;
 static int wsrelay_bStraightImperial = 0;
 // When the step due now became due, for the Imperial list's wait.
 static uint32_t wsrelay_msecStraightStep = 0;
+// The join screen's Ok was the straight path's own (its last step), for the
+// character screen that comes next (stdComm_WSRelay_TakeStraightJoined).
+static int wsrelay_bStraightJoined = 0;
 
 // The relay's latest game list, and the rooms behind the entries the join
 // screen is showing right now (jkGuiMultiplayer_aEntries).
@@ -3832,13 +3835,27 @@ int stdComm_WSRelay_StraightStep(int step)
     {
         wsrelay_straightStep = step < STDCOMM_WSRELAY_STRAIGHT_LIST ? step + 1 : 0;
         wsrelay_msecStraightStep = stdPlatform_GetTimeMsec();
+        wsrelay_bStraightJoined = step == STDCOMM_WSRELAY_STRAIGHT_LIST;
         return 1;
     }
+    wsrelay_bStraightJoined = 0;
     if (wsrelay_straightStep)
         stdPlatform_Printf("OpenJKDF2: Joining from a link stopped at step %d (expected %d).\n", step, wsrelay_straightStep);
     wsrelay_straightStep = 0;
     wsrelay_bStraightImperial = 0;
     return 0;
+}
+
+void stdComm_WSRelay_StraightJoinedNot()
+{
+    wsrelay_bStraightJoined = 0;
+}
+
+int stdComm_WSRelay_TakeStraightJoined()
+{
+    int was = wsrelay_bStraightJoined;
+    wsrelay_bStraightJoined = 0;
+    return was;
 }
 
 int stdComm_WSRelay_StraightImperial()
