@@ -32,7 +32,9 @@ const files = { '/': page('index.html'), '/move-out.html': page('move-out.html')
                 '/blank.html': '<!doctype html><title>blank</title>' };
 const servers = [OLD, NEW, OTHER].map(origin => {
     const server = createServer((req, res) => {
-        const body = files[new URL(req.url, origin).pathname];
+        // The page's tabs have addresses of their own, served the same page.
+        const path = new URL(req.url, origin).pathname;
+        const body = files[/^\/(watch|leaderboard|my-zone|community|help)$/.test(path) ? '/' : path];
         res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html' });
         res.end(body || 'not found');
     });
@@ -215,7 +217,8 @@ test('everything comes over, nothing already here is changed, and the page reloa
 test('asked again, everything already here is left as it is', async () => {
     const { context, oldPage, newPage } = await fresh();
     await oldPage.evaluate(seedOld);
-    await newPage.goto(NEW + '/');
+    // Your files and the move live in My Zone; the old section link opens it.
+    await newPage.goto(NEW + '/#move-files');
     await newPage.locator('#move-files [data-move-in]').click();
     await newPage.waitForEvent('load', { timeout: 60000 });
     await newPage.locator('#move-files [data-move-in]').click();

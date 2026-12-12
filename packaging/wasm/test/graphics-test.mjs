@@ -19,7 +19,7 @@ function cut(from, to) {
 }
 const code = cut('      // ---- Graphics acceleration', '      // Checked once, when the page opens');
 const jitCode = cut("      // ---- Edge's enhanced security", '      // Timed once, when the page opens');
-const timedCode = cut('      // Timed once, when the page opens', '        </script>\n\n        <div class="layout">');
+const timedCode = cut('      // Timed once, when the page opens', '        </script>\n\n        <main class="a2-main">');
 
 // A browser whose WebGL 2 draws with `renderer`, or has none (null). With
 // caveat set, asking for a context that needs the graphics card fails.
@@ -423,7 +423,7 @@ test('the resist-fingerprinting note says what it limits, and how to lift it for
 
 test('the notices are filled in before the rest of the page is read', () => {
     const at = s => { const i = html.indexOf(s); assert.ok(i > 0, 'index.html has ' + s); return i; };
-    const layout = at('<div class="layout">');
+    const layout = at('<main class="a2-main">');
     for (const call of ["showGfxNotice(document.getElementById('gfx-notice'), gfxCheck);",
                         "jitCheck().then(function(r) {"]) {
         assert.ok(at(call) > at('id="move-notice"'), call + ' comes after the notices');
@@ -520,7 +520,7 @@ test('Hide still wins over a remembered slow test, and other browsers never star
 // gfxCheck, jitRatio and privacyOn). Each script runs in one made-up window,
 // as a browser runs them.
 
-const noticesScript = cut('      // ---- The notices above, filled in here', '        </script>\n\n        <div class="layout">');
+const noticesScript = cut('      // ---- The notices above, filled in here', '        </script>\n\n        <main class="a2-main">');
 const pickerNotices = '        var problem = browserProblem();\n' +
     cut("        showGfxNotice(document.getElementById('picker-gfx')", '        if (!picker.open) picker.showModal();');
 

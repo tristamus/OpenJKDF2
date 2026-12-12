@@ -339,10 +339,12 @@ test('The main menu offers both saved games to the cards, while a MotS room star
     const gameFiles = { async info(game) { queried.push(game); return records[game]; } };
     const picker = { open: true, classList: { remove() {} }, querySelector() { return { hidden: false }; } };
     const code = cut(html, '      async function offerSaved(', '      function startSaved(');
-    const offer = new Function('gameFiles', 'picker', 'showGames', 'startSaved',
+    // a2Cards: the A2 page's cards in place of the folder prompt (not here,
+    // the old folder prompt; game-choice-test.mjs covers the A2 page's).
+    const offer = new Function('gameFiles', 'picker', 'showGames', 'startSaved', 'a2Cards',
         'let savedAsked = 0, savedKnown = {}, keptReady = Promise.resolve(), readingFolder = false; ' +
         'const modChoice = { hidden: true }; function hideSaved() {}\n' + code + '\nreturn offerSaved;'
-    )(gameFiles, picker, games => shown.push(games.map(info => info.game)), game => started.push(game));
+    )(gameFiles, picker, games => shown.push(games.map(info => info.game)), game => started.push(game), () => false);
 
     await offer(null, false);
     assert.deepEqual(shown, [['jk1', 'mots']]);

@@ -3670,6 +3670,568 @@
         --backdrop: url("rooms/bespin-demo.8b363cd3.webp");
       }
     </style>
+    <style>
+      /* ---- The home page, A2 (Antonio's pick, 2026-12-12): one page whose
+         tabs (Play, Watch, Leaderboard, My Zone, Community, Help) switch in
+         place, each with an address of its own (/watch, /leaderboard...),
+         under a header and a gold tab bar that run the screen's full width,
+         with the content in a centred 1280 px column. Zone windows (a
+         title bar over a panel) hold everything. The look's colours are the
+         --a-* variables, one set per look (2000, 2001-2006). Only the home
+         page changed: the room windows, the folder prompt, the game and
+         watching are as they were. */
+      #zone {
+        --a-bg: #336666; --a-bgd: #003333; --a-bgl: #669999; --a-mut: #c2e3e3; --a-acc: #ffcc66;
+        --a-bar: #ffcc66; --a-barink: #000; --a-barhov: #ffe0a0;
+        --a-ctat: #ffe7a8; --a-ctam: #ffcc66; --a-ctab: #e8a93a; --a-ctaink: #1a1a00; --a-ctabr: #ffe7a8;
+        --a-pan: #003333; --a-panink: #fff; --a-panmut: #c2e3e3; --a-plnk: #ffffcc; --a-plnkh: #ffcc66;
+        --a-ph: #ffcc66; --a-phink: #000; --a-line: #669999;
+        --a-btn: #669999; --a-btnbr: #99cccc; --a-btnink: #fff; --a-live: #33cc66; --a-bars: #ffcc66;
+        --a-chip: rgba(127, 127, 127, 0.2); --a-you: rgba(255, 204, 102, 0.16);
+      }
+      html.style-2001 #zone {
+        --a-bg: #006699; --a-bgd: #004c73; --a-bgl: #53b5e6; --a-mut: #d6ecf7; --a-acc: #ffcc66;
+        --a-bar: #1f7fb8; --a-barink: #fff; --a-barhov: #2a8fcb;
+        --a-ctat: #ff9933; --a-ctam: #ff6600; --a-ctab: #c94a00; --a-ctaink: #fff; --a-ctabr: #ffb366;
+        --a-pan: #ffffff; --a-panink: #002643; --a-panmut: #4a6b80; --a-plnk: #005a87; --a-plnkh: #c94a00;
+        --a-ph: #e1eff6; --a-phink: #005a87; --a-line: #9fc9e0;
+        --a-btn: #1f7fb8; --a-btnbr: #8fd0f2; --a-btnink: #fff; --a-live: #17803f; --a-bars: #1f7fb8;
+        --a-you: rgba(31, 127, 184, 0.14);
+      }
+      #zone .zone-page.a2 { max-width: none; font: 14px/1.4 Arial, Helvetica, sans-serif; }
+      #zone .a2-col { max-width: 1280px; margin: 0 auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
+
+      /* Header: the name, and how many are online. */
+      #zone .a2-head { background: var(--a-bgd); border-bottom: 1px solid #000; }
+      #zone .a2-head-in { display: flex; align-items: center; gap: 24px; padding-top: 12px; padding-bottom: 12px; }
+      #zone a.a2-brand { display: block; color: #fff; text-decoration: none; }
+      #zone .a2-mark { display: block; font: italic bold 32px/1 Verdana, Geneva, sans-serif; letter-spacing: -2px;
+        white-space: nowrap; color: #fff; }
+      #zone .a2-mark span { color: var(--a-acc); }
+      #zone .a2-sub { display: block; margin-top: 3px; font: bold 15px Verdana, Geneva, sans-serif; letter-spacing: 3px;
+        color: var(--a-mut); text-transform: uppercase; }
+      #zone .a2-fill { flex: 1; }
+      #zone .a2-online { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid var(--a-line);
+        background: rgba(0, 0, 0, 0.25); color: #fff; font: bold 12px Verdana, Geneva, sans-serif; white-space: nowrap; }
+      #zone .a2-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%;
+        background: var(--a-live); margin-right: 6px; vertical-align: 1px; }
+      #zone .a2-dot.off { background: var(--a-line); }
+      #zone .a2-menu-btn { display: none; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid var(--a-line);
+        background: transparent; color: #fff; font: bold 13px Verdana, Geneva, sans-serif; cursor: pointer; }
+
+      /* The gold tab bar: its lines run edge to edge, the tabs sit in the column. */
+      #zone .a2-bar { background: var(--a-bar); border-top: 1px solid #000; border-bottom: 1px solid #000; }
+      #zone .a2-tabs { display: flex; flex-wrap: wrap; font: bold 15px Arial, Helvetica, sans-serif; }
+      #zone .a2-tabs a { padding: 3px 14px; border-right: 1px solid #000; color: var(--a-barink); text-decoration: none; }
+      #zone .a2-tabs a:first-child { border-left: 1px solid #000; }
+      #zone .a2-tabs a:hover { background: var(--a-barhov); color: var(--a-barink); }
+      #zone .a2-tabs a[aria-current=page] { background: var(--a-bgd); color: var(--a-acc); }
+      #zone .a2-tabs .a2-phone-label { display: none; }
+
+      /* The notices (graphics acceleration, Edge's enhanced security, the
+         old address): one strip under the bar, in the column. */
+      #zone .a2 > .gfx-notice { max-width: 1232px; margin: 14px auto 0; box-sizing: border-box; }
+
+      /* Zone windows. */
+      #zone .a2-win { background: var(--a-pan); color: var(--a-panink); border: 1px solid #000;
+        box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); min-width: 0; }
+      #zone .a2-win > h2 { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+        padding: 4px 10px; background: var(--a-ph); color: var(--a-phink); border: 0; border-bottom: 1px solid #000;
+        font: bold 14px Verdana, Geneva, sans-serif; }
+      #zone .a2-win > h2 .a2-right { font: 12px Arial, Helvetica, sans-serif; text-align: right; }
+      #zone .a2-win > h2 .a2-right a { color: inherit; }
+      #zone .a2-win-b { padding: 10px 12px; }
+      #zone .a2-win a { color: var(--a-plnk); }
+      #zone .a2-win a:hover { color: var(--a-plnkh); }
+      #zone .a2-win .link-button { color: var(--a-plnk); }
+      #zone .a2-win .link-button:hover { color: var(--a-plnkh); }
+      #zone .a2-mut, #zone .a2-win .fine { color: var(--a-panmut); }
+      #zone .a2-win p { margin: 0 0 8px; }
+      #zone .a2-win p:last-child { margin-bottom: 0; }
+      #zone .a2-big { margin: 0 0 6px; font: bold 18px Verdana, Geneva, sans-serif; }
+      #zone .a2-tag { white-space: nowrap; font: 11px Arial, Helvetica, sans-serif; font-weight: normal; padding: 0 4px;
+        border: 1px solid var(--a-line); color: var(--a-panmut); }
+      #zone .a2-chip { margin-left: 6px; padding: 0 5px; font: bold 10px Verdana, Geneva, sans-serif; letter-spacing: 0.3px;
+        background: var(--a-chip); color: var(--a-panink); vertical-align: 1px; white-space: nowrap; }
+
+      /* Buttons: the gold call to action, and the Zone's own. */
+      #zone .a2-cta { box-sizing: border-box; padding: 12px 30px; border: 2px outset var(--a-ctabr);
+        background: linear-gradient(var(--a-ctat), var(--a-ctam) 55%, var(--a-ctab)); color: var(--a-ctaink);
+        font: bold 22px/1.15 Verdana, Geneva, sans-serif; text-align: center; cursor: pointer; text-decoration: none; }
+      #zone .a2-cta:hover { filter: brightness(1.06); color: var(--a-ctaink); }
+      #zone .a2-cta:active { border-style: inset; }
+      #zone .a2-cta-sub { display: block; margin-top: 3px; font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-cta[disabled] { padding: 12px 24px; border: 2px solid rgba(255, 255, 255, 0.35); background: transparent;
+        color: var(--a-mut); font-size: 18px; cursor: default; filter: none; }
+      #zone .a2-cta.mid { padding: 8px 16px; font-size: 15px; }
+      #zone .a2-cta.small { padding: 5px 16px; font-size: 14px; }
+      #zone .a2-cta.full { width: 100%; padding: 12px 14px; font-size: 16px; }
+      #zone .a2-btn { display: inline-block; box-sizing: border-box; padding: 5px 14px; border: 2px outset var(--a-btnbr);
+        background: var(--a-btn); color: var(--a-btnink); font: bold 13px Verdana, Geneva, sans-serif; cursor: pointer;
+        text-decoration: none; text-align: center; }
+      #zone .a2-btn:hover { filter: brightness(1.1); color: var(--a-btnink); }
+      #zone .a2-btn:active { border-style: inset; }
+      #zone .a2-btn.small { padding: 4px 10px; font-size: 12px; }
+      #zone .a2-btn.full { width: 100%; padding: 11px 12px; font-size: 14px; }
+      #zone .a2-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+      /* Play: the hero, a random vanilla level behind it. */
+      #zone .a2-hero { position: relative; overflow: hidden; border-bottom: 1px solid #000; background: var(--a-bgd); }
+      #zone .a2-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+        object-position: 60% 45%; }
+      #zone .a2-hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--a-bgd) 0,
+        var(--a-bgd) 34%, rgba(0, 0, 0, 0.55) 62%, rgba(0, 0, 0, 0.18) 100%); }
+      #zone .a2-hero-in { position: relative; padding-top: 34px; padding-bottom: 38px; display: flex; flex-wrap: wrap;
+        gap: 32px; align-items: flex-start; }
+      #zone .a2-hero-main { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+      #zone .a2-hero h1 { margin: 0; font: bold 34px/1.15 Verdana, Geneva, sans-serif; letter-spacing: -1px; color: #fff; }
+      #zone .a2-lede { margin: 0; max-width: 520px; font: 16px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
+      #zone .a2-hero-main > p { margin: 0; font: 14px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
+      #zone .a2-hero-main > p b { color: #fff; }
+      #zone .a2-hero-main > p.a2-demo-line { color: #fff; }
+      #zone .a2-hero-main > p.a2-demo-line b { color: var(--a-acc); }
+      #zone .a2-hero-side { flex: 1 1 440px; min-width: 0; max-width: 560px; }
+      #zone .a2-caption { position: absolute; right: 16px; bottom: 10px; margin: 0; padding: 3px 9px;
+        background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); font: 12px Arial, Helvetica, sans-serif;
+        color: #fff; }
+      #zone .a2-caption:empty { display: none; }
+      #zone .a2-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+      #zone .a2-pick-label { font: bold 13px Verdana, Geneva, sans-serif; color: var(--a-mut); }
+      #zone .a2-radios { display: flex; flex-wrap: wrap; }
+      #zone .a2-radios button { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid #000;
+        background: rgba(0, 0, 0, 0.35); color: #fff; font: bold 14px Verdana, Geneva, sans-serif; cursor: pointer; }
+      #zone .a2-radios button[aria-checked=true] { background: var(--a-acc); color: #000; }
+      #zone .a2-ring { flex: none; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+        border: 2px solid currentColor; box-sizing: border-box; }
+      #zone [aria-checked=true] > .a2-ring::after { content: ""; width: 6px; height: 6px; border-radius: 50%;
+        background: currentColor; }
+      #zone .a2-radios .a2-n { font: 12px Arial, Helvetica, sans-serif; opacity: 0.85; }
+      #zone .a2-ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+      #zone .a2-phone-intro { display: none; }
+
+      /* Live now: the games being played, in both games. */
+      #zone .a2-games { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-games img { flex: none; width: 64px; height: 42px; object-fit: cover; border: 1px solid #000; background: #000; }
+      #zone .a2-g-main { flex: 1; min-width: 0; }
+      #zone .a2-g-title { font: bold 14px Verdana, Geneva, sans-serif; overflow-wrap: anywhere; }
+      #zone .a2-g-line { font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); overflow-wrap: anywhere; }
+      #zone .a2-g-acts { display: flex; gap: 6px; flex: none; align-items: center; }
+      #zone .a2-g-acts .a2-mut { font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-foot-note { margin: 10px 0 0; font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-quiet { display: flex; flex-direction: column; gap: 10px; }
+      #zone .a2-quiet p { margin: 0; font: 14px/1.45 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-quiet p b { color: var(--a-panink); }
+      #zone .a2-quiet p.a2-big { font: bold 18px Verdana, Geneva, sans-serif; color: var(--a-panink); }
+      #zone .a2-hours-bars { display: flex; gap: 2px; height: 46px; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-hours-bars span { flex: 1; align-self: flex-end; background: var(--a-bars); border-radius: 2px 2px 0 0;
+        opacity: 0.55; min-height: 2px; }
+      #zone .a2-hours-bars span.peak { opacity: 1; }
+      #zone .a2-hours-axis { display: flex; justify-content: space-between; margin-top: 2px;
+        font: 11px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+
+      /* Under the hero: top players, latest matches, where to find players. */
+      #zone .a2-row3 { padding-top: 26px; padding-bottom: 26px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px; align-items: start; }
+      #zone .a2-t { border-collapse: separate; border-spacing: 0; width: 100%; font: 13px Arial, Helvetica, sans-serif; }
+      #zone .a2-t th, #zone .a2-t td { padding: 4px 6px; border-bottom: 1px solid var(--a-line); text-align: left;
+        font-weight: normal; background: none; color: inherit; }
+      #zone .a2-t thead th { font-weight: bold; font-size: 12px; }
+      #zone .a2-t tbody tr:last-child td { border-bottom: 0; }
+      #zone .a2-t .num { text-align: right; }
+      #zone .a2-t tr.you td { background: var(--a-you); }
+      #zone .a2-t td.empty { color: var(--a-panmut); }
+      #zone .a2-links { margin: 10px 0 0; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-list { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-list > li { padding: 6px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-list > li:last-child { border-bottom: 0; }
+      #zone .a2-list .a2-sub-line { font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-list a.a2-strong { font-weight: bold; }
+      #zone .a2-find { display: flex; flex-direction: column; gap: 10px; font: 13px/1.4 Arial, Helvetica, sans-serif; }
+      #zone .a2-find li { padding: 0; border: 0; }
+      #zone .a2-seg-mini { display: inline-flex; }
+      #zone .a2-seg-mini button { padding: 0 6px; border: 1px solid var(--a-phink); background: transparent;
+        color: var(--a-phink); font: bold 11px Verdana, Geneva, sans-serif; cursor: pointer; }
+      #zone .a2-seg-mini button + button { border-left: 0; }
+      #zone .a2-seg-mini button[aria-pressed=true] { background: var(--a-phink); color: var(--a-ph); }
+
+      /* Game Rooms: every room name of the old Zone, in two columns of windows. */
+      #zone .a2-rooms { padding-bottom: 30px; }
+      #zone .a2-h2 { margin: 0 0 4px; padding-bottom: 2px; display: flex; justify-content: space-between; align-items: baseline;
+        gap: 12px; border: 0; border-bottom: 1px solid var(--a-bgl); font: bold 19px Arial, Helvetica, sans-serif; color: #fff; }
+      #zone .a2-h2 small { font: 14px Arial, Helvetica, sans-serif; color: var(--a-mut); }
+      #zone .a2-note { margin: 0 0 14px; font: 14px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
+      #zone .a2-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+      #zone .a2-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+      #zone .a2-roomlist { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-roomlist li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-roomlist li:last-child { border-bottom: 0; }
+      #zone .a2-roomlist img { flex: none; width: 72px; height: 44px; object-fit: cover; border: 1px solid #000; background: #000; }
+      #zone .a2-rname { flex: 1; min-width: 0; }
+      #zone .a2-rname .link-button { font: bold 15px Arial, Helvetica, sans-serif; text-align: left; }
+      #zone .a2-rname .a2-mut { font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-chev { display: none; font: bold 18px Verdana, Geneva, sans-serif; color: var(--a-panmut); }
+      #zone .a2-rooms-win > h2 { display: none; }
+      #zone .a2-rooms-win { background: none; border: 0; box-shadow: none; }
+      #zone .a2-group-sub { display: none; }
+
+      /* The other tabs: a page title, then windows. */
+      #zone .a2-wrap { padding-top: 26px; padding-bottom: 34px; display: flex; flex-direction: column; gap: 20px; }
+      #zone .a2-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px;
+        padding-bottom: 4px; }
+      #zone .a2-title h1 { margin: 0; font: bold 30px/1.15 Verdana, Geneva, sans-serif; letter-spacing: -1px; color: #fff; }
+      #zone .a2-title p { margin: 6px 0 0; max-width: 760px; font: 15px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
+      #zone .a2-title-right { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      #zone .a2-seg { display: inline-flex; flex-wrap: wrap; }
+      #zone .a2-seg button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid #000;
+        background: rgba(0, 0, 0, 0.3); color: #fff; font: bold 13px Verdana, Geneva, sans-serif; cursor: pointer; }
+      #zone .a2-seg button + button { border-left: 0; }
+      #zone .a2-seg button[aria-pressed=true], #zone .a2-seg button[aria-selected=true] { background: var(--a-acc); color: #000; }
+      #zone .a2-side-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+      #zone .a2-check { display: flex; gap: 9px; align-items: flex-start; font: bold 14px Arial, Helvetica, sans-serif;
+        cursor: pointer; }
+      #zone .a2-check input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: #e8a93a; flex: none; }
+      #zone .a2-check .fine { display: block; font: 12px/1.4 Arial, Helvetica, sans-serif; font-weight: normal;
+        color: var(--a-panmut); }
+      #zone .a2-rule { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--a-line); }
+      #zone .a2-3col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+      #zone .a2-links-list { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-links-list li { padding: 8px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-links-list li:last-child { border-bottom: 0; }
+      #zone .a2-links-list a { font: bold 15px Verdana, Geneva, sans-serif; }
+      #zone .a2-links-list .a2-sub-line { font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-badge { white-space: nowrap; font: bold 10px Verdana, Geneva, sans-serif; padding: 0 4px; background: var(--a-acc);
+        color: #000; vertical-align: 2px; }
+      #zone .a2-qa { padding: 8px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-qa:last-child { border-bottom: 0; }
+      #zone .a2-qa summary { cursor: pointer; font: bold 14px Arial, Helvetica, sans-serif; }
+      #zone .a2-qa > div { margin-top: 6px; font: 13px/1.5 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-qa code, #zone .a2-win code { font: bold 13px 'Courier New', monospace; color: inherit; }
+      #zone .a2-steps { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-steps li { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-steps li:last-child { border-bottom: 0; }
+      #zone .a2-steps .a2-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; background: var(--a-acc);
+        color: #000; font: bold 13px Verdana, Geneva, sans-serif; }
+      #zone .a2-steps b.a2-st { font: bold 15px Verdana, Geneva, sans-serif; }
+      #zone .a2-steps .a2-sub-line { font: 13px/1.45 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-toc { position: sticky; top: 12px; }
+      #zone .a2-toc ul { list-style: none; margin: 0; padding: 6px 0; }
+      #zone .a2-toc a { display: block; padding: 6px 14px; font: bold 14px Arial, Helvetica, sans-serif; text-decoration: none; }
+      #zone .a2-toc a:hover { background: var(--a-ph); color: var(--a-phink); }
+      #zone .a2-help-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+      #zone .a2-zone-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+      #zone .a2-bot { display: flex; gap: 16px; align-items: center; padding: 12px 16px; flex-wrap: wrap; }
+      #zone .a2-bot-badge { flex: none; padding: 4px 8px; background: #5865f2; color: #fff; font: bold 12px Verdana, Geneva, sans-serif; }
+
+      /* Watch: a card per game being played. */
+      #zone .a2-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+      #zone .a2-card { display: flex; flex-direction: column; }
+      #zone .a2-card-pic { position: relative; display: block; border: 0; border-bottom: 1px solid #000; padding: 0;
+        background: #000; cursor: pointer; width: 100%; }
+      #zone .a2-card-pic img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+      #zone .a2-card-pic .a2-on { position: absolute; left: 8px; top: 8px; padding: 2px 8px; background: rgba(0, 0, 0, 0.7);
+        color: #fff; font: bold 12px Verdana, Geneva, sans-serif; }
+      #zone .a2-card-pic .a2-watching { position: absolute; right: 8px; top: 8px; padding: 2px 8px; background: rgba(0, 0, 0, 0.7);
+        color: #fff; font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-card-b { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+      #zone .a2-card-b .a2-g-title { font-size: 17px; }
+      #zone .a2-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+      #zone .a2-names li { padding: 1px 7px; border: 1px solid var(--a-line); font: 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-card-acts { margin-top: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      #zone .a2-watch-empty { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+      #zone .a2-page-note { margin: 0; font: 13px/1.45 Arial, Helvetica, sans-serif; color: var(--a-mut); }
+
+      /* Footer: the links, Donate, the look. */
+      #zone .a2-foot { background: var(--a-bgd); border-top: 1px solid #000; padding: 14px 20px; font: 12px Arial, Helvetica, sans-serif;
+        color: var(--a-mut); display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: center; }
+      #zone .a2-foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
+      #zone .a2-foot-links a { color: var(--a-mut); }
+      #zone .a2-foot-links a:hover { color: var(--a-acc); }
+      #zone a.a2-donate { display: inline-block; padding: 2px 9px; border: 1px solid var(--a-acc); background: rgba(255, 204, 102, 0.14);
+        color: var(--a-acc); font: bold 12px Verdana, Geneva, sans-serif; text-decoration: none; white-space: nowrap; }
+      #zone a.a2-donate:hover { background: rgba(255, 204, 102, 0.28); color: var(--a-acc); }
+      #zone .a2-foot .style-pick { margin: 0; padding: 0; color: var(--a-mut); }
+      #zone .a2-foot-fine { flex-basis: 100%; margin: 0; }
+      #zone .a2-foot-fine a { color: var(--a-mut); }
+
+      /* The phone's Menu. */
+      #zone .a2-menu { background: var(--a-pan); color: var(--a-panink); border-bottom: 1px solid #000; }
+      #zone .a2-menu ul { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-menu li a, #zone .a2-menu li button { display: flex; width: 100%; box-sizing: border-box; justify-content: space-between;
+        align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--a-line); background: none;
+        color: var(--a-panink); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }
+      #zone .a2-menu b { display: block; font: bold 16px Verdana, Geneva, sans-serif; }
+      #zone .a2-menu small { display: block; font: 12px Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-menu .a2-chev { display: inline; }
+      #zone .a2-menu-more { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+      #zone .a2-menu-more p { margin: 0; font: 13px/1.45 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-menu .style-pick { margin: 0; padding: 0; color: var(--a-panmut); }
+      html.style-2001 #zone .a2-menu .style-pick button { color: var(--a-plnk); border-color: var(--a-plnk); }
+      html.style-2001 #zone .a2-menu a.a2-donate { color: var(--a-plnk); border-color: var(--a-plnk); background: none; }
+      #zone .a2-only-phone { display: none; }
+
+      /* Narrower computers: the windows stack sooner. */
+      @media (max-width: 1100px) {
+        #zone .a2-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #zone .a2-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #zone .a2-help-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        #zone .a2-help-grid > .a2-toc { display: none; }
+        #zone .a2-zone-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        #zone .a2-zone-grid > :last-child { grid-column: 1 / -1; }
+      }
+      @media (max-width: 900px) {
+        #zone .a2-side-grid, #zone .a2-grid2, #zone .a2-3col, #zone .a2-watch-empty { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      /* Phones: no Join or Host (playing needs a computer), Live first, one
+         Game Rooms window, the Menu for the rest. */
+      @media (max-width: 700px) {
+        #zone .a2-col { padding-left: 12px; padding-right: 12px; }
+        #zone .a2-head-in { padding: 10px 14px; gap: 10px; }
+        #zone .a2-mark { font-size: 26px; }
+        #zone .a2-sub { font-size: 12px; letter-spacing: 2px; }
+        #zone .a2-online { display: none; }
+        #zone .a2-menu-btn { display: flex; }
+        #zone .a2-bar .a2-col { padding: 0; }
+        #zone .a2-tabs { flex-wrap: nowrap; font-size: 14px; }
+        #zone .a2-tabs a { flex: 1 1 auto; padding: 10px 0; text-align: center; white-space: nowrap; border-left: 0; }
+        #zone .a2-tabs a:last-child { border-right: 0; }
+        #zone .a2-tabs a[data-tab=watch] { display: none; }
+        #zone .a2-tabs .a2-desk-label { display: none; }
+        #zone .a2-tabs .a2-phone-label { display: inline; }
+        #zone .a2 > .gfx-notice { margin: 12px 12px 0; }
+        #zone .a2-hero { background: none; border: 0; overflow: visible; }
+        #zone .a2-hero-img, #zone .a2-hero-shade, #zone .a2-hero-main, #zone .a2-caption { display: none; }
+        #zone .a2-hero-in { padding-top: 14px; padding-bottom: 0; flex-direction: column; gap: 14px; }
+        #zone .a2-hero-side { flex: none; width: 100%; max-width: none; }
+        #zone .a2-phone-intro { display: block; }
+        #zone .a2-phone-intro h1 { font-size: 21px; letter-spacing: 0; line-height: 1.2; }
+        #zone .a2-phone-intro p { margin: 4px 0 0; font: 13px Arial, Helvetica, sans-serif; color: var(--a-mut); }
+        #zone .a2-games img { width: 56px; height: 37px; }
+        #zone .a2-g-acts [data-a2-join-game] { display: none; }
+        #zone .a2-g-acts .a2-btn { padding: 8px 14px; }
+        #zone .a2-row3 { padding-top: 14px; padding-bottom: 14px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+        #zone .a2-row3 > :not(.a2-top-win) { display: none; }
+        #zone .a2-rooms { padding-bottom: 14px; }
+        #zone .a2-rooms > .a2-h2, #zone .a2-rooms > .a2-note { display: none; }
+        #zone .a2-rooms-win { background: var(--a-pan); border: 1px solid #000; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); }
+        #zone .a2-rooms-win > h2 { display: flex; }
+        #zone .a2-rooms-win > .a2-rooms-in { padding: 0 12px 10px; }
+        #zone .a2-rooms-win .a2-grid2 { display: block; }
+        #zone .a2-rooms-win .a2-stack { display: block; }
+        #zone .a2-rooms-win .a2-win { border: 0; box-shadow: none; background: none; margin-top: 6px; }
+        #zone .a2-rooms-win .a2-win > h2 { display: block; padding: 6px 0 3px; background: none; color: var(--a-panink);
+          border-bottom: 1px solid var(--a-line); }
+        #zone .a2-rooms-win .a2-win > h2 .a2-right { display: none; }
+        #zone .a2-rooms-win .a2-group-sub { display: block; margin-top: 1px; font: 12px Arial, Helvetica, sans-serif;
+          color: var(--a-panmut); }
+        #zone .a2-rooms-win .a2-win-b { padding: 0 !important; }
+        #zone .a2-foot-desk { display: none; }
+        #zone .a2-roomlist li { padding: 8px 0; }
+        #zone .a2-roomlist img { width: 56px; height: 34px; }
+        #zone .a2-roomlist .a2-btn { display: none; }
+        #zone .a2-chev { display: inline; }
+        #zone .a2-only-phone { display: block; }
+        #zone .a2-only-desk { display: none; }
+        #zone .a2-wrap { padding-top: 14px; padding-bottom: 18px; gap: 14px; }
+        #zone .a2-title h1 { font-size: 21px; letter-spacing: 0; }
+        #zone .a2-title p { font-size: 13px; }
+        #zone .a2-cards { grid-template-columns: minmax(0, 1fr); }
+        #zone .a2-help-grid, #zone .a2-zone-grid { grid-template-columns: minmax(0, 1fr); }
+        #zone .a2-foot { padding: 14px; }
+        #zone .a2-title-right { flex: 1 1 100%; }
+        #zone .a2-title-right .a2-seg { width: 100%; }
+        #zone .a2-title-right .a2-seg button { flex: 1 1 auto; justify-content: center; padding: 8px 6px; }
+      }
+      /* Play's Top players (renderTop's list) and the latest matches beside the standings. */
+      #zone .a2-top { list-style: none; margin: 0; padding: 0; font: 13px Arial, Helvetica, sans-serif; }
+      #zone .a2-top li, #zone .a2-top-head { display: grid; grid-template-columns: 12% minmax(0, 1fr) auto; gap: 6px;
+        padding: 4px 6px; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-top-head { font: bold 12px Arial, Helvetica, sans-serif; }
+      #zone .a2-top-head span:last-child, #zone .a2-top .score { text-align: right; }
+      #zone .a2-top li:last-child { border-bottom: 0; }
+      #zone .a2-top li.you { background: var(--a-you); }
+      #zone .a2-top a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #zone .a2-top-you { margin: 8px 0 0; font: 13px Arial, Helvetica, sans-serif; }
+      #zone .a2-top-you a { display: flex; justify-content: space-between; gap: 10px; }
+      #zone .a2-scroll { overflow-x: auto; }
+      #zone .a2-standings td.name .tag { margin-left: 6px; padding: 0 4px; background: var(--a-acc); color: #000;
+        font: bold 10px Verdana, Geneva, sans-serif; }
+      #zone .a2-standings tr.you td { background: var(--a-you); }
+      #zone .a2-latest-rows { list-style: none; margin: 0; padding: 0; }
+      #zone .a2-latest-rows li { padding: 7px 0; border-bottom: 1px solid var(--a-line); }
+      #zone .a2-latest-rows li:last-child { border-bottom: 0; }
+      #zone .a2-latest-rows li > a { font: bold 15px Verdana, Geneva, sans-serif; }
+      #zone .a2-latest-rows small { display: block; margin-top: 2px; font: 12px Arial, Helvetica, sans-serif;
+        color: var(--a-panmut); }
+      #zone .a2-ctas.a2-nojoin [data-a2-host] { order: -1; }
+      #zone .a2-win .shots { margin: 12px 0 0; }
+      #zone .a2 .link-button { display: inline; width: auto; padding: 0; font: inherit; text-align: left; }
+      #zone .a2 .a2-rname .link-button { font: bold 15px Arial, Helvetica, sans-serif; }
+      #zone .a2 .link-button.a2-strong { font-weight: bold; }
+      #zone a.a2-cta, #zone .a2-win a.a2-cta, #zone a.a2-cta:hover { color: var(--a-ctaink); text-decoration: none; }
+      #zone a.a2-btn, #zone .a2-win a.a2-btn, #zone a.a2-btn:hover { color: var(--a-btnink); text-decoration: none; }
+
+      /* My Zone > Your game files. */
+      #zone ul.a2-files { list-style: none; margin: 0; padding: 0; }
+      #zone ul.a2-files li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--a-line); }
+      #zone ul.a2-files li:first-child { padding-top: 0; border-top: 0; }
+      #zone ul.a2-files .a2-files-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+      #zone ul.a2-files .link-button { color: var(--a-plnk); text-decoration: underline; }
+      #zone .a2-files-why { margin: 8px 0 0; color: var(--a-acc); }
+      #zone .a2-check[hidden] { display: none; }
+      /* ---- The Join / Host windows on the A2 page (Antonio's picks,
+         2026-12-12). Step 1, Choose your game: the game cards side by side,
+         or the one game a room or Join / Host asked for; what the folder
+         prompt explained is in Help. Step 2, the start window: a Mods box
+         beside Options and Start, with fewer lines and the fine print in
+         Help; only the mod lists scroll, so Start stays put. Keep up to
+         date is in My Zone. The window's own colours are the look's, as the
+         room windows'. Not in the viewing page's box (watch-embed). */
+      html.a2-page:not(.watch-embed) #picker .folder-intro,
+      html.a2-page:not(.watch-embed) #picker .games-trust,
+      html.a2-page:not(.watch-embed) #picker .actions.picker-intro,
+      html.a2-page:not(.watch-embed) #picker .picker-option .fine:not(.a2-save-fine),
+      html.a2-page:not(.watch-embed) #mod-choice .mods-about,
+      html.a2-page:not(.watch-embed) #mod-choice .library-about,
+      html.a2-page:not(.watch-embed) #mod-choice .saved-about,
+      html.a2-page:not(.watch-embed) #mod-choice .keep-folder { display: none !important; }
+      #picker .a2-save-fine, #picker .a2-pbox-h, #picker .a2-what { display: none; }
+      html.watch-embed #picker .a2-pbox, html.watch-embed #picker .a2-pside { display: contents; }
+      html.a2-page:not(.watch-embed) #picker .a2-save-fine { display: block; }
+      html.a2-page:not(.watch-embed) #picker .body { padding: 16px 20px 0; }
+      html.a2-page:not(.watch-embed) #picker .body::after { height: 20px; }
+
+      /* Step 1: two cards in an 860 px window, one in a narrow one. */
+      html.a2-page:not(.watch-embed) #picker.games-view { width: min(860px, calc(100vw - 32px)); }
+      html.a2-page:not(.watch-embed) #picker.games-view.a2-one { width: min(420px, calc(100vw - 32px)); }
+      html.a2-page:not(.watch-embed) #picker .game-cards { gap: 16px; margin: 0; }
+      html.a2-page:not(.watch-embed) #picker.a2-one .game-cards { grid-template-columns: 1fr; }
+      html.a2-page:not(.watch-embed) #picker .game-card { border: 1px solid var(--teal-light); background: none; }
+      html.a2-page:not(.watch-embed) #picker .game-card .pic { height: auto; aspect-ratio: 2 / 1; }
+      html.a2-page:not(.watch-embed) #picker .game-card .last { padding: 1px 7px; border: 0; background: var(--gold);
+        color: #000; font: bold 11px Verdana, Geneva, sans-serif; letter-spacing: 0; text-transform: none; }
+      html.a2-page:not(.watch-embed) #picker .game-card .info { gap: 8px; padding: 10px 12px 12px; }
+      html.a2-page:not(.watch-embed) #picker .game-card h2 { margin: 0; color: #fff; font: bold 17px Verdana, Geneva, sans-serif; }
+      html.a2-page:not(.watch-embed) #picker .game-card p { margin: 0; font-size: 12px; }
+      html.a2-page:not(.watch-embed) #picker .game-card .go { flex-wrap: wrap; gap: 10px 14px; }
+      html.a2-page:not(.watch-embed) #picker .game-card .go .play { flex: none; padding: 8px 26px; font-size: 17px; }
+      html.a2-page:not(.watch-embed) #picker .game-card.empty { border: 1px solid var(--teal-light); }
+      html.a2-page:not(.watch-embed) #picker .game-card.empty .pic { filter: grayscale(1) brightness(0.6); }
+      /* A game not saved here: its card asks for the folder with the big button. */
+      html.a2-page:not(.watch-embed) #picker .game-card .go label.play.second {
+        padding: 8px 16px; border: 2px outset #ffe7a8; background: linear-gradient(#ffe7a8, var(--gold) 55%, #e8a93a);
+        color: #1a1a00; font-size: 15px; text-shadow: 0 1px 0 #fff3cf; }
+      html.a2-page.style-2001:not(.watch-embed) #picker .game-card .go label.play.second {
+        border: 1px solid #c94a00; background: linear-gradient(#ffb27a, #ff8a33 45%, #ff6600 55%, #e65c00);
+        color: #fff; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.3); }
+      html.a2-page:not(.watch-embed) #picker .games-more { margin: 12px 0 0; font-size: 13px; }
+      html.a2-page:not(.watch-embed) #picker .games-more[hidden] { display: none; }
+      /* The save box: shown while a card still asks for its folder. */
+      html.a2-page:not(.watch-embed) #picker .picker-option:has(#save-option) { flex-wrap: wrap; gap: 4px 10px;
+        align-items: center; margin-top: 14px; font-size: 14px; font-weight: bold; }
+      html.a2-page:not(.watch-embed) #picker .picker-option:has(#save-option) .a2-save-fine { margin-top: 2px;
+        font-weight: normal; }
+      html.a2-page:not(.watch-embed) #picker.games-view:not(.a2-none-saved):not(:has(.game-card.empty))
+        .picker-option:has(#save-option) { display: none; }
+      html.a2-page:not(.watch-embed) #picker .a2-save-fine a { color: var(--gold); }
+      html.a2-page.style-2001:not(.watch-embed) #picker .a2-save-fine a,
+      html.a2-page.style-2001:not(.watch-embed) #picker .a2-what a { color: #fff; }
+      @media (max-width: 600px), (max-height: 600px) {
+        /* One card on a phone (watching): the picture on top, as on a computer. */
+        html.a2-page:not(.watch-embed) #picker.a2-one .game-card { flex-direction: column; }
+        html.a2-page:not(.watch-embed) #picker.a2-one .game-card .pic { width: auto; min-height: 0; border-right: 0;
+          border-bottom: 1px solid #000; }
+        html.a2-page:not(.watch-embed) #picker .body { padding: 12px 12px 0; }
+      }
+
+      /* The notices (graphics acceleration, Edge's enhanced security,
+         privacy protection): one line, with Show me how for today's steps. */
+      .gfx-notice.a2-strip { padding: 8px 10px; border-left-width: 1px; background: rgba(255, 204, 102, 0.14); }
+      .gfx-notice.a2-strip > h2 { display: flex; align-items: center; gap: 10px; margin: 0;
+        font: bold 14px/1.4 Arial, Helvetica, sans-serif; color: #fff; }
+      .gfx-notice.a2-strip > h2::before { content: "!"; flex: none; display: grid; place-items: center; width: 20px;
+        height: 20px; background: var(--gold); color: #000; font: bold 13px Verdana, Geneva, sans-serif; }
+      .gfx-notice.a2-strip > h2 .a2-strip-text { flex: 1 1 auto; min-width: 0; }
+      .gfx-notice.a2-strip:not(.a2-open) > :not(h2) { display: none; }
+      .gfx-notice.a2-strip.a2-open > h2 { margin-bottom: 8px; }
+      .gfx-notice.a2-strip .a2-strip-how { flex: none; padding: 0; border: 0; background: none; color: var(--gold);
+        font: 13px Arial, Helvetica, sans-serif; text-decoration: underline; cursor: pointer; }
+      .style-2001 .gfx-notice.a2-strip { background: rgba(255, 153, 51, 0.16); }
+      .style-2001 .gfx-notice.a2-strip > h2::before { background: var(--orange-light, #ff9933); }
+      .style-2001 .gfx-notice.a2-strip .a2-strip-how { color: #fff; }
+
+      /* Step 2: the Mods box beside Options and Start, in a 920 px window. */
+      html.a2-page:not(.watch-embed) #picker:has(#mod-choice:not([hidden])) { width: min(920px, calc(100vw - 32px)); }
+      html.a2-page:not(.watch-embed) #mod-choice:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        gap: 24px; align-items: stretch; }
+      html.a2-page:not(.watch-embed) #mod-choice:has(> .a2-mods-box .mods[hidden]) { grid-template-columns: minmax(0, 1fr); }
+      html.a2-page:not(.watch-embed) #mod-choice:has(> .a2-mods-box .mods[hidden]) > .a2-mods-box { display: none; }
+      html.a2-page:not(.watch-embed) #picker:has(#mod-choice:not([hidden])):has(.a2-mods-box .mods[hidden]) {
+        width: min(440px, calc(100vw - 32px)); }
+      html.a2-page:not(.watch-embed) #picker .a2-pbox { min-width: 0; border: 1px solid var(--teal-light); }
+      html.a2-page:not(.watch-embed) #picker .a2-pbox-h { display: flex; justify-content: space-between; align-items: baseline;
+        gap: 10px; margin: 0; padding: 6px 14px; background: rgba(127, 127, 127, 0.14); border-bottom: 1px solid var(--teal-light);
+        color: #fff; font: bold 14px Verdana, Geneva, sans-serif; }
+      html.a2-page:not(.watch-embed) #picker .a2-pbox-b { padding: 10px 14px 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice .mods { display: flex; flex-direction: column; }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-news { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-news::before { content: "\25CF  "; color: #33cc66; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-mod-scroll { max-height: 292px; overflow-y: auto; scrollbar-gutter: stable;
+        scrollbar-width: thin; scrollbar-color: var(--teal-light) transparent; padding-right: 6px; margin-right: -6px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-mod-scroll::after { content: ""; display: block; position: sticky; bottom: 0;
+        height: 22px; margin-top: -22px; background: linear-gradient(rgba(0, 0, 0, 0), var(--teal-dark)); pointer-events: none; }
+      html.a2-page:not(.watch-embed) #mod-choice fieldset { margin: 0; }
+      html.a2-page:not(.watch-embed) #mod-choice fieldset + fieldset:not([hidden]),
+      html.a2-page:not(.watch-embed) #mod-choice fieldset[hidden] + fieldset:not([hidden]) { margin-top: 10px; padding-top: 10px;
+        border-top: 1px solid var(--teal-light); }
+      html.a2-page:not(.watch-embed) #mod-choice .folder-mods[hidden] + fieldset:not([hidden]) { margin-top: 0; padding-top: 0; border-top: 0; }
+      html.a2-page:not(.watch-embed) #mod-choice legend { margin: 0 0 2px; color: var(--muted);
+        font: bold 11px Verdana, Geneva, sans-serif; letter-spacing: 0.6px; text-transform: uppercase; }
+      html.a2-page:not(.watch-embed) #mod-choice fieldset label,
+      html.a2-page:not(.watch-embed) #mod-choice fieldset label:has(input:checked) { align-items: flex-start; gap: 10px;
+        margin: 0; padding: 5px 0; background: none; border: 0; font-size: 14px; }
+      html.a2-page:not(.watch-embed) #mod-choice fieldset label input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; }
+      html.a2-page:not(.watch-embed) #mod-choice fieldset label b { font-weight: normal; }
+      html.a2-page:not(.watch-embed) #mod-choice .where { font-size: 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice label.mod-all { padding: 2px 0 4px; font-size: 13px; }
+      html.a2-page:not(.watch-embed) #mod-choice label.mod-all b { font-weight: normal; }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-count { font-size: 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-tools { order: 9; margin: 10px 0 0; padding: 10px 0 0; border: 0;
+        border-top: 1px solid var(--teal-light); font-size: 13px; }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-tools .mod-total { color: var(--muted); font-size: 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice .mod-clash { order: 8; margin: 10px 0 0; font-size: 13px; }
+      html.a2-page:not(.watch-embed) #mod-choice .remove-head { font-size: 13px; }
+      html.a2-page:not(.watch-embed) #picker.removing #mod-choice fieldset label { border: 0; }
+      html.a2-page:not(.watch-embed) #picker.removing #mod-choice fieldset label.to-remove { border: 0;
+        background-color: rgba(160, 30, 30, 0.3); }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-pside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-opts-box .a2-pbox-b { display: flex; flex-direction: column; gap: 11px;
+        padding: 12px 14px 14px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-opts-box .picker-option { margin: 0; align-items: center; font-size: 14px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-opts-box .picker-option input { width: 16px; height: 16px; margin: 0; flex: none; }
+      html.a2-page:not(.watch-embed) #mod-choice .keys-note { margin: 0; font-size: 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-pside > .actions { display: flex; flex-direction: column; align-items: stretch;
+        gap: 8px; margin: 0; padding: 0; border: 0; background: none; position: static; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-pside > .actions > .play { width: 100%; padding: 16px 20px; font-size: 26px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-pside > .actions .other-folder { align-self: flex-start; font-size: 13px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-what { display: block; margin: 0; font-size: 12px; }
+      html.a2-page:not(.watch-embed) #mod-choice .a2-what a { color: var(--gold); }
+      html.a2-page:not(.watch-embed) #picker.removing #mod-choice .a2-opts-box,
+      html.a2-page:not(.watch-embed) #picker.removing #mod-choice .a2-pside > .actions > .play,
+      html.a2-page:not(.watch-embed) #picker.removing #mod-choice .a2-what { display: none !important; }
+      /* A narrow screen: one column, Start kept in sight at the bottom as before. */
+      @media (max-width: 700px), (max-height: 600px) {
+        html.a2-page:not(.watch-embed) #mod-choice:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+        /* Start's column dissolves, so Start sticks to the window's bottom all the way down. */
+        html.a2-page:not(.watch-embed) #mod-choice .a2-pside { display: contents; }
+        html.a2-page:not(.watch-embed) #mod-choice .a2-pside > .actions { position: sticky; bottom: 0; z-index: 1;
+          margin: 0 -12px; padding: 10px 12px 12px; background-color: var(--teal-dark); border-top: 1px solid var(--teal-light); }
+        html.a2-page:not(.watch-embed) #mod-choice .a2-pside > .actions > .play { padding: 10px 20px; font-size: 20px; }
+        html.a2-page:not(.watch-embed) #mod-choice .a2-mod-scroll { max-height: none; overflow: visible; }
+      }
+    </style>
   </head>
   <body>
 
@@ -3745,43 +4307,44 @@
   </span>
 </span>
     <div id="zone">
-      <div class="zone-page">
-        <nav class="topnav" aria-label="Project links">
-          <a href="#rooms">Home</a>
-          <a href="#features">Features</a>
-          <a href="https://github.com/shinyquagsire23/OpenJKDF2">OpenJKDF2</a>
-          <a href="https://github.com/tristamus/OpenJKDF2">Source code</a>
-          <a href="#help">Help</a>
-          <div class="style-pick" role="group" aria-label="Page style">
-            <span aria-hidden="true">Style</span>
-            <button type="button" data-page-style="2000" aria-pressed="true">2000</button>
-            <button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
+      <div class="zone-page a2">
+        <script>document.documentElement.classList.add('a2-page');</script>
+        <header class="a2-head"><div class="a2-col a2-head-in">
+          <a class="a2-brand" href="/" data-tab-go="play"><span class="a2-mark">jediknight<span>.zone</span></span><span class="a2-sub">Game Rooms</span></a>
+          <span class="a2-fill"></span>
+          <span class="a2-online" aria-live="polite"><span class="a2-dot off" aria-hidden="true"></span><span id="a2-online">Connecting&hellip;</span></span>
+          <button class="a2-menu-btn" type="button" id="a2-menu-btn" aria-expanded="false" aria-controls="a2-menu"><svg aria-hidden="true" width="18" height="14" viewBox="0 0 18 14"><path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" fill="none"/></svg><span>Menu</span></button>
+        </div></header>
+        <nav class="a2-menu" id="a2-menu" aria-label="Menu" hidden>
+          <ul>
+            <li><a href="/" data-tab-go="play"><span><b>Live</b><small>Games right now, to watch</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+            <li><a href="/leaderboard" data-tab-go="leaderboard"><span><b>Leaderboard</b><small>Standings and every match</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+            <li><a href="/my-zone" data-tab-go="my-zone"><span><b>My Zone</b><small>Your screenshots and record</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+            <li><a href="/community" data-tab-go="community"><span><b>Community</b><small>Discord, Reddit, levels and mods</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+            <li><a href="/help" data-tab-go="help"><span><b>Help</b><small>How it works, problems</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+            <li data-alerts-row hidden><button type="button" data-alerts aria-haspopup="dialog"><span><b>Game alerts</b><small>Know when a game starts</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></button></li>
+            <li><a href="/about"><span><b>About</b><small>What this is, what it costs</small></span><span class="a2-chev" aria-hidden="true">&rsaquo;</span></a></li>
+          </ul>
+          <div class="a2-menu-more">
+            <p>Playing needs a computer with your copy of Jedi Knight or Mysteries of the Sith. On a phone you can watch, chat and check the standings.</p>
+            <div class="style-pick" role="group" aria-label="Page style">
+              <span aria-hidden="true">Style</span>
+              <button type="button" data-page-style="2000" aria-pressed="true">2000</button>
+              <button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
+            </div>
+            <div><a class="a2-donate" href="https://www.paypal.com/donate/?hosted_button_id=CSBG7FWWAAYW4" target="_blank" rel="noopener">Donate with PayPal or Venmo</a></div>
           </div>
         </nav>
-
-        <header class="masthead">
-          <div class="brand">
-            <div class="brand-mark">jediknight<span>.zone</span></div>
-            <div class="brand-sub">Game Rooms</div>
-          </div>
-          <div class="banner">
-            <p>Jedi Knight and Mysteries of the Sith multiplayer, right in your browser.
-              <small>Bring your own copy of the game. Nothing to install.</small></p>
-            <button class="play" type="button" data-play>Play JKDF2</button>
-          </div>
-        </header>
-
-        <nav class="goldnav" aria-label="Sections">
-          <a href="#rooms">Game Rooms</a>
-          <a href="#leaderboard" data-matches hidden>Leaderboard</a>
-          <a href="#screenshots">Screenshots</a>
-          <a href="#features">Features</a>
-          <a href="#community">Community</a>
-          <a href="#start">Getting Started</a>
-          <a href="#files">Your Files</a>
-          <a href="#help">Help</a>
-        </nav>
-        <p class="tagline">Free to play. No account needed.</p>
+        <div class="a2-bar"><div class="a2-col">
+          <nav class="a2-tabs" aria-label="Sections">
+            <a href="/" data-tab="play"><span class="a2-desk-label">Play</span><span class="a2-phone-label">Live</span></a>
+            <a href="/watch" data-tab="watch">Watch</a>
+            <a href="/leaderboard" data-tab="leaderboard">Leaderboard</a>
+            <a href="/my-zone" data-tab="my-zone">My Zone</a>
+            <a href="/community" data-tab="community">Community</a>
+            <a href="/help" data-tab="help">Help</a>
+          </nav>
+        </div></div>
         <section class="gfx-notice" id="gfx-notice" role="alert" hidden></section>
         <section class="gfx-notice jit-notice" id="jit-notice" role="status" hidden></section>
         <section class="gfx-notice move-notice" id="move-notice" role="status" hidden>
@@ -4201,331 +4764,545 @@
       }
         </script>
 
-        <div class="layout">
-          <aside class="sidebar">
-            <div class="boxart" aria-hidden="true"><b>Jedi Knight</b><span>Dark Forces II</span></div>
-            <ul>
-              <li><a href="#rooms" class="here">Game Rooms</a></li>
-              <li data-matches hidden><a href="#leaderboard">Leaderboard</a></li>
-              <li><a href="#screenshots">Your Screenshots</a></li>
-              <li><a href="#features">Features</a></li>
-              <li><a href="#community">Community</a></li>
-              <li><a href="#start">Getting Started</a></li>
-              <li><a href="#files">Your Files</a></li>
-              <li><a href="#help">Game Help</a></li>
-            </ul>
-            <div class="side-matches" id="side-top" data-matches hidden>
-              <h2>Top Players</h2>
-              <div class="side-top-head">
-                <span id="side-top-period">This Week</span>
-                <span class="side-top-games" role="group" aria-label="Game">
-                  <button type="button" data-top-game="jk1" aria-pressed="true" title="Jedi Knight">JK</button>
-                  <button type="button" data-top-game="mots" aria-pressed="false" title="Mysteries of the Sith">MotS</button>
-                </span>
+        <main class="a2-main">
+          <!-- Play: Join or Host first, then the games on now, the standings,
+               the latest matches, and every room name of the old Zone. -->
+          <div class="a2-panel" data-panel="play">
+            <section class="a2-hero" aria-label="Play">
+              <img class="a2-hero-img" id="a2-hero-img" alt="" decoding="async" fetchpriority="high" hidden>
+              <script>
+                // The hero's picture: one of the vanilla levels, rendered in this
+                // game at 2,880 px with no HUD, a different one on every visit
+                // (Antonio, 2026-12-12). Phones don't show it, so don't fetch it.
+                (function() {
+                  var HEROES = [
+                    { src: 'rooms/hero-jk1-m10.1916149c.webp', src2: 'rooms/hero-jk1-m10-2x.42749110.webp', pos: '60% 45%',
+                      what: 'Canyon Oasis, Jedi Knight multiplayer' },
+                    { src: 'rooms/hero-jk1-c2.72a288d0.webp', src2: 'rooms/hero-jk1-c2-2x.d1cfc3d9.webp', pos: '60% 50%',
+                      what: 'The Arena of Dark and Light, Jedi Capture the Flag' }
+                  ];
+                  if (window.matchMedia && matchMedia('(max-width: 700px)').matches) return;
+                  var last = -1, i;
+                  try { last = Number(localStorage.getItem('jkdf2mp-hero-last')); } catch (e) {}
+                  do { i = Math.floor(Math.random() * HEROES.length); } while (HEROES.length > 1 && i === last);
+                  try { localStorage.setItem('jkdf2mp-hero-last', String(i)); } catch (e) {}
+                  var h = HEROES[i], img = document.getElementById('a2-hero-img');
+                  img.srcset = h.src + ' 1440w, ' + h.src2 + ' 2880w';
+                  img.sizes = '100vw';
+                  img.src = h.src;
+                  img.style.objectPosition = h.pos;
+                  img.hidden = false;
+                  window.jkHeroWhat = 'Behind this: ' + h.what;
+                })();
+              </script>
+              <div class="a2-hero-shade"></div>
+              <div class="a2-col a2-hero-in">
+                <div class="a2-hero-main">
+                  <h1>Play Jedi Knight online,<br>right in your browser.</h1>
+                  <p class="a2-lede">Jedi Knight and Mysteries of the Sith multiplayer. Bring your own copy from Steam
+                    or GOG. Nothing to install, no account, free.</p>
+                  <div class="a2-pick"><span class="a2-pick-label" id="a2-game-pick">Join or host in</span>
+                    <div class="a2-radios" role="radiogroup" aria-labelledby="a2-game-pick">
+                      <button type="button" role="radio" aria-checked="true" data-a2-game="jk1"><span class="a2-ring" aria-hidden="true"></span>Jedi Knight<span class="a2-n" data-a2-playing="jk1"></span></button>
+                      <button type="button" role="radio" aria-checked="false" data-a2-game="mots"><span class="a2-ring" aria-hidden="true"></span>Mysteries of the Sith<span class="a2-n" data-a2-playing="mots"></span></button>
+                    </div>
+                  </div>
+                  <div class="a2-ctas">
+                    <button class="a2-cta" type="button" data-a2-join>Join a game<span class="a2-cta-sub" id="a2-join-sub">Quick join: the game with the most players</span></button>
+                    <button class="a2-cta" type="button" data-a2-host>Host a game<span class="a2-cta-sub" id="a2-host-sub">Your level, your mods</span></button>
+                  </div>
+                  <p id="a2-first">First time? You'll pick your game folder once, about a minute. After that, Join and
+                    Host take you straight into a match. <a href="/help" data-tab-go="help">How it works</a></p>
+                  <p class="a2-demo-line"><b>No copy of the game?</b> <button class="link-button" type="button" data-play-demo>Play the free Bespin demo</button>, about 17 MB, nothing else needed.</p>
+                </div>
+                <div class="a2-phone-intro">
+                  <h1>Jedi Knight online, in your browser</h1>
+                  <p><span class="a2-dot off" aria-hidden="true"></span><span id="a2-phone-online">Connecting&hellip;</span></p>
+                </div>
+                <div class="a2-hero-side">
+                  <section class="a2-win" aria-labelledby="a2-live-title">
+                    <h2><span id="a2-live-title">Live now</span><span class="a2-right" id="a2-live-right"></span></h2>
+                    <div class="a2-win-b" id="a2-live"><p class="a2-mut">Connecting to the lobby&hellip;</p></div>
+                  </section>
+                </div>
               </div>
-              <ol class="side-top" id="side-top-list"></ol>
-              <p class="side-none" id="side-top-none" hidden>Nobody yet.</p>
-              <p class="side-you" data-my-rank="5" hidden><a href="/players"><span></span><span></span></a></p>
-              <p class="side-mine" data-my-match hidden><a href="/matches">Your last match &raquo;</a></p>
-              <a class="zone-button side-more" data-standings href="/players">Standings &raquo;</a>
+              <p class="a2-caption" id="a2-hero-caption"></p>
+            </section>
+
+            <div class="a2-col a2-row3">
+              <section class="a2-win a2-top-win" data-matches hidden aria-labelledby="a2-top-title">
+                <h2><span id="a2-top-title">Top players &middot; <span id="side-top-period">This Week</span></span>
+                  <span class="a2-right a2-seg-mini" role="group" aria-label="Game"><button type="button" data-top-game="jk1" aria-pressed="true" title="Jedi Knight">JK</button><button type="button" data-top-game="mots" aria-pressed="false" title="Mysteries of the Sith">MotS</button></span></h2>
+                <div class="a2-win-b">
+                  <div class="a2-top-head" aria-hidden="true"><span>#</span><span>Player</span><span>Score</span></div>
+                  <ol class="a2-top" id="side-top-list"></ol>
+                  <p class="a2-mut" id="side-top-none" hidden>Nobody yet.</p>
+                  <p class="a2-top-you" data-my-rank="5" hidden><a href="/players"><span></span><span></span></a></p>
+                  <p class="a2-links"><a data-standings href="/players">Full standings</a><a href="/players" data-my-record hidden>Your record</a></p>
+                </div>
+              </section>
+              <section class="a2-win" data-matches hidden aria-labelledby="a2-latest-title">
+                <h2><span id="a2-latest-title">Latest matches</span><span class="a2-right"><a href="/matches">All matches</a></span></h2>
+                <div class="a2-win-b" style="padding-top:2px">
+                  <ul class="a2-list" id="a2-latest"></ul>
+                  <p class="a2-mut" id="a2-latest-none" hidden>None yet.</p>
+                </div>
+              </section>
+              <section class="a2-win" aria-labelledby="a2-find-title">
+                <h2><span id="a2-find-title">Find players</span></h2>
+                <div class="a2-win-b">
+                  <ul class="a2-list a2-find">
+                    <li><a class="a2-strong" href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi Knight Dark Forces II Discord</a><div class="a2-sub-line">Every game here is posted in #activegames.</div></li>
+                    <li data-alerts-row hidden><button class="link-button a2-strong" type="button" data-alerts aria-haspopup="dialog">Game alerts</button><div class="a2-sub-line">A note on your phone or computer when a game starts.</div></li>
+                    <li><a class="a2-strong" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345" target="_blank" rel="noopener">The best way to play JK &amp; MotS today</a><div class="a2-sub-line">The Steam guide, for friends you're bringing.</div></li>
+                  </ul>
+                </div>
+              </section>
             </div>
-            <div class="goto">Go To:
-              <a href="https://github.com/shinyquagsire23/OpenJKDF2">OpenJKDF2</a>
-              <a href="https://github.com/tristamus/jkdf2mp-bb-server">Lobby source</a>
+
+            <section class="a2-col a2-rooms" id="rooms" aria-labelledby="rooms-title">
+              <h2 class="a2-h2" id="rooms-title">Game Rooms <small id="total-players" aria-live="polite"></small></h2>
+              <p class="a2-note">Open a room to see its tables and chat. Standard and Capture the Flag rooms open the Jedi
+                Knight lobby; Sith rooms open the Mysteries of the Sith lobby.</p>
+              <section class="a2-win a2-rooms-win" aria-label="Game Rooms">
+                <h2><span>Game Rooms</span><span class="a2-right"><span class="a2-dot" aria-hidden="true"></span><span data-a2-online-short></span></span></h2>
+                <div class="a2-rooms-in">
+                  <div class="a2-grid2">
+                    <section class="a2-win">
+                      <h2>Standard Rooms<span class="a2-right">Jedi Knight<span data-a2-count="jk1"></span></span><span class="a2-group-sub">Jedi Knight<span data-a2-count="jk1"></span></span></h2>
+                      <div class="a2-win-b" style="padding:2px 12px 6px">
+                        <ul class="a2-roomlist">
+                          <li><img src="rooms/thumb-cantina.96167ab8.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">Nar Shaddaa</button></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Nar Shaddaa">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          <li><img src="rooms/thumb-bar.39dce1bb.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">The Cantina</button></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: The Cantina">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          <li><img src="rooms/thumb-sulon3.be95b808.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">Sulon</button></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Sulon">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          <li><img src="rooms/thumb-bespin.6d2b785a.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">Bespin</button> <span class="a2-mut">(Rookie)</span></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Bespin">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          <li><img src="rooms/thumb-canyon.e2a2cad9.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">Canyon Oasis</button> <span class="a2-mut">(Rookie)</span></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Canyon Oasis">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          <li><img src="rooms/thumb-darkpalace.0a751ac1.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">Dark Palace</button> <span class="a2-mut">(Expert)</span></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Dark Palace">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                        </ul>
+                      </div>
+                    </section>
+                    <div class="a2-stack">
+                      <section class="a2-win">
+                        <h2>Capture the Flag Rooms<span class="a2-right">Jedi Knight, team play</span><span class="a2-group-sub">Jedi Knight, team play</span></h2>
+                        <div class="a2-win-b" style="padding:2px 12px 6px">
+                          <ul class="a2-roomlist">
+                            <li><img src="rooms/thumb-ctf1.7217e250.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">CTF Room 1</button></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: CTF Room 1">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                            <li><img src="rooms/thumb-ctf2.b48ddc4b.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">CTF Room 2</button></span><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: CTF Room 2">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          </ul>
+                        </div>
+                      </section>
+                      <section class="a2-win">
+                        <h2>Mysteries of the Sith Rooms<span class="a2-right">Mysteries of the Sith<span data-a2-count="mots"></span></span><span class="a2-group-sub">Mysteries of the Sith<span data-a2-count="mots"></span></span></h2>
+                        <div class="a2-win-b" style="padding:2px 12px 6px">
+                          <ul class="a2-roomlist">
+                            <li><img src="rooms/thumb-mots.fc282f71.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog">Sith: Asteroid</button></span><button class="a2-btn small" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog" aria-label="Enter room: Sith: Asteroid">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                            <li><img src="rooms/thumb-altyr.c68dfc37.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog">Sith: Altyr 5</button></span><button class="a2-btn small" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog" aria-label="Enter room: Sith: Altyr 5">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          </ul>
+                        </div>
+                      </section>
+                      <section class="a2-win" id="demo-room">
+                        <h2>Free Demo Room<span class="a2-right">No copy of the game needed<span data-a2-count="demo"></span></span><span class="a2-group-sub">No copy of the game needed<span data-a2-count="demo"></span></span></h2>
+                        <div class="a2-win-b" style="padding:2px 12px 6px">
+                          <ul class="a2-roomlist">
+                            <li><img src="rooms/thumb-demo.5a767062.webp" alt="" width="72" height="44" loading="lazy"><span class="a2-rname"><button class="link-button" type="button" data-opens-room="bespin-demo" aria-haspopup="dialog">Bespin Mining Station</button> <span class="a2-mut">(Demo)</span></span><button class="a2-btn small" type="button" data-opens-room="bespin-demo" aria-haspopup="dialog" aria-label="Enter room: Bespin Mining Station">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></li>
+                          </ul>
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                  <p class="a2-foot-note a2-only-phone">On a phone a room opens to watch its games and read its chat.</p>
+                </div>
+              </section>
+              <p class="a2-note a2-only-phone" style="margin:14px 0 0">Find players any time in the <a href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi Knight Dark Forces II Discord</a>.</p>
+            </section>
+          </div>
+
+          <!-- Watch: every game being played, in every room. -->
+          <div class="a2-panel" data-panel="watch" hidden>
+            <div class="a2-col a2-wrap">
+              <div class="a2-title"><div><h1>Watch</h1><p>Every game in every room, live. Follow a player in first
+                person or fly a free camera, and chat with the players.</p></div>
+                <div class="a2-title-right" data-alerts-row hidden><button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Game alerts</button></div></div>
+              <div id="a2-watch"><p class="a2-page-note">Connecting to the lobby&hellip;</p></div>
+              <p class="a2-page-note">Watching runs the real game in this tab from your copy's files, so the first time
+                you'll pick your game folder, the same step as Join.</p>
             </div>
-          </aside>
+          </div>
 
-          <main class="main">
-            <h1>Jedi Knight: Dark Forces II</h1>
-            <div class="lead-play">
-              <button class="play big" type="button" data-play>Play JKDF2</button>
-              <p>Runs in this tab from your own copy of the game.</p>
+          <!-- Leaderboard: the standings and the latest matches. -->
+          <div class="a2-panel" data-panel="leaderboard" hidden>
+            <div class="a2-col a2-wrap">
+              <div class="a2-title"><div><h1>Leaderboard</h1><p>Every match played in the game rooms is recorded.
+                Standings add up the ones that count.</p></div>
+                <div class="a2-title-right">
+                  <div class="a2-seg" role="group" aria-label="Game">
+                    <button type="button" data-top-game="jk1" aria-pressed="true">Jedi Knight</button><button type="button" data-top-game="mots" aria-pressed="false">Mysteries of the Sith</button>
+                  </div>
+                  <div class="a2-seg" role="group" aria-label="Period">
+                    <button type="button" data-top-period="week" aria-pressed="true">This Week</button><button type="button" data-top-period="month" aria-pressed="false">This Month</button><button type="button" data-top-period="all" aria-pressed="false">All Time</button>
+                  </div>
+                </div></div>
+              <p class="a2-page-note" data-matches-off>The match record isn't available right now.</p>
+              <section class="a2-side-grid" id="leaderboard" aria-labelledby="leaderboard-title" data-matches hidden>
+                <div class="a2-stack">
+                  <section class="a2-win" aria-labelledby="leaderboard-title">
+                    <h2><span id="leaderboard-title">Standings</span><span class="a2-right" id="top-count"></span></h2>
+                    <div class="a2-win-b" style="padding:4px 12px 10px">
+                      <div class="a2-scroll">
+                        <table class="a2-t a2-standings" aria-labelledby="leaderboard-title">
+                          <thead><tr>
+                            <th scope="col">#</th><th scope="col">Player</th>
+                            <th scope="col" class="num">Score</th><th scope="col" class="num">Kills</th>
+                            <th scope="col" class="num">Deaths</th><th scope="col" class="num">K/D</th>
+                            <th scope="col" class="num">Matches</th>
+                          </tr></thead>
+                          <tbody id="top-rows"></tbody>
+                        </table>
+                      </div>
+                      <p class="a2-top-you" data-my-rank="10" hidden><a href="/players"><span></span><span></span></a></p>
+                      <p class="fine" style="margin:8px 0 0;font-size:12px">Score is kills minus suicides, as on the game's
+                        own scoreboard. <a data-standings href="/players">Full standings</a> have every player, with
+                        wins, time played and records.</p>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="matches" aria-labelledby="latest-title">
+                    <h2><span id="latest-title">Latest matches</span><span class="a2-right"><a href="/matches">All matches</a></span></h2>
+                    <div class="a2-win-b" style="padding:2px 12px 10px">
+                      <ol class="a2-latest-rows" id="latest-list" aria-labelledby="latest-title"></ol>
+                      <p class="a2-mut" id="latest-none" hidden>None yet. A match is recorded when two or more players
+                        play a level in a room for a minute or more.</p>
+                      <p style="margin:8px 0 0;font-size:13px"><a href="/matches">All matches &rsaquo;</a></p>
+                    </div>
+                  </section>
+                </div>
+                <div class="a2-stack">
+                  <section class="a2-win" aria-labelledby="a2-rec-title">
+                    <h2><span id="a2-rec-title">Your record</span></h2>
+                    <div class="a2-win-b" style="padding:12px 14px 14px">
+                      <p data-my-record-none>Play one match in a room and you're on the board. Your player name is your
+                        line here. Nothing to sign up for.</p>
+                      <p class="a2-btns"><a class="a2-btn" href="/players" data-my-record hidden>Open my record</a>
+                        <a href="/matches" data-my-match hidden>Your last match</a></p>
+                      <div class="a2-rule"><label class="a2-check"><input type="checkbox" data-match-name checked>
+                        <span>Put my name on match pages <span class="fine">Unticked, you're in your matches as
+                          Anonymous, and they aren't kept together as one player's.</span></span></label></div>
+                    </div>
+                  </section>
+                  <section class="a2-win" aria-labelledby="a2-players-title">
+                    <h2><span id="a2-players-title">Every player</span></h2>
+                    <div class="a2-win-b" style="padding:10px 12px 12px">
+                      <p class="a2-mut">Both games, every period, with wins, streaks and time played.</p>
+                      <a class="a2-btn small" data-standings href="/players">Full standings</a>
+                    </div>
+                  </section>
+                </div>
+              </section>
             </div>
-            <p class="lead-demo">No copy of the game? <a href="#demo-room">Play the free Bespin demo</a>, no install needed.</p>
-            <ol class="steps" aria-label="How it works">
-              <li><b>1</b>Pick your game folder</li>
-              <li><b>2</b>The game starts in this tab</li>
-              <li><b>3</b>Host or join a match</li>
-            </ol>
+          </div>
 
-            <h2 class="ruled">Headlines</h2>
-            <ul class="headlines">
-              <li data-alerts-row hidden><a href="#alerts" data-alerts>New: an alert on your phone when a game starts, to watch it.</a></li>
-              <li><a href="#features">New: watch live matches, even from your phone.</a></li>
-              <li><a href="#files">Your game files stay on your computer, apart from maps and mods you host.</a></li>
-              <li><a href="#start">New here? Start here.</a></li>
-            </ul>
+          <!-- My Zone: what this browser keeps. -->
+          <div class="a2-panel" data-panel="my-zone" hidden>
+            <div class="a2-col a2-wrap">
+              <div class="a2-title"><div><h1>My Zone</h1><p>What this browser keeps for you: your name and record,
+                screenshots, game files, alerts and look. No account, no sign-in.</p></div></div>
+              <div class="a2-zone-grid">
+                <div class="a2-stack">
+                  <section class="a2-win" aria-labelledby="a2-you-title">
+                    <h2><span id="a2-you-title">You</span></h2>
+                    <div class="a2-win-b" style="padding:12px 14px 14px">
+                      <p data-my-record-none>Play one match in a room and your name and record show up here. There are
+                        no accounts: this browser remembers you.</p>
+                      <p class="a2-btns"><a class="a2-btn" href="/players" data-my-record hidden>Open my record</a>
+                        <a href="/matches" data-my-match hidden>Your last match</a></p>
+                      <div class="a2-rule"><label class="a2-check"><input type="checkbox" data-match-name checked>
+                        <span>Put my name on match pages <span class="fine">Unticked, you're in your matches as
+                          Anonymous, and they aren't kept together as one player's.</span></span></label></div>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="files" aria-labelledby="a2-files-title">
+                    <h2><span id="a2-files-title">Your game files</span></h2>
+                    <div class="a2-win-b" style="padding:10px 14px 14px">
+                      <div id="a2-files">
+                        <p class="a2-mut">The first time you Join or Host, you pick your game folder once and this browser
+                          keeps what the game needs: about 250 MB for Jedi Knight, 500 MB for Mysteries of the Sith,
+                          plus mods.</p>
+                      </div>
+                      <p class="a2-mut" style="margin:8px 0 0">Mods you don't
+                        want any more come out with <b>Remove mods</b>, in the window before the game starts.</p>
+                    </div>
+                  </section>
+                </div>
+                <div class="a2-stack">
+                  <section class="a2-win" id="screenshots" aria-labelledby="screenshots-title">
+                    <h2><span id="screenshots-title">Your screenshots</span><span class="a2-right" id="shots-summary"></span></h2>
+                    <div class="a2-win-b" style="padding:12px 14px 14px">
+                      <p class="a2-mut">Press F8 or F12 in a game (or your screenshot key) to save a picture here, in
+                        this browser. In Edge, use F8.</p>
+                      <div class="shots-bar a2-btns" id="shots-bar" hidden>
+                        <button class="a2-btn small" type="button" id="shots-zip">Download all (.zip)</button>
+                        <button class="a2-btn small" type="button" id="shots-clear">Delete all</button>
+                      </div>
+                      <ul class="shots" id="shots"></ul>
+                      <label class="a2-check a2-rule shots-share" data-shots hidden><input type="checkbox" data-shots-share checked>
+                        <span>Share my screenshots on match pages <span class="fine">A screenshot you take in a recorded
+                          match also goes on that match's page, as a smaller copy anyone can see, with your name. You
+                          can take any of them off again. Unticked, they stay in this browser.</span></span></label>
+                    </div>
+                  </section>
+                </div>
+                <div class="a2-stack">
+                  <section class="a2-win" data-alerts-row hidden aria-labelledby="a2-alerts-title">
+                    <h2><span id="a2-alerts-title">Game alerts</span></h2>
+                    <div class="a2-win-b" style="padding:10px 14px 14px">
+                      <p class="a2-mut">A note when a game starts, even with this tab closed. Tap it to watch.</p>
+                      <button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Game alerts</button>
+                    </div>
+                  </section>
+                  <section class="a2-win" aria-labelledby="a2-look-title">
+                    <h2><span id="a2-look-title">Look</span></h2>
+                    <div class="a2-win-b" style="padding:10px 14px 14px">
+                      <p class="a2-mut">How every page looks, in this browser.</p>
+                      <div class="a2-seg" role="group" aria-label="Page style">
+                        <button type="button" data-page-style="2000" aria-pressed="true">2000</button><button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
+                      </div>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="move-files" hidden aria-labelledby="a2-move-title">
+                    <h2><span id="a2-move-title">Played at the old address?</span></h2>
+                    <div class="a2-win-b" style="padding:10px 14px 14px">
+                      <p class="a2-mut">Bring your characters, controls, saved game files, mods and screenshots over
+                        from jkdf2mp.jkdf2mp-lobby.workers.dev. If the game then asks for your folder, pick it once more.</p>
+                      <button class="a2-btn small" type="button" data-move-in>Bring them over</button>
+                    </div>
+                  </section>
+                  <section class="a2-win" aria-labelledby="a2-all-title">
+                    <h2><span id="a2-all-title">All of it, in one place</span></h2>
+                    <div class="a2-win-b" style="padding:10px 14px 14px">
+                      <p class="a2-mut">Everything on this page lives in this browser only. Clearing this site's data
+                        deletes it all, and other browsers don't see it. Download the screenshots you want to keep
+                        first.</p>
+                      <p style="font-size:12px"><a href="/help#files" data-tab-go="help" data-tab-at="a2-help-files">How your files are kept</a></p>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
 
-            <section id="rooms" aria-labelledby="rooms-title">
-              <h2 class="ruled" id="rooms-title">Play in the rooms below <small id="total-players" aria-live="polite"></small></h2>
-              <p class="note">Standard and Capture the Flag rooms start Jedi Knight, Sith rooms start Mysteries of the
-                Sith, the Free Demo Room starts the free demo, and Play JKDF2 starts either game. Open any room to see
-                who's playing now.</p>
-              <p class="note alerts-row" data-alerts-row hidden><span class="bell" aria-hidden="true">&#x1F514;</span><button
-                class="text-button" type="button" data-alerts aria-haspopup="dialog">Game alerts</button>: get an alert on your phone
-                or computer when a game starts, and tap it to watch.</p>
-
-              <h3>Standard Rooms</h3>
-              <p class="note counted"><span>Players</span><span>Open to everyone with Jedi Knight: Dark Forces II</span></p>
-              <ul class="rooms counted">
-                <li><button class="link-button" type="button" data-room="nar-shaddaa" aria-haspopup="dialog"><span class="count busy">&ndash;</span><span><span class="room-name">Nar Shaddaa</span> <span class="tag game-count"></span></span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog"><span class="count"></span><span class="room-name">The Cantina</span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog"><span class="count"></span><span class="room-name">Sulon</span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog"><span class="count"></span><span><span class="room-name">Bespin</span> <span class="tag">(Rookie)</span></span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog"><span class="count"></span><span><span class="room-name">Canyon Oasis</span> <span class="tag">(Rookie)</span></span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog"><span class="count"></span><span><span class="room-name">Dark Palace</span> <span class="tag">(Expert)</span></span></button></li>
-              </ul>
-
-              <h3>Capture the Flag Rooms</h3>
-              <p class="note">For team play</p>
-              <ul class="rooms">
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">CTF Room 1</button></li>
-                <li><button class="link-button" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog">CTF Room 2</button></li>
-              </ul>
-
-              <h3>Mysteries of the Sith Rooms</h3>
-              <p class="note counted"><span>Players</span><span>Pick your Mysteries of the Sith folder for these</span></p>
-              <ul class="rooms counted">
-                <li><button class="link-button" type="button" data-room="sith-asteroid" aria-haspopup="dialog"><span class="count busy">&ndash;</span><span><span class="room-name">Sith: Asteroid</span> <span class="tag game-count"></span></span></button></li>
-                <li><button class="link-button" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog"><span class="count"></span><span class="room-name">Sith: Altyr 5</span></button></li>
-              </ul>
-
-              <div class="demo-room" id="demo-room">
-                <h3><span>Free Demo Room</span><small>No game needed</small></h3>
-                <div class="demo-body">
-                  <div class="demo-shot" role="img" aria-label="Bespin Mining Station, in a demo match"></div>
-                  <div class="demo-text">
-                    <ul class="rooms counted">
-                      <li><button class="link-button" type="button" data-room="bespin-demo" aria-haspopup="dialog"><span><span class="room-name">Bespin Mining Station</span> <span class="tag">(Demo)</span></span><span class="demo-counts"><span class="count busy">&ndash;</span> <span class="count-label">players</span> <span class="game-count"></span></span></button></li>
+          <!-- Community: friends of the site. -->
+          <div class="a2-panel" data-panel="community" hidden>
+            <div class="a2-col a2-wrap" id="community">
+              <div class="a2-title"><div><h1>Community</h1><p>More places to find Jedi Knight players, levels and
+                mods.</p></div></div>
+              <div class="a2-3col">
+                <section class="a2-win" aria-labelledby="a2-chat-title">
+                  <h2><span id="a2-chat-title">Chat and news</span></h2>
+                  <div class="a2-win-b" style="padding:2px 14px 10px">
+                    <ul class="a2-links-list">
+                      <li><a href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi Knight Dark Forces II Discord</a> <span class="a2-badge">LIVE GAMES</span><div class="a2-sub-line">discord.gg/gdjhdcHgyX &middot; a card for every game in #activegames</div></li>
+                      <li><a href="https://discord.gg/tBFBfQ7ABf" target="_blank" rel="noopener">DF-21 Discord</a><div class="a2-sub-line">discord.gg/tBFBfQ7ABf</div></li>
+                      <li><a href="https://www.reddit.com/r/JKDF2MOTS/" target="_blank" rel="noopener">JK/MotS Reddit</a><div class="a2-sub-line">reddit.com/r/JKDF2MOTS</div></li>
+                      <li><a href="https://www.facebook.com/jkdf2" target="_blank" rel="noopener">JKDF2 Facebook Page</a><div class="a2-sub-line">facebook.com/jkdf2</div></li>
+                      <li><a href="https://x.com/jkdf2net" target="_blank" rel="noopener">JKDF2 X Page</a><div class="a2-sub-line">x.com/jkdf2net</div></li>
                     </ul>
-                    <p>Don't have Jedi Knight? Play the free 1997 multiplayer demo's Bespin level with anyone here, in
-                      this tab.</p>
-                    <div class="demo-actions"><button class="play" type="button" data-play-demo>Play the Free Demo</button>
-                      <span class="fine">About 17 MB to download the first time.</span></div>
                   </div>
-                </div>
-              </div>
-            </section>
-
-            <section id="leaderboard" aria-labelledby="leaderboard-title" data-matches hidden>
-              <h2 class="ruled" id="leaderboard-title">Leaderboard <small id="top-count"></small></h2>
-              <p class="note">Every match played in the rooms counts when it ends. Score is kills minus suicides, as
-                on the game's own scoreboard.</p>
-              <div class="top-tabs">
-                <div class="match-tabs" role="group" aria-label="Game">
-                  <button type="button" data-top-game="jk1" aria-pressed="true"><span class="game-ball" aria-hidden="true"></span>Jedi Knight</button>
-                  <button type="button" data-top-game="mots" aria-pressed="false"><span class="game-ball mots" aria-hidden="true"></span>Mysteries of the Sith</button>
-                </div>
-                <div class="match-tabs" role="group" aria-label="Period">
-                  <button type="button" data-top-period="week" aria-pressed="true">This Week</button>
-                  <button type="button" data-top-period="month" aria-pressed="false">This Month</button>
-                  <button type="button" data-top-period="all" aria-pressed="false">All Time</button>
-                </div>
-              </div>
-              <div class="top-layout">
-                <div>
-                  <div class="match-scroll">
-                    <table class="top-table" aria-labelledby="leaderboard-title">
-                      <thead><tr>
-                        <th scope="col" class="num">#</th><th scope="col">Player</th>
-                        <th scope="col" class="num">Score</th><th scope="col" class="num">Kills</th>
-                        <th scope="col" class="num wide">Deaths</th><th scope="col" class="num">K/D</th>
-                        <th scope="col" class="num wide">Matches</th>
-                      </tr></thead>
-                      <tbody id="top-rows"></tbody>
-                    </table>
+                </section>
+                <section class="a2-win" aria-labelledby="a2-lvl-title">
+                  <h2><span id="a2-lvl-title">Levels and mods</span></h2>
+                  <div class="a2-win-b" style="padding:2px 14px 14px">
+                    <ul class="a2-links-list">
+                      <li><a href="https://www.jkdf2.net/" target="_blank" rel="noopener">jkdf2.net</a><div class="a2-sub-line">jkdf2.net &middot; Custom maps and the JK archive</div></li>
+                      <li><a href="https://www.massassi.net/" target="_blank" rel="noopener">Massassi</a><div class="a2-sub-line">massassi.net &middot; Long running levels and mods community</div></li>
+                    </ul>
+                    <div style="display:flex;gap:14px;align-items:center;padding:12px 14px;margin-top:10px;border:1px solid var(--a-line)">
+                      <b style="font:bold 26px Verdana,Geneva,sans-serif">2,700+</b>
+                      <span class="a2-mut" style="font:13px/1.4 Arial,Helvetica,sans-serif">levels and <b style="color:var(--a-panink)">1,100+</b>
+                        mods from these two sites, with their permission, to browse and play inside the game. Join a game
+                        with one you don't have and it downloads as you join.</span>
+                    </div>
+                    <p style="margin:8px 0 0;font-size:12px"><a href="/levels/status">Library status: what's copied so far</a></p>
                   </div>
-                  <p class="top-you" data-my-rank="10" hidden><a href="/players"><span></span><span></span></a></p>
+                </section>
+                <section class="a2-win" aria-labelledby="a2-guides-title">
+                  <h2><span id="a2-guides-title">Guides</span></h2>
+                  <div class="a2-win-b" style="padding:2px 14px 10px">
+                    <ul class="a2-links-list">
+                      <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345" target="_blank" rel="noopener">The best way to play JK &amp; MotS today</a><div class="a2-sub-line">Steam Community guide &middot; playing Jedi Knight and Mysteries of the Sith here</div></li>
+                      <li><a href="https://www.moddb.com/mods/jediknightzone" target="_blank" rel="noopener">jediknight.zone on ModDB</a><div class="a2-sub-line">moddb.com &middot; pictures, the full feature list and news</div></li>
+                    </ul>
+                  </div>
+                </section>
+              </div>
+              <div class="a2-win a2-bot">
+                <span class="a2-bot-badge">JK Zone Bot</span>
+                <span style="flex:1 1 300px;font:14px/1.45 Arial,Helvetica,sans-serif">In the Jedi Knight Dark Forces II Discord,
+                  <b>#activegames</b> gets a card for every game here, live, with a Join link. Results go to <b>#jk</b>.</span>
+                <span data-alerts-row hidden><button class="a2-btn small" type="button" data-alerts aria-haspopup="dialog">Or get alerts from this site</button></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Help: getting started, mods and options, files, problems. -->
+          <div class="a2-panel" data-panel="help" hidden>
+            <div class="a2-col a2-wrap">
+              <div class="a2-title"><div><h1>Help</h1><p>How it works, where your files go, and what to do when
+                something breaks.</p></div></div>
+              <div class="a2-help-grid">
+                <nav class="a2-win a2-toc" aria-label="Help topics"><ul>
+                  <li><a href="#start" data-help-to="start">Getting started</a></li>
+                  <li><a href="#a2-help-mods" data-help-to="a2-help-mods">Mods and options</a></li>
+                  <li><a href="#a2-help-rec" data-help-to="a2-help-rec">Matches are recorded</a></li>
+                  <li><a href="#a2-help-files" data-help-to="a2-help-files">Your files and privacy</a></li>
+                  <li><a href="#help" data-help-to="help">Problems</a></li>
+                  <li><a href="#a2-help-ask" data-help-to="a2-help-ask">Ask someone</a></li>
+                </ul></nav>
+                <div class="a2-stack">
+                  <section class="a2-win" id="start" aria-labelledby="start-title">
+                    <h2><span id="start-title">Getting started</span></h2>
+                    <div class="a2-win-b" style="padding:12px 16px 16px">
+                      <p style="font-size:14px;line-height:1.45">The game's old online services are long gone, but here
+                        you can still play Jedi Knight and Mysteries of the Sith online with no RadminVPN, IPX wrapper or
+                        port forwarding: the rooms connect your browsers. Steam and GOG copies both work, and the
+                        <a href="/demo">free demo</a> needs no copy at all. More in
+                        <a href="/play-online">How to play Jedi Knight online</a>.</p>
+                      <ol class="a2-steps">
+                        <li><span class="a2-n">1</span><div><b class="a2-st">Install the game on this computer</b><div class="a2-sub-line">From Steam or GOG, for example. In Steam, right-click the game, then Manage, Browse local files to find it.</div></div></li>
+                        <li><span class="a2-n">2</span><div><b class="a2-st">Press Join or Host</b><div class="a2-sub-line">On Play, or in a room. The first time, pick the game folder: the one with <code>episode</code> and <code>resource</code> inside. Each game asks for its own folder.</div></div></li>
+                        <li><span class="a2-n">3</span><div><b class="a2-st">Pick your mods, then Start</b><div class="a2-sub-line">Players who join you get your mods, and you get the host's when you join. To play in a window, untick Play in fullscreen before you start.</div></div></li>
+                        <li><span class="a2-n">4</span><div><b class="a2-st">Next time it's quicker</b><div class="a2-sub-line">This browser remembers your game files, mods and character.</div></div></li>
+                      </ol>
+                      <p class="a2-btns" style="margin-top:12px"><a class="a2-cta mid" href="/" data-tab-go="play">Join or host a game</a>
+                        <button class="a2-btn" type="button" data-play-demo>Try the free demo</button></p>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="a2-help-mods" aria-labelledby="a2-mods-title">
+                    <h2><span id="a2-mods-title">Mods and options</span></h2>
+                    <div class="a2-win-b" style="padding:2px 16px 10px">
+                      <details class="a2-qa" open><summary>Where do mods go?</summary><div>In your game folder: in
+                        <code>mod</code>, <code>mods</code>, a folder of their own, or as a GOB in <code>Resource</code>.
+                        GOBs, zips, unzipped mods and JK Patch Commander patches all work. The Mod Library, on the game's
+                        main menu, has over 1,100 more.</div></details>
+                      <details class="a2-qa"><summary>Do players get my mods?</summary><div>Players who join you get your
+                        mods, never the original game files. Join a game with different mods and the game restarts with
+                        the host's. Graphics packs (JK HD Models, JKE, JKR) are never sent: everyone keeps their own, in
+                        every game.</div></details>
+                      <details class="a2-qa"><summary>Two mods change the same file</summary><div>The higher one in the
+                        list wins. Mods start as you left them, and new ones in your folder start ticked. <b>From the Mod
+                        Library</b> lists mods you got in the game's Mod Library: tick one to play with it, on its own or
+                        with your folder's. <b>Saved from online games</b> are hosts' mods, each set all together: pick
+                        one to play it instead.</div></details>
+                      <details class="a2-qa"><summary>Keep my mods and maps up to date</summary><div>In <a href="/my-zone"
+                        data-tab-go="my-zone" data-tab-at="files">My Zone</a>, pick your game folder and this browser
+                        checks it for new mods and maps at every start. If the game is in Program Files, pick a folder
+                        outside it instead, with maps in an Episode folder and mods at its top. Or choose the game folder
+                        again any time from the game cards.</div></details>
+                      <details class="a2-qa"><summary>Mods I don't want any more</summary><div>They come out with
+                        <b>Remove mods</b>, in the window before the game starts.</div></details>
+                      <details class="a2-qa"><summary>Play in a window</summary><div>Untick <b>Play in fullscreen</b>
+                        before you start. This browser remembers it. In fullscreen, click the game to fill the screen and
+                        hold Esc to leave. Brave doesn't let the game keep Esc, Ctrl+W, Ctrl+T or Ctrl+N: Esc leaves
+                        fullscreen and Ctrl+W closes the tab, so if you fire with Ctrl, give Fire another key in the game's
+                        Setup &gt; Controls.</div></details>
+                      <details class="a2-qa"><summary>Raw mouse input</summary><div>Ticked, mouse look in fullscreen
+                        ignores Windows' pointer speed and Enhance pointer precision, so the view can't suddenly jolt.
+                        Unticked, and always in a window, it uses your Windows mouse settings, acceleration included.
+                        Untick it if mouse look doesn't turn, as over remote desktop or with a drawing tablet.</div></details>
+                      <details class="a2-qa"><summary>My name and screenshots on match pages</summary><div>Each match
+                        played in the rooms gets a page anyone can open. Untick <b>Put my name on match pages</b> (in My
+                        Zone, or before you start) and you're on it as Anonymous. A screenshot you take in a recorded
+                        match (F8 or F12) can also go on that match's page, smaller, with your name; unticked, it stays in
+                        this browser.</div></details>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="a2-help-rec" aria-labelledby="a2-rec2-title" data-matches hidden>
+                    <h2><span id="a2-rec2-title">Matches are recorded</span></h2>
+                    <div class="a2-win-b" style="padding:12px 16px 14px">
+                      <p style="font-size:14px;line-height:1.45">When a match in the rooms ends, its scoreboard, who
+                        killed whom, the level and the mod go on a page anyone can open, with the names players used in
+                        the game, and it counts in the standings and on each player's own page.</p>
+                      <p class="a2-mut" style="font-size:13px;line-height:1.45">To be in them as Anonymous, untick
+                        <b>Put my name on match pages</b> in My Zone or when you start. To keep your matches together,
+                        this browser gets a random player number when you play, kept here and in a cookie. There are no
+                        accounts, so a browser without its number is taken for the player whose name it plays under.</p>
+                    </div>
+                  </section>
                 </div>
-                <div class="top-latest" id="matches">
-                  <h3 id="latest-title">Latest matches</h3>
-                  <ol id="latest-list" aria-labelledby="latest-title"></ol>
-                  <p class="side-none" id="latest-none" hidden>None yet. A match is recorded when two or more players
-                    play a level in a room for a minute or more.</p>
+                <div class="a2-stack">
+                  <section class="a2-win" id="a2-help-files" aria-labelledby="a2-files2-title">
+                    <h2><span id="a2-files2-title">Your files and privacy</span></h2>
+                    <div class="a2-win-b" style="padding:2px 16px 10px">
+                      <details class="a2-qa" open><summary>Does my game get uploaded?</summary><div>No. Your game stays
+                        on your computer: this tab reads your game folder, and nothing is uploaded to our server. If your
+                        browser says "upload", that's just its word for reading a folder. This site has none of the full
+                        game's files, so it runs from your copy.</div></details>
+                      <details class="a2-qa"><summary>Except custom maps and mods you host</summary><div>Players who join
+                        without them get a copy from your browser, directly or through our server, which doesn't keep it.
+                        Original game files are never sent: each player has their own.</div></details>
+                      <details class="a2-qa"><summary>How much space does it take?</summary><div>You only pick the folder
+                        once. This browser saves the files the game needs: about 250 MB for Jedi Knight, 500 MB for
+                        Mysteries of the Sith, plus mods. Added mods or maps? Pick the folder again. To save nothing,
+                        untick "Save the game files in this browser".</div></details>
+                      <details class="a2-qa"><summary>Size limits</summary><div>A host can send a map of up to 1 GB and
+                        up to 1 GB of mods. Past that, players need their own copy. Zipped mods open if they unzip to 2 GB
+                        or less. This browser keeps up to 2 GB of maps and 2 GB of mods from hosts, dropping the least
+                        recently used.</div></details>
+                      <details class="a2-qa"><summary>Where are my characters and screenshots?</summary><div>In this
+                        browser: your screenshots are in <a href="/my-zone" data-tab-go="my-zone">My Zone</a>.
+                        <b>Clearing this site's data deletes them all, and the saved game files.</b> Download the
+                        screenshots you want to keep.</div></details>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="help" aria-labelledby="help-title">
+                    <h2><span id="help-title">Problems</span></h2>
+                    <div class="a2-win-b" style="padding:2px 16px 10px">
+                      <details class="a2-qa" open><summary>Files missing?</summary><div>Pick the folder with
+                        <code>episode</code> and <code>resource</code> directly inside, not one above or below it.</div></details>
+                      <details class="a2-qa"><summary>Won't start, or only a few frames per second?</summary><div>Turn
+                        on graphics acceleration in your browser's settings and restart it. This page shows how when it's
+                        off.</div></details>
+                      <details class="a2-qa"><summary>The Sith rooms ask for a different folder</summary><div>Each game
+                        asks for its own folder: Mysteries of the Sith lives in a folder of its own.</div></details>
+                      <details class="a2-qa"><summary>Which browser?</summary><div>A current Chrome, Edge or Firefox on
+                        a computer works best. Phones and tablets work too if you have the game files on them and a
+                        keyboard and mouse attached.</div></details>
+                    </div>
+                  </section>
+                  <section class="a2-win" id="a2-help-ask" aria-labelledby="a2-ask-title">
+                    <h2><span id="a2-ask-title">Ask someone</span></h2>
+                    <div class="a2-win-b" style="padding:10px 16px 14px">
+                      <p class="a2-mut">Stuck? The Jedi Knight Dark Forces II Discord answers fastest.</p>
+                      <a class="a2-btn small" href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Open the Discord</a>
+                    </div>
+                  </section>
                 </div>
               </div>
-              <p class="match-foot"><a class="zone-button match-more" data-standings href="/players">Full standings &raquo;</a>
-                <a class="zone-button match-more" href="/matches">All matches &raquo;</a>
-                <a href="/players" data-my-record hidden>Your record</a>
-                <a href="/matches" data-my-match hidden>Your last match</a></p>
-              <label class="match-name"><input type="checkbox" data-match-name checked>
-                <span>Put my name on match pages <span class="fine">Unticked, you're in your matches as Anonymous,
-                  and they aren't kept together as one player's.</span></span></label>
-            </section>
+            </div>
+          </div>
+        </main>
 
-            <section id="screenshots" aria-labelledby="screenshots-title">
-              <h2 class="ruled" id="screenshots-title">Your Screenshots <small id="shots-summary"></small></h2>
-              <p class="note">Press F8 or F12 in a game (or your screenshot key) to save a picture here, in this
-                browser. In Edge, use F8.</p>
-              <label class="match-name shots-share" data-shots hidden><input type="checkbox" data-shots-share checked>
-                <span>Share my screenshots on match pages <span class="fine">A screenshot you take in a recorded match
-                  also goes on that match's page, as a smaller copy anyone can see, with your name. You can take any of
-                  them off again. Unticked, they stay in this browser.</span></span></label>
-              <div class="shots-bar" id="shots-bar" hidden>
-                <button class="zone-button" type="button" id="shots-zip">Download all (.zip)</button>
-                <button class="zone-button" type="button" id="shots-clear">Delete all</button>
-              </div>
-              <ul class="shots" id="shots"></ul>
-            </section>
-
-            <section id="features" aria-labelledby="features-title">
-              <h2 class="ruled" id="features-title">Features <small>What this web version adds</small></h2>
-              <p class="note">Works in both Jedi Knight and Mysteries of the Sith.</p>
-              <div class="features">
-                <div class="feature">
-                  <h3>Play in your browser</h3>
-                  <ul>
-                    <li>No install, port forwarding or account. Pick your game folder once and play in this tab.</li>
-                    <li>No copy of the game? Try the <a href="#demo-room">free Bespin demo</a>.</li>
-                  </ul>
-                </div>
-                <div class="feature">
-                  <h3>Watch live matches</h3>
-                  <ul>
-                    <li>Click <b>Watch</b> on a game to follow a player in first person or fly a free camera.</li>
-                    <li>Chat with the players, see who else is watching, and watch from your phone too.</li>
-                  </ul>
-                </div>
-                <div class="feature">
-                  <h3>Level and Mod Libraries</h3>
-                  <ul>
-                    <li>Over 2,700 levels and 1,100 mods from Massassi and jkdf2.net, to browse and play inside the game.</li>
-                    <li>Join a game with a level or mod you don't have and it downloads as you join.</li>
-                  </ul>
-                </div>
-                <div class="feature">
-                  <h3>Every match counts</h3>
-                  <ul>
-                    <li>Leaderboards for this week, this month and all time.</li>
-                    <li>A page for every match and every player, with records, recent form and screenshots.</li>
-                  </ul>
-                </div>
-              </div>
-              <p class="note features-also">Hosts can also allow private saber duels in a free-for-all: aim at a
-                player and press <b>K</b> to challenge them.</p>
-            </section>
-
-            <section id="community" aria-labelledby="community-title">
-              <h2 class="ruled" id="community-title">Community <small>Friends of jediknight.zone</small></h2>
-              <p class="note">More places to find Jedi Knight players, levels and mods.</p>
-              <div class="features community">
-                <div class="feature">
-                  <h3>Chat and news</h3>
-                  <ul>
-                    <li><a href="https://discord.gg/gdjhdcHgyX" target="_blank" rel="noopener">Jedi Knight Dark Forces II Discord</a></li>
-                    <li><a href="https://discord.gg/tBFBfQ7ABf" target="_blank" rel="noopener">DF-21 Discord</a></li>
-                    <li><a href="https://www.reddit.com/r/JKDF2MOTS/" target="_blank" rel="noopener">JK/MotS Reddit</a></li>
-                    <li><a href="https://www.facebook.com/jkdf2" target="_blank" rel="noopener">JKDF2 Facebook Page</a></li>
-                    <li><a href="https://x.com/jkdf2net" target="_blank" rel="noopener">JKDF2 X Page</a></li>
-                  </ul>
-                </div>
-                <div class="feature">
-                  <h3>Levels and mods</h3>
-                  <ul>
-                    <li><a href="https://www.jkdf2.net/" target="_blank" rel="noopener">jkdf2.net</a><span class="what">Custom maps and the JK archive</span></li>
-                    <li><a href="https://www.massassi.net/" target="_blank" rel="noopener">Massassi</a><span class="what">Long running levels and mods community</span></li>
-                  </ul>
-                  <p class="fine">Our Level and Mod Libraries come from these two sites, with their permission.</p>
-                </div>
-                <div class="feature wide">
-                  <h3>Guides</h3>
-                  <ul>
-                    <li><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3843366345" target="_blank" rel="noopener">The best way to play JK &amp; MotS today</a><span class="what">Steam Community guide to playing Jedi Knight and Mysteries of the Sith here</span></li>
-                    <li><a href="https://www.moddb.com/mods/jediknightzone" target="_blank" rel="noopener">jediknight.zone on ModDB</a><span class="what">Pictures, the full feature list and news</span></li>
-                  </ul>
-                </div>
-              </div>
-            </section>
-
-            <section id="start" aria-labelledby="start-title">
-              <h2 class="ruled" id="start-title">Getting Started</h2>
-              <p class="note">The game's old online services are long gone, but here you can still play Jedi Knight and
-                Mysteries of the Sith online with no RadminVPN, IPX wrapper or port forwarding: the rooms connect your
-                browsers. Steam and GOG copies both work, and the <a href="/demo">free demo</a> needs no copy at all.
-                More in <a href="/play-online">How to play Jedi Knight online</a>.</p>
-              <ol class="info">
-                <li>Install Jedi Knight: Dark Forces II on this computer, from Steam or GOG for example. In
-                  Steam, right-click the game, then Manage, Browse local files to find it.</li>
-                <li>Click <b>Play JKDF2</b> or a room, then pick the game folder: the one with
-                  <code>episode</code> and <code>resource</code> inside. Each room asks for its own game's folder.</li>
-                <li>To play in a window, untick <b>Play in fullscreen</b> before you start. This browser
-                  remembers it.</li>
-                <li>In the game, choose Multiplayer to host or join a match.</li>
-                <li>Mods go in your game folder: in <code>mod</code>, <code>mods</code>, a folder of their own,
-                  or as a GOB in <code>Resource</code>. GOBs, zips, unzipped mods and JK Patch Commander patches
-                  all work. Players who join you get your mods, and you get the host's when you join.</li>
-              </ol>
-            </section>
-
-            <section id="files" aria-labelledby="files-title">
-              <h2 class="ruled" id="files-title">Your Files</h2>
-              <ul class="info">
-                <li><b>Your game stays on your computer.</b> This tab reads your game folder. Nothing is uploaded
-                  to our server.</li>
-                <li><b>Except custom maps and mods you host.</b> Players who join without them get a copy from
-                  your browser, directly or through our server, which doesn't keep it. Original game files are
-                  never sent: each player has their own.</li>
-                <li><b>Size limits.</b> A host can send a map of up to 1 GB and up to 1 GB of mods. Past that,
-                  players need their own copy. Zipped mods open if they unzip to 2 GB or less. This browser
-                  keeps up to 2 GB of maps and 2 GB of mods from hosts, dropping the least recently used.</li>
-                <li><b>Why we ask for the folder.</b> This site has none of the full game's files, so it runs from
-                  your copy. If your browser says "upload", that's just its word for reading a folder. The
-                  <a href="#demo-room">free demo</a> needs no folder: its files come from this site.</li>
-                <li><b>You only pick the folder once.</b> This browser saves the files the game needs: about
-                  250 MB for Jedi Knight, 500 MB for Mysteries of the Sith, plus mods. Added mods or maps? Pick
-                  the folder again. To save nothing, untick "Save the game files in this browser". Mods you don't
-                  want any more come out with <b>Remove mods</b>, in the window before the game starts.</li>
-                <li>Your characters, controls and <a href="#screenshots">screenshots</a> are saved in this
-                  browser too. <b>Clearing this site's data deletes them all, and the saved game files.</b>
-                  Download the screenshots you want to keep.</li>
-                <li data-matches hidden><b>Matches are recorded.</b> When a match in the rooms ends, its scoreboard,
-                  who killed whom, the level and the mod go on a page anyone can open, with the names players
-                  used in the game, and it counts in the standings and on each player's own page. To be in
-                  them as Anonymous, untick "Put my name on match pages" under
-                  <a href="#leaderboard">Leaderboard</a> or when you start. To keep your matches together, this
-                  browser gets a random player number when you play, kept here and in a cookie. There are no
-                  accounts, so a browser without its number is taken for the player whose name it plays
-                  under.</li>
-                <li id="move-files" hidden><b>Played at the old address?</b> <button class="text-button"
-                  type="button" data-move-in>Bring your characters, controls, saved game files, mods and screenshots
-                  over from jkdf2mp.jkdf2mp-lobby.workers.dev.</button> If the game then asks for your folder,
-                  pick it once more.</li>
-              </ul>
-            </section>
-
-            <section id="help" aria-labelledby="help-title">
-              <h2 class="ruled" id="help-title">Game Help</h2>
-              <ul class="info">
-                <li>Use a current Chrome or Firefox on a computer. Phones and tablets also work if you have the
-                  game files on them, and have a keyboard and mouse attached, and are able to upload them from
-                  your device... =]</li>
-                <li>Files missing? Pick the folder with <code>episode</code> and <code>resource</code> directly
-                  inside, not one above or below it.</li>
-                <li>Won't start, or only a few frames per second? Turn on graphics acceleration in your
-                  browser's settings and restart it. This page shows how when it's off.</li>
-              </ul>
-            </section>
-            <section id="support" aria-labelledby="support-title">
-              <h2 class="ruled" id="support-title">Keep the Lobby Running</h2>
-              <p>jediknight.zone is free, with no ads. Here's what it costs to run each year:</p>
-              <table class="support-costs">
-                <tr><td>Cloudflare (the lobby server and this website)</td><td>$60</td></tr>
-                <tr><td>The jediknight.zone address</td><td>$66</td></tr>
-                <tr class="total"><td>Total</td><td>$126</td></tr>
-              </table>
-              <p class="note">Want to help? Donations go straight to these bills. The game stays free either way.</p>
-              <a class="zone-button support-button" href="https://www.paypal.com/donate/?hosted_button_id=CSBG7FWWAAYW4"
-                target="_blank" rel="noopener">Donate with PayPal or Venmo</a>
-            </section>
-          </main>
-        </div>
-
-        <footer class="footer">
-          <p>jediknight.zone is a free fan project built on OpenJKDF2. It is not affiliated with or endorsed by
-            Lucasfilm or Disney. Star Wars and Jedi Knight are trademarks of Lucasfilm Ltd.
-            You need your own copy of the game to play.</p>
-          <p><a href="/play-online">Play Jedi Knight online</a><a href="/mots">Mysteries of the Sith</a><a href="/demo">Free demo</a><a href="/about">About</a></p>
-          <p><a href="https://github.com/shinyquagsire23/OpenJKDF2">OpenJKDF2</a><a href="https://github.com/tristamus/OpenJKDF2">Source code</a><a href="https://github.com/tristamus/jkdf2mp-bb-server">Lobby source</a></p>
+        <footer class="a2-foot">
+          <div class="a2-foot-links">
+            <a class="a2-foot-desk" href="/help" data-tab-go="help">Getting started</a>
+            <a class="a2-foot-desk" href="/my-zone" data-tab-go="my-zone">Your files</a>
+            <a class="a2-foot-desk" href="/help" data-tab-go="help" data-tab-at="help">Game help</a>
+            <a class="a2-only-phone" href="/help" data-tab-go="help">Help</a>
+            <a href="/about">About</a>
+            <a class="a2-foot-desk" href="/community" data-tab-go="community">Community</a>
+            <a class="a2-foot-desk" href="https://github.com/tristamus/OpenJKDF2">Source code</a>
+            <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 10px"><a class="a2-donate"
+              href="https://www.paypal.com/donate/?hosted_button_id=CSBG7FWWAAYW4" target="_blank" rel="noopener">Donate
+              with PayPal or Venmo</a><span style="white-space:nowrap">Free, no ads. $126 a year keeps the lobby running.</span></span>
+          </div>
+          <div class="style-pick" role="group" aria-label="Page style">
+            <span aria-hidden="true">Style</span>
+            <button type="button" data-page-style="2000" aria-pressed="true">2000</button>
+            <button type="button" data-page-style="2001" aria-pressed="false">2001&ndash;2006</button>
+          </div>
+          <p class="a2-foot-fine">A free fan project built on <a href="https://github.com/shinyquagsire23/OpenJKDF2">OpenJKDF2</a>.
+            Not affiliated with or endorsed by Lucasfilm or Disney. Star Wars and Jedi Knight are trademarks of Lucasfilm
+            Ltd. You need your own copy of the game to play, except for the free demo.
+            <a href="/play-online">Play Jedi Knight online</a> &middot; <a href="/mots">Mysteries of the Sith</a> &middot;
+            <a href="/demo">Free demo</a> &middot; <a href="https://github.com/tristamus/jkdf2mp-bb-server">Lobby source</a></p>
         </footer>
       </div>
     </div>
@@ -4585,6 +5362,9 @@
         <p class="picker-intro embed-only" id="picker-embed">Before you can watch matches, the game needs your own
           copy of <span class="embed-game">Jedi Knight</span>. Choose your game folder once: with "Save the game files
           in this browser" ticked, matches show here straight away from then on.</p>
+        <section class="gfx-notice picker-intro" id="picker-gfx" role="alert" hidden></section>
+        <section class="gfx-notice jit-notice picker-intro" id="picker-jit" role="status" hidden></section>
+        <section class="gfx-notice picker-intro" id="picker-privacy" role="status" hidden></section>
         <div class="picker-intro" id="saved-games">
           <div class="game-cards"></div>
           <p class="fine games-more">Added mods or maps since? <label class="text-button" for="gamedir" tabindex="0"
@@ -4600,9 +5380,6 @@
         </ul>
         <p class="fine picker-intro folder-intro">If your browser says "upload", that's just its word for letting this page read
           the folder. Choose Upload to continue.</p>
-        <section class="gfx-notice picker-intro" id="picker-gfx" role="alert" hidden></section>
-        <section class="gfx-notice jit-notice picker-intro" id="picker-jit" role="status" hidden></section>
-        <section class="gfx-notice picker-intro" id="picker-privacy" role="status" hidden></section>
         <p class="saved-files picker-intro" id="saved-files" hidden><span class="saved-text"></span>
           <button class="text-button" type="button">Remove them</button></p>
         <div class="actions picker-intro">
@@ -4613,17 +5390,22 @@
         <label class="picker-intro picker-option"><input type="checkbox" id="save-option" checked>
           <span>Save the game files in this browser <span class="fine">Next time, play without choosing the folder.
             Keeps only what the game uses: about 250 MB for Jedi Knight or 500 MB for Mysteries of the Sith, plus
-            your mods.</span></span></label>
+            your mods.</span><span class="fine a2-save-fine">Your game stays on your computer.
+            <a href="/help#a2-help-files" target="_blank" rel="noopener">How it works</a></span></span></label>
         <p class="fine picker-intro games-trust">Your game stays on this device. Only maps and mods you host are ever
           sent, never original game files.</p>
         <input type="file" id="gamedir" webkitdirectory multiple>
         <div id="mod-choice" hidden>
+          <section class="a2-pbox a2-mods-box">
+          <h3 class="a2-pbox-h">Mods</h3>
+          <div class="a2-pbox-b">
           <p class="mod-news" role="status" hidden></p>
           <div class="mods">
             <p class="mod-tools" hidden><span class="fine mod-total"></span>
               <button class="text-button remove-mods" type="button">Remove mods...</button></p>
             <p class="remove-head" hidden>Tick the mods to take out of this browser. Nothing is deleted from your game
               folder or the Mod Library.</p>
+            <div class="a2-mod-scroll">
             <fieldset class="folder-mods">
               <legend>Mods to play with</legend>
               <label class="mod-all" hidden><input type="checkbox"><b>Select all</b><span class="mod-count"></span></label>
@@ -4640,12 +5422,19 @@
               <p class="fine saved-about"></p>
               <div class="saved-list"></div>
             </fieldset>
+            </div>
             <p class="mod-clash" role="status" hidden></p>
             <p class="fine mods-about">Mods start as you left them, and new ones in your folder start ticked. When two mods change the
               same file, the higher one wins. Players who join get your mods (never original game files), and
               if you join a game with different mods, the game restarts with those. Graphics packs (JK HD
               Models, JKE, JKR) are never sent: everyone keeps their own, in every game.</p>
           </div>
+          </div>
+          </section>
+          <div class="a2-pside">
+          <section class="a2-pbox a2-opts-box">
+          <h3 class="a2-pbox-h">Options</h3>
+          <div class="a2-pbox-b">
           <label class="picker-option"><input type="checkbox" id="fullscreen-option" checked>
             <span>Play in fullscreen <span class="fine">Click the game to fill the screen. Hold Esc to
               leave.</span></span></label>
@@ -4665,6 +5454,8 @@
             <span>Share my screenshots on match pages <span class="fine">A screenshot you take in a recorded match (F8 or
               F12) also goes on that match's page, as a smaller copy anyone can see, with your name. You can take any
               of them off again under Your Screenshots. Unticked, they stay in this browser.</span></span></label>
+          </div>
+          </section>
           <div class="actions">
             <button class="play" type="button">Start</button>
             <label class="text-button other-folder" for="gamedir" tabindex="0" role="button" hidden>Check my folder for new mods and maps</label>
@@ -4673,6 +5464,8 @@
               <button class="remove-go" type="button">Remove</button>
               <button class="remove-back" type="button">Cancel</button>
             </div>
+            <p class="a2-what fine"><a href="/help#a2-help-mods" target="_blank" rel="noopener">What these mean</a></p>
+          </div>
           </div>
           <p class="keep-folder keep-offer" hidden><button class="text-button" type="button">Keep my mods and maps up to date</button>
             <span class="fine">Pick your game folder and this browser checks it for new ones at every start. If the
@@ -7498,8 +8291,10 @@
         chooseButton.focus();
         var start = !problem && !folderOnly && !!pickerWant && !!gameFiles && savedKnown[pickerWant.game] !== false;
         // Play JKDF2 shows a card for each saved game (showGames) once the
-        // browser says which there are.
+        // browser says which there are. On the A2 page every window starts
+        // with the cards (a2Cards), so they're waited for too.
         var games = !problem && !pickerWant && !!gameFiles && (savedKnown.jk1 !== false || savedKnown.mots !== false);
+        if (a2Cards() && !problem && !start) games = true;
         // Blank while the browser looks, rather than the folder prompt flashing by.
         picker.classList.toggle('checking', start || games);
         if (start) pickerTitle.textContent = 'Starting ' + GAME_NAMES[pickerWant.game];
@@ -10956,6 +11751,14 @@
           }
         }
         if (asked !== savedAsked || !picker.open || readingFolder || !modChoice.hidden) return;
+        // The A2 page: the cards, for the game asked for or both (Antonio's
+        // pick, 2026-12-12), in place of the folder prompt's words.
+        if (a2Cards() && !(start && found.length)) {
+          picker.classList.remove('checking');
+          if (start) pickerTitle.textContent = 'Choose your game';
+          if (!picker.querySelector('.actions.picker-intro').hidden) showGames(found, want && want.game);
+          return;
+        }
         if (start && found.length) startSaved(found[0].game);
         else if (start) pickerTitle.textContent = 'Pick your ' + GAME_NAMES[want.game] + ' folder';
         picker.classList.remove('checking');
@@ -11109,8 +11912,15 @@
         return card;
       }
 
-      // found: gameFiles.info of each game with files saved.
-      function showGames(found) {
+      // The A2 page's windows: cards in place of the folder prompt, not in
+      // the viewing page's box, which keeps its own words.
+      function a2Cards() {
+        return !watchEmbed && document.documentElement.classList.contains('a2-page');
+      }
+
+      // found: gameFiles.info of each game with files saved. only: the one
+      // game asked for (the A2 page), whose card alone shows.
+      function showGames(found, only) {
         var played = lastPlayed();
         function when(info) { return played[info.game] || info.time || 0; }
         shownGames = found.slice().sort(function(a, b) { return when(b) - when(a); });
@@ -11124,13 +11934,17 @@
         cards.textContent = '';
         var order = shownGames.map(function(info) { return info.game; });
         ['jk1', 'mots'].forEach(function(game) { if (order.indexOf(game) < 0) order.push(game); });
+        if (only) order = [only];
+        picker.classList.toggle('a2-one', order.length === 1);
+        picker.classList.toggle('a2-none-saved', !shownGames.length);
         order.forEach(function(game, i) {
           var info = shownGames.find(function(s) { return s.game === game; });
           cards.appendChild(gameCard(game, info, i === 0 && shownGames.length > 1 && !!played[game]));
         });
         // With a kept folder, new mods and maps are found at every start.
-        savedGames.querySelector('.games-more').hidden = shownGames.every(function(info) { return keptFolder[info.game]; });
-        var first = cards.querySelector('button.play');
+        savedGames.querySelector('.games-more').hidden = !shownGames.length ||
+          shownGames.every(function(info) { return keptFolder[info.game]; });
+        var first = cards.querySelector('button.play') || cards.querySelector('label.play');
         if (first) first.focus();
       }
 
@@ -11138,8 +11952,8 @@
         if (readingFolder) return;
         forgetSaved(game, true);
         var left = shownGames.filter(function(info) { return info.game !== game; });
-        if (left.length) {
-          showGames(left);
+        if (left.length || a2Cards()) {
+          showGames(left, a2Cards() && pickerWant ? pickerWant.game : null);
           return;
         }
         hideSaved();
@@ -18121,6 +18935,739 @@
         if (chatModFromLink()) openRoom(room.open ? lobbyLive.room : 'nar-shaddaa');
         else if (!joinFromLink() && !watchFromLink()) openRoom(location.hash.substring(1));
       });
+    </script>
+    <script type='text/javascript'>
+      // ---- The home page's tabs and live parts (A2, Antonio's pick,
+      // 2026-12-12). One page: Play, Watch, Leaderboard, My Zone, Community
+      // and Help switch in place, without reloading (the lobby's connection
+      // and a game stay as they are), and each has an address of its own
+      // (/watch, /leaderboard...), which the lobby's Worker serves this page
+      // for (lobby.js, TAB_PAGES), with the tab's own title. The old
+      // section links (#leaderboard, #screenshots...) open their tab.
+      var A2_TABS = { play: '/', watch: '/watch', leaderboard: '/leaderboard', 'my-zone': '/my-zone',
+                      community: '/community', help: '/help' };
+      var A2_TITLES = {
+        play: document.title,
+        watch: 'Watch Live Jedi Knight Matches | jediknight.zone',
+        leaderboard: 'Jedi Knight Multiplayer Leaderboard | jediknight.zone',
+        'my-zone': 'My Zone | jediknight.zone',
+        community: 'Jedi Knight Community: Discord, Levels and Mods | jediknight.zone',
+        help: 'Help: Playing Jedi Knight in Your Browser | jediknight.zone'
+      };
+      // An old section link: its tab, and what to show in it.
+      var A2_HASHES = { rooms: ['play', 'rooms'], 'demo-room': ['play', 'demo-room'], leaderboard: ['leaderboard'],
+                        matches: ['leaderboard', 'matches'], screenshots: ['my-zone', 'screenshots'],
+                        files: ['my-zone', 'files'], 'move-files': ['my-zone', 'move-files'],
+                        community: ['community'], start: ['help', 'start'],
+                        help: ['help', 'help'], features: ['about'], support: ['about'] };
+      var a2 = { tab: 'play', web: /^https?:$/.test(location.protocol), game: 'jk1' };
+      var a2Zone = document.getElementById('zone');
+      var a2Panels = Array.prototype.slice.call(document.querySelectorAll('.a2-panel'));
+      var a2Menu = document.getElementById('a2-menu');
+      var a2MenuBtn = document.getElementById('a2-menu-btn');
+
+      function a2TabOf(path) {
+        path = path.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
+        for (var k in A2_TABS) if (A2_TABS[k] === path) return k;
+        return null;
+      }
+
+      function a2Menu1(open) {
+        a2Menu.hidden = !open;
+        a2MenuBtn.setAttribute('aria-expanded', String(open));
+        a2MenuBtn.lastChild.textContent = open ? 'Close' : 'Menu';
+      }
+
+      // Shows a tab. push: a new address in the history (a click), else the
+      // address stays (back, forward, the first load). at: an element to
+      // bring into view in it.
+      function a2Show(tab, push, at) {
+        if (!Object.prototype.hasOwnProperty.call(A2_TABS, tab)) tab = 'play';
+        a2.tab = tab;
+        a2Panels.forEach(function(p) { p.hidden = p.dataset.panel !== tab; });
+        document.querySelectorAll('.a2-tabs a[data-tab]').forEach(function(a) {
+          if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
+          else a.removeAttribute('aria-current');
+        });
+        document.title = A2_TITLES[tab];
+        if (push && a2.web && a2TabOf(location.pathname) !== tab)
+          history.pushState({ a2: tab }, '', A2_TABS[tab] + location.search);
+        a2Menu1(false);
+        if (tab === 'watch') a2RenderWatch();
+        var target = at && document.getElementById(at);
+        if (target) target.scrollIntoView({ block: 'start' });
+        else a2Zone.scrollTop = 0;
+      }
+
+      a2Zone.addEventListener('click', function(ev) {
+        var a = ev.target.closest('a[data-tab], [data-tab-go]');
+        if (a && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey && ev.button === 0) {
+          ev.preventDefault();
+          a2Show(a.dataset.tab || a.dataset.tabGo, true, a.dataset.tabAt);
+          return;
+        }
+        var to = ev.target.closest('[data-help-to]');
+        if (to) {
+          ev.preventDefault();
+          var t = document.getElementById(to.dataset.helpTo);
+          if (t) {
+            t.scrollIntoView({ block: 'start' });
+            var d = t.querySelector('details');
+            if (d) d.open = true;
+          }
+          return;
+        }
+        // A room's row opens the room, wherever it's tapped (phones have no
+        // Enter room button).
+        var row = ev.target.closest('.a2-roomlist li');
+        if (row && !ev.target.closest('button, a')) {
+          var b = row.querySelector('[data-opens-room]');
+          if (b) b.click();
+        }
+      });
+      a2MenuBtn.addEventListener('click', function() { a2Menu1(a2Menu.hidden); });
+      window.addEventListener('popstate', function() {
+        var tab = a2TabOf(location.pathname);
+        if (tab && tab !== a2.tab) a2Show(tab, false);
+      });
+
+      // ---- The game Join and Host are for: the one picked last, else the
+      // one whose files this browser has.
+      var A2_GAME_KEY = 'jkdf2mp-a2-game';
+      try {
+        var a2Saved = localStorage.getItem(A2_GAME_KEY);
+        if (a2Saved === 'jk1' || a2Saved === 'mots') a2.game = a2Saved;
+      } catch (e) {}
+      function a2RoomOf(game) { return game === 'mots' ? 'sith-asteroid' : 'nar-shaddaa'; }
+      document.querySelectorAll('[data-a2-game]').forEach(function(b) {
+        b.addEventListener('click', function() {
+          a2.game = b.dataset.a2Game;
+          try { localStorage.setItem(A2_GAME_KEY, a2.game); } catch (e) {}
+          a2RenderLive();
+        });
+      });
+      // The radio group's arrow keys.
+      document.querySelector('.a2-radios').addEventListener('keydown', function(ev) {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(ev.key) < 0) return;
+        ev.preventDefault();
+        a2.game = a2.game === 'jk1' ? 'mots' : 'jk1';
+        try { localStorage.setItem(A2_GAME_KEY, a2.game); } catch (e) {}
+        a2RenderLive();
+        document.querySelector('[data-a2-game="' + a2.game + '"]').focus();
+      });
+
+      // The open game Join a game picks in a room (as the room window's
+      // Quick Join does), or null.
+      function a2QuickPick(key) {
+        var s = roomStatus(lobbyLive.status, key);
+        var best = null, no = '';
+        roomGameList(s ? s.games : [], [], ROOMS[key].game).forEach(function(g, i) {
+          if (!isFull(g) && !g.locked && !otherVersion(g) && (!best || g.players > best.players)) {
+            best = g;
+            no = gameNumber(i);
+          }
+        });
+        return best ? { g: best, no: no } : null;
+      }
+      document.querySelector('[data-a2-join]').addEventListener('click', function() {
+        lobbyLive.room = a2RoomOf(a2.game);
+        roomAction('quick-join');
+      });
+      document.querySelector('[data-a2-host]').addEventListener('click', function() {
+        lobbyLive.room = a2RoomOf(a2.game);
+        roomAction('host');
+      });
+
+      // ---- The games being played, in every room: [{key, g, no}], the
+      // lobby's and the Imperial relay's that have players or a feed.
+      function a2Games() {
+        var s = lobbyLive.status, out = [];
+        if (!s) return out;
+        Object.keys(ROOMS).forEach(function(key) {
+          var r = roomStatus(s, key);
+          roomGameList(r.games, roomImperial(key), ROOMS[key].game).forEach(function(g, i) {
+            if (g.imperial && !(g.listed && g.players > 0) && !g.id) return;
+            out.push({ key: key, g: g, no: gameNumber(i) });
+          });
+        });
+        return out;
+      }
+      function a2Picture(x) {
+        var g = x.g;
+        if (isDemoGame(g)) return RETAIL_PICTURES['jk1/m4.jkl'];
+        if (retailEpisode(g)) {
+          var p = RETAIL_PICTURES[g.game + '/' + String(g.map || '').toLowerCase()];
+          if (p) return p;
+        }
+        return levelPicture(x) || ROOM_PICTURES[x.key] || '';
+      }
+      function a2Custom(g) { return !g.imperial && !retailEpisode(g) && !isDemoGame(g) && !!g.map; }
+      function a2Minutes(g) {
+        if (!g.live || !g.live.at) return '';
+        var min = Math.max(0, Math.floor((lobbyNow() - g.live.at) / 60000));
+        return min < 1 ? 'just started' : min + ' min in';
+      }
+      function a2Title(g) {
+        return (g.imperial && !g.listed ? '' : levelTitle(g)) || String(g.map || '').replace(/\.jkl$/i, '') || g.name ||
+          'Unknown level';
+      }
+      function a2Facts(g, withHost) {
+        var f = [GAME_NAMES[g.game], g.mod || (isDemoGame(g) ? 'Free demo' : 'No mods')];
+        var host = g.names.filter(Boolean)[0];
+        if (withHost && host) f.push('host ' + host);
+        else if (g.imperial) f.push('Imperial relay');
+        return f.join(' · ');
+      }
+      var A2_LIVE_ROWS = 4;
+      function a2Seats(g) { return g.max ? g.players + ' of ' + g.max + ' players' : plural(g.players, 'player', 'players'); }
+
+      function a2Btn(cls, text, label) {
+        var b = el('button', cls, text);
+        b.type = 'button';
+        if (label) b.setAttribute('aria-label', label);
+        return b;
+      }
+      // Join and Watch, for a game of a room's.
+      function a2Join(x) {
+        lobbyLive.room = x.key;
+        if (x.g.imperial) roomAction('join-imperial', x.g.key, x.no);
+        else roomAction('join', x.g.id, x.no);
+      }
+      function a2Watch(x) {
+        var id = x.g.id;
+        if (phoneWatchStraight(id)) return;
+        if (!room.open) openRoom(x.key);
+        openWatch(id);
+      }
+      function a2Acts(x, big) {
+        var g = x.g, out = [];
+        var stop = imperialStop(g) || (otherVersion(g) ? VERSION_STATE[otherVersion(g)] : isFull(g) ? 'Full' : null);
+        if (!stop) {
+          var j = a2Btn(big ? 'a2-btn' : 'a2-cta small', 'Join', 'Join ' + a2Title(g));
+          j.dataset.a2JoinGame = '1';
+          j.addEventListener('click', function() { a2Join(x); });
+          out.push(j);
+        } else if (!canWatch(g)) {
+          out.push(el('span', 'a2-mut', stop));
+        }
+        if (canWatch(g)) {
+          var w = a2Btn(big ? 'a2-cta mid' : 'a2-btn', 'Watch', 'Watch ' + a2Title(g));
+          w.addEventListener('click', function() { a2Watch(x); });
+          if (big) out.unshift(w);
+          else out.push(w);
+        }
+        return out;
+      }
+
+      // ---- When games are played: matches by hour of the day, Pacific
+      // time, most recent 30 days (the lobby's /ladder/recent "hours", when
+      // it says), shown in this computer's time. Until it says, the counts
+      // of Nov 12 to Dec 11, 2026 (112 matches).
+      var A2_HOURS = [4, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 0, 3, 2, 1, 16, 17, 24, 13, 14, 5, 5, 3];
+      function a2HourName(h) {
+        h = (h + 24) % 24;
+        return h === 0 ? 'midnight' : h === 12 ? 'noon' : (h % 12) + (h < 12 ? ' AM' : ' PM');
+      }
+      function a2Hours() {
+        var pac = (matchesLive && matchesLive.hours) || A2_HOURS;
+        var now = new Date(), shift = 0;
+        try {
+          var la = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric',
+                                                             hourCycle: 'h23' }).format(now));
+          shift = (now.getHours() - la + 24) % 24;
+        } catch (e) {}
+        var local = [];
+        for (var h = 0; h < 24; h++) local[(h + shift) % 24] = pac[h] || 0;
+        var max = Math.max.apply(null, local), peak = local.indexOf(max);
+        // The busy hours: around the busiest, those with half its matches or more.
+        var from = peak, to = peak;
+        while (max && local[(from + 23) % 24] >= max / 2 && (from + 23) % 24 !== peak) from = (from + 23) % 24;
+        while (max && local[(to + 1) % 24] >= max / 2 && (to + 1) % 24 !== from) to = (to + 1) % 24;
+        var box = el('div');
+        box.setAttribute('role', 'img');
+        var span = a2HourName(from) + ' to ' + a2HourName(to + 1);
+        box.setAttribute('aria-label', 'Matches by hour of the day, your time: most between ' + span);
+        var bars = el('div', 'a2-hours-bars');
+        local.forEach(function(v, i) {
+          var inPeak = from <= to ? i >= from && i <= to : i >= from || i <= to;
+          var b = el('span', inPeak && max ? 'peak' : null);
+          b.style.height = Math.max(2, Math.round(v / (max || 1) * 46)) + 'px';
+          b.title = a2HourName(i) + ': ' + plural(v, 'match', 'matches');
+          bars.append(b);
+        });
+        var axis = el('div', 'a2-hours-axis');
+        ['12 AM', '6 AM', 'Noon', '6 PM', '11 PM'].forEach(function(t) { axis.append(el('span', null, t)); });
+        box.append(bars, axis);
+        var p = el('p');
+        if (max) {
+          p.append('Games usually start ');
+          p.append(el('b', null, span + (shift ? ' your time' : ' Pacific')));
+          if (shift) p.append(' (' + a2HourName((from - shift + 24) % 24) + ' to ' + a2HourName((to + 1 - shift + 24) % 24) + ' Pacific).');
+          else p.append('.');
+        }
+        return { line: p, chart: box };
+      }
+
+      function a2LastMatch(now) {
+        var m = matchList(matchesLive.recent, 'all', 1)[0];
+        if (!m) return null;
+        var p = el('p', null, 'Last match: ');
+        var a = el('a', null, m.title);
+        a.href = '/match/' + m.id;
+        p.append(a, ', ' + matchAgo(m.at, now) + '.');
+        var won = matchWinner(m);
+        if (won) p.append(' ' + won + ' won' + (m.score === null ? '' : ' with ' + m.score) + '.');
+        return p;
+      }
+
+      // ---- Play's live parts: who's online, Live now, Join's line.
+      function a2RenderLive() {
+        var s = lobbyLive.status, now = Date.now();
+        var games = a2Games();
+        var playing = { jk1: 0, mots: 0 }, n = { jk1: 0, mots: 0 }, demo = 0;
+        games.forEach(function(x) {
+          if (isDemoGame(x.g)) demo += x.g.players;
+          else playing[x.g.game] += x.g.players;
+          if (!isDemoGame(x.g)) n[x.g.game]++;
+        });
+        var total = playing.jk1 + playing.mots + demo;
+        var online = s ? plural(s.online, 'online', 'online') + ' · ' + plural(games.length, 'game', 'games') :
+          lobbyLive.state === 'down' ? 'Lobby not answering' : 'Connecting…';
+        document.getElementById('a2-online').textContent = online;
+        document.getElementById('a2-phone-online').textContent = s ?
+          s.online + ' online · ' + (games.length ? plural(games.length, 'game', 'games') + ' right now' : 'nobody in a game') : online;
+        document.querySelectorAll('.a2-head .a2-dot, .a2-phone-intro .a2-dot').forEach(function(d) {
+          d.classList.toggle('off', !s);
+        });
+        document.querySelectorAll('[data-a2-online-short]').forEach(function(e) {
+          e.textContent = s ? s.online + ' online' : '';
+        });
+        document.querySelectorAll('[data-a2-count]').forEach(function(e) {
+          var k = e.dataset.a2Count;
+          if (!s) { e.textContent = ''; return; }
+          if (k === 'demo') { e.textContent = demo ? ' · ' + plural(demo, 'playing', 'playing') : ''; return; }
+          e.textContent = ' · ' + playing[k] + ' playing' + (n[k] ? ' · ' + plural(n[k], 'game', 'games') : '');
+        });
+        document.querySelectorAll('[data-a2-playing]').forEach(function(e) {
+          e.textContent = s ? playing[e.dataset.a2Playing] + ' playing' : '';
+        });
+        document.querySelectorAll('[data-a2-game]').forEach(function(b) {
+          var on = b.dataset.a2Game === a2.game;
+          b.setAttribute('aria-checked', String(on));
+          b.tabIndex = on ? 0 : -1;
+        });
+
+        // Join and Host. With no open game, Host comes first and Join waits.
+        var key = a2RoomOf(a2.game);
+        var pick = s ? a2QuickPick(key) : null;
+        var join = document.querySelector('[data-a2-join]');
+        var sub = document.getElementById('a2-join-sub');
+        join.disabled = !!s && !pick;
+        sub.textContent = !s ? 'The game with the most players' : pick ?
+          'Quick join: ' + a2Title(pick.g) + ', ' + plural(pick.g.players, 'player', 'players') : 'No open games right now';
+        document.querySelector('.a2-ctas').classList.toggle('a2-nojoin', !!s && !pick);
+        document.getElementById('a2-host-sub').textContent = s && !pick ?
+          "We'll post it in the Discord and send Game alerts" : 'Your level, your mods';
+        var first = document.getElementById('a2-first');
+        if (savedKnown[a2.game] === true) {
+          first.replaceChildren(el('b', null, 'Welcome back.'), ' Your ' + GAME_NAMES[a2.game] +
+                                ' files are saved in this browser, so Join and Host start without asking for the folder.');
+          var mine = Math.max(matchesLive.mine || 0, matchesLive.top && matchesLive.top.you ? matchesLive.top.you.last : 0);
+          if (mine) {
+            var ml = el('a', null, 'Your last match');
+            ml.href = '/match/' + mine;
+            first.append(' ', ml);
+          }
+        } else if (!first.dataset.fresh) {
+          first.dataset.fresh = '1';
+        }
+
+        // Live now.
+        var live = document.getElementById('a2-live');
+        document.getElementById('a2-live-right').textContent = s ? plural(total, 'playing', 'playing') +
+          (games.length ? ' · ' + plural(games.length, 'game', 'games') : '') : '';
+        if (!s) {
+          live.replaceChildren(el('p', 'a2-mut', lobbyLive.state === 'down' ?
+            "The lobby isn't answering right now. The rooms below still open." : 'Connecting to the lobby…'));
+          return;
+        }
+        if (games.length) {
+          var ul = el('ul', 'a2-games');
+          // Four at most here; Watch has them all.
+          games.slice(0, A2_LIVE_ROWS).forEach(function(x) {
+            var g = x.g, li = el('li');
+            var img = el('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            img.src = a2Picture(x);
+            var main = el('div', 'a2-g-main');
+            var t = el('div', 'a2-g-title', a2Title(g));
+            if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
+            var l2 = el('div', 'a2-g-line');
+            l2.append(el('span', 'a2-dot'), [a2Seats(g), a2Minutes(g)].filter(Boolean).join(' · '));
+            main.append(t, el('div', 'a2-g-line', a2Facts(g, true)), l2);
+            var acts = el('div', 'a2-g-acts');
+            acts.append.apply(acts, a2Acts(x, false));
+            li.append(img, main, acts);
+            ul.append(li);
+          });
+          var parts = [ul];
+          if (games.length > A2_LIVE_ROWS) {
+            var more = el('p', 'a2-foot-note');
+            var ma = el('a', null, plural(games.length - A2_LIVE_ROWS, 'more game', 'more games') + ' on Watch \u203a');
+            ma.href = '/watch';
+            ma.dataset.tabGo = 'watch';
+            more.append(ma);
+            parts.push(more);
+          }
+          var looking = s.byGame[a2.game] ? s.byGame[a2.game].lobby.length : 0;
+          var note = el('p', 'a2-foot-note');
+          if (looking) note.append(plural(looking, 'person', 'people') + ' in the ' + GAME_NAMES[a2.game] +
+                                   ' rooms ' + (looking === 1 ? 'is' : 'are') + ' looking for a game. ');
+          var open = el('button', 'link-button', 'Open the ' + GAME_NAMES[a2.game] + ' room');
+          open.type = 'button';
+          open.addEventListener('click', function() { openRoom(key); });
+          note.append(open, ' for tables and chat.');
+          parts.push(note);
+          live.replaceChildren.apply(live, parts);
+        } else {
+          var q = el('div', 'a2-quiet');
+          var hrs = a2Hours();
+          q.append(el('p', 'a2-big', "Nobody's playing right now."), hrs.line, hrs.chart);
+          var last = a2LastMatch(now);
+          if (last) q.append(last);
+          var row = el('div', 'a2-btns');
+          if (!document.querySelector('[data-alerts-row]') || !document.querySelector('[data-alerts-row]').hidden) {
+            var al = a2Btn('a2-btn', 'Alert me when a game starts');
+            al.addEventListener('click', function() { document.querySelector('[data-alerts]').click(); });
+            row.append(al);
+          }
+          var dc = el('a', null, 'or wait in the Discord');
+          dc.href = 'https://discord.gg/gdjhdcHgyX';
+          dc.target = '_blank';
+          dc.rel = 'noopener';
+          row.append(dc);
+          q.append(row);
+          live.replaceChildren(q);
+        }
+      }
+
+      // ---- Watch: a card per game.
+      function a2RenderWatch() {
+        if (a2.tab !== 'watch') return;
+        var box = document.getElementById('a2-watch');
+        var s = lobbyLive.status;
+        if (!s) {
+          box.replaceChildren(el('p', 'a2-page-note', lobbyLive.state === 'down' ? "The lobby isn't answering right now." :
+                                                                                  'Connecting to the lobby…'));
+          return;
+        }
+        var games = a2Games();
+        if (games.length) {
+          var watching = games.reduce(function(n, x) { return n + (x.g.watching || 0); }, 0);
+          var playing = games.reduce(function(n, x) { return n + x.g.players; }, 0);
+          var h = el('h2', 'a2-h2', 'Live now');
+          h.append(el('small', null, [plural(games.length, 'game', 'games'), playing + ' playing', watching + ' watching'].join(' · ')));
+          var ul = el('ul', 'a2-cards');
+          games.forEach(function(x) {
+            var g = x.g, li = el('li', 'a2-win a2-card');
+            var pic = el(canWatch(g) ? 'button' : 'div', 'a2-card-pic');
+            if (canWatch(g)) {
+              pic.type = 'button';
+              pic.setAttribute('aria-label', 'Watch ' + a2Title(g));
+              pic.addEventListener('click', function() { a2Watch(x); });
+            }
+            var img = el('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            img.src = a2Picture(x);
+            var on = el('span', 'a2-on');
+            on.append(el('span', 'a2-dot'), 'LIVE' + (a2Minutes(g) ? ' · ' + a2Minutes(g) : ''));
+            pic.append(img, on);
+            if (canWatch(g)) pic.append(el('span', 'a2-watching', g.watching ? g.watching + ' watching' : 'nobody watching'));
+            var b = el('div', 'a2-card-b');
+            var t = el('div', 'a2-g-title', a2Title(g));
+            if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
+            var top = el('div');
+            top.append(t, el('div', 'a2-g-line', a2Facts(g, true) + ' · ' + a2Seats(g)));
+            b.append(top);
+            var sb = g.live && g.live.sb && g.live.sb.length ? g.live.sb.map(function(r) { return r[0] + ' ' + r[1]; }) :
+              g.names.filter(Boolean);
+            if (sb.length) {
+              var names = el('ul', 'a2-names');
+              sb.slice(0, 12).forEach(function(n) { names.append(el('li', null, n)); });
+              b.append(names);
+            }
+            var acts = el('div', 'a2-card-acts');
+            acts.append.apply(acts, a2Acts(x, true));
+            b.append(acts);
+            li.append(pic, b);
+            ul.append(li);
+          });
+          box.replaceChildren(h, ul);
+        } else {
+          var grid = el('div', 'a2-watch-empty');
+          var w1 = el('section', 'a2-win');
+          var h1 = el('h2', null, 'Nothing to watch right now');
+          var b1 = el('div', 'a2-win-b a2-quiet');
+          b1.style.padding = '12px 14px 14px';
+          var hrs = a2Hours();
+          b1.append(el('p', 'a2-big', "Nobody's playing."), hrs.line, hrs.chart);
+          var row = el('div', 'a2-btns');
+          var alertsRow = document.querySelector('[data-alerts-row]');
+          if (alertsRow && !alertsRow.hidden) {
+            var al = a2Btn('a2-cta mid', 'Alert me when a game starts');
+            al.addEventListener('click', function() { document.querySelector('[data-alerts]').click(); });
+            row.append(al);
+          }
+          var host = a2Btn('a2-btn', 'Host a game');
+          host.addEventListener('click', function() { a2Show('play', true); document.querySelector('[data-a2-host]').focus(); });
+          row.append(host);
+          b1.append(row);
+          w1.append(h1, b1);
+          var w2 = el('section', 'a2-win');
+          var h2 = el('h2', null, 'Latest matches');
+          var all = el('a', null, 'All matches');
+          all.href = '/matches';
+          var r2 = el('span', 'a2-right');
+          r2.append(all);
+          h2.append(r2);
+          var b2 = el('div', 'a2-win-b');
+          b2.style.paddingTop = '2px';
+          var ul2 = el('ul', 'a2-list');
+          a2LatestItems(5).forEach(function(li) { ul2.append(li); });
+          b2.append(ul2.childNodes.length ? ul2 : el('p', 'a2-mut', 'None yet.'));
+          w2.append(h2, b2);
+          grid.append(w1, w2);
+          box.replaceChildren(grid);
+        }
+      }
+
+      // ---- The latest matches, both games: Play's window.
+      function a2LatestItems(n) {
+        var now = Date.now();
+        return matchList(matchesLive.recent, 'all', n).map(function(m) {
+          var li = el('li');
+          var a = el('a', 'a2-strong', m.title);
+          a.href = '/match/' + m.id;
+          var won = matchWinner(m);
+          var facts = [m.custom ? 'Custom level' : '', m.mod || '',
+                       won ? won + ' won' + (m.score === null ? '' : ' with ' + m.score) : '',
+                       plural(m.players, 'player', 'players')].filter(Boolean);
+          var line = el('div', 'a2-sub-line', facts.join(' · ') + ' · ');
+          line.append(matchTime(m, now));
+          li.append(a, line);
+          return li;
+        });
+      }
+      function a2RenderLatest() {
+        var items = a2LatestItems(3);
+        var ul = document.getElementById('a2-latest');
+        ul.replaceChildren.apply(ul, items);
+        var none = document.getElementById('a2-latest-none');
+        none.hidden = items.length > 0;
+        if (!matchesLive.recent) none.textContent = 'Loading the latest matches…';
+        else none.textContent = 'None yet.';
+      }
+
+      // ---- Hooks into the lobby's own drawing.
+      var a2BaseRoomCount = renderRoomCount;
+      renderRoomCount = function() {
+        a2BaseRoomCount();
+        var s = lobbyLive.status, total = document.getElementById('total-players');
+        if (s) total.textContent = plural(s.online, 'player', 'players') + ' online';
+        a2RenderLive();
+        a2RenderWatch();
+      };
+      var a2BaseMatches = renderMatches;
+      renderMatches = function() {
+        a2BaseMatches();
+        a2RenderLatest();
+        if (!a2Games().length) a2RenderLive();
+        if (a2.tab === 'watch' && !a2Games().length) a2RenderWatch();
+      };
+      var a2BaseTop = renderTop;
+      renderTop = function() {
+        a2BaseTop();
+        var you = matchesLive.top && matchesLive.top.you;
+        document.querySelectorAll('[data-my-record-none]').forEach(function(e) { e.hidden = !!you; });
+        document.querySelector('.a2-top-head').hidden = !document.getElementById('side-top-list').children.length;
+      };
+      var a2BaseParts = showMatchParts;
+      showMatchParts = function(on) {
+        a2BaseParts(on);
+        document.querySelectorAll('[data-matches-off]').forEach(function(e) { e.hidden = on; });
+      };
+      document.querySelectorAll('[data-matches-off]').forEach(function(e) {
+        e.hidden = !document.getElementById('leaderboard').hidden;
+      });
+      // The hour-of-day counts, from the lobby's list of the latest matches.
+      var a2BaseAsk = typeof cleanRecent === 'function' ? cleanRecent : null;
+      if (a2BaseAsk) {
+        cleanRecent = function(a) {
+          var out = a2BaseAsk(a);
+          if (out && a && Array.isArray(a.hours) && a.hours.length === 24 &&
+              a.hours.every(function(v) { return typeof v === 'number' && isFinite(v) && v >= 0; }))
+            matchesLive.hours = a.hours.map(function(v) { return Math.floor(v); });
+          return out;
+        };
+      }
+      // "12 min in" and "5 min ago" move on while the page shows.
+      setInterval(function() {
+        if (document.hidden || a2Zone.hidden) return;
+        a2RenderLive();
+        a2RenderWatch();
+        var now = Date.now();
+        document.querySelectorAll('#a2-latest time[data-at]').forEach(function(t) {
+          t.textContent = matchAgo(Number(t.dataset.at), now);
+        });
+      }, 60000);
+
+      // ---- The notices (graphics acceleration, Edge's enhanced security,
+      // privacy protection), on the page and in the Join / Host windows: one
+      // line, with Show me how for the steps (Antonio's pick, 2026-12-12).
+      var A2_STRIPS = ['gfx-notice', 'jit-notice', 'picker-gfx', 'picker-jit', 'picker-privacy'];
+      function a2Strip(el) {
+        if (!el || watchEmbed || A2_STRIPS.indexOf(el.id) < 0) return;
+        var h = el.querySelector(':scope > h2');
+        if (!h) return;
+        el.classList.add('a2-strip');
+        el.classList.remove('a2-open');
+        if (h.querySelector('.a2-strip-how')) return;
+        var text = el.ownerDocument.createElement('span');
+        text.className = 'a2-strip-text';
+        while (h.firstChild) text.appendChild(h.firstChild);
+        h.appendChild(text);
+        var how = el.ownerDocument.createElement('button');
+        how.type = 'button';
+        how.className = 'a2-strip-how';
+        how.textContent = 'Show me how';
+        how.setAttribute('aria-expanded', 'false');
+        how.addEventListener('click', function() {
+          var open = el.classList.toggle('a2-open');
+          how.textContent = open ? 'Hide the steps' : 'Show me how';
+          how.setAttribute('aria-expanded', String(open));
+        });
+        h.appendChild(how);
+      }
+      ['showGfxNotice', 'showJitNotice', 'showPrivacyNote'].forEach(function(name) {
+        var was = window[name];
+        if (typeof was !== 'function') return;
+        window[name] = function(el) {
+          var out = was.apply(this, arguments);
+          a2Strip(el);
+          return out;
+        };
+      });
+      A2_STRIPS.forEach(function(id) { a2Strip(document.getElementById(id)); });
+
+      // ---- My Zone > Your game files: each game saved in this browser, with
+      // Keep my mods and maps up to date (moved here from the start window)
+      // and Remove. What saving them is, before anything's saved.
+      var a2FilesAsked = 0;
+      async function a2RenderFiles() {
+        var box = document.getElementById('a2-files');
+        if (!box || typeof gameFiles === 'undefined' || !gameFiles) return;
+        var asked = ++a2FilesAsked, infos = {};
+        try { await keptReady; } catch (e) {}
+        for (var game of ['jk1', 'mots']) {
+          try {
+            infos[game] = await gameFiles.info(game);
+            savedKnown[game] = !!infos[game];
+          } catch (e) {
+            infos[game] = null;
+          }
+        }
+        if (asked !== a2FilesAsked) return;
+        if (!infos.jk1 && !infos.mots) {
+          box.textContent = '';
+          box.append(el('p', 'a2-mut', 'Nothing saved yet. The first time you Join or Host, you pick your game ' +
+            'folder once and this browser keeps what the game needs: about 250 MB for Jedi Knight, 500 MB for ' +
+            'Mysteries of the Sith, plus mods.'));
+          return;
+        }
+        box.textContent = '';
+        var list = el('ul', 'a2-files');
+        ['jk1', 'mots'].forEach(function(game) {
+          var info = infos[game], li = el('li');
+          li.append(el('b', '', GAME_NAMES[game] === 'Jedi Knight' ? 'Jedi Knight: Dark Forces II' : GAME_NAMES[game]));
+          if (!info) {
+            li.append(el('span', 'a2-mut', 'Not saved in this browser. Join or Host in it saves it the first time.'));
+            list.append(li);
+            return;
+          }
+          li.append(el('span', 'a2-mut', 'Saved ' + savedDay(info.time) + ' · ' + megabytes(info.bytes)));
+          var keep = keptFolder[game], acts = el('span', 'a2-files-acts');
+          if (keep) {
+            li.append(el('span', 'a2-mut', 'Your folder "' + keep.name + '" is checked for new mods and maps at every start.'));
+            var stop = el('button', 'link-button', 'Stop checking');
+            stop.type = 'button';
+            stop.addEventListener('click', function() {
+              forgetKept(game);
+              a2RenderFiles();
+            });
+            acts.append(stop);
+          } else if (keptStore) {
+            var start = el('button', 'link-button', 'Keep my mods and maps up to date');
+            start.type = 'button';
+            start.title = 'Pick your game folder and this browser checks it for new mods and maps at every start. ' +
+              'If the game is in Program Files, pick a folder outside it instead, with maps in an Episode folder and ' +
+              'mods at its top.';
+            start.addEventListener('click', async function() {
+              start.disabled = true;
+              var said = document.getElementById('picker-result');
+              var ok = await keepFolder(game);
+              var why = !ok && said ? said.textContent : '';
+              if (said && !picker.open) showPickerResult('');
+              await a2RenderFiles();
+              if (why) document.getElementById('a2-files').append(el('p', 'a2-files-why', why));
+            });
+            acts.append(start);
+          }
+          var remove = el('button', 'link-button', 'Remove');
+          remove.type = 'button';
+          remove.setAttribute('aria-label', 'Remove the ' + GAME_NAMES[game] + ' files saved in this browser');
+          remove.addEventListener('click', function() {
+            forgetSaved(game, true);
+            setTimeout(a2RenderFiles, 300);
+          });
+          acts.append(remove);
+          li.append(acts);
+          list.append(li);
+        });
+        box.append(list);
+      }
+      var a2ShowBase = a2Show;
+      a2Show = function(tab) {
+        a2ShowBase.apply(this, arguments);
+        if (a2.tab === 'my-zone') a2RenderFiles();
+      };
+
+      // ---- The first tab: the address's, or an old section link's.
+      (function() {
+        var tab = a2TabOf(location.pathname) || 'play', at = null;
+        var old = A2_HASHES[location.hash.substring(1)];
+        if (old) {
+          if (old[0] === 'about') {
+            if (a2.web) location.replace('/about');
+          } else {
+            tab = old[0];
+            at = old[1] || null;
+            if (a2.web) history.replaceState(history.state, '', A2_TABS[tab] + location.search);
+          }
+        }
+        // A link to a part of a tab (/help#a2-help-mods) shows it.
+        if (!old && location.hash.length > 1) {
+          var part = document.getElementById(location.hash.substring(1));
+          var panel = part && part.closest('.a2-panel');
+          if (panel && panel.dataset.panel === tab) at = part.id;
+        }
+        a2Show(tab, false, at);
+        document.getElementById('a2-hero-caption').textContent = window.jkHeroWhat || '';
+        a2RenderLive();
+        a2RenderLatest();
+        renderTop();
+      })();
     </script>
     <script type='text/javascript'>
       // ---- Frame times, from Module.jkFrames (Window.c): for each of the last

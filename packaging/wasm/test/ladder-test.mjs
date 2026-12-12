@@ -850,22 +850,22 @@ test('the page shows nothing of the record until the lobby says it keeps one', (
     assert.ok(marked.length >= 5, 'the link, the sidebar box, the section and the notices: ' + marked.length);
     for (const tag of marked)
         assert.match(tag, /\shidden(?=[\s>])/, tag);
-    // The section is right under the rooms, and the box above Go To.
-    const rooms = html.indexOf('<section id="rooms"'), board = html.indexOf('<section id="leaderboard"'),
-          features = html.indexOf('<section id="features"');
-    assert.ok(rooms > 0 && board > rooms && features > board);
-    assert.ok(!html.substring(html.indexOf('</section>', rooms) + 10, board).trim(), 'nothing between them');
-    assert.ok(html.indexOf('id="side-top"') > 0 && html.indexOf('id="side-top"') < html.indexOf('<div class="goto">'));
+    // The A2 page (Antonio's pick, 2026-12-12): the standings and the latest
+    // matches are the Leaderboard tab; Play has the top five beside them.
+    const play = html.indexOf('data-panel="play"'), tab = html.indexOf('data-panel="leaderboard"'),
+          next = html.indexOf('data-panel="my-zone"'), board = html.indexOf('id="leaderboard"');
+    assert.ok(play > 0 && tab > play && board > tab && next > board, 'the section is in the Leaderboard tab');
+    assert.ok(html.indexOf('id="side-top-list"') > play && html.indexOf('id="side-top-list"') < tab, 'the box is on Play');
     // A link to the section's old name still lands on it.
-    assert.ok(html.indexOf('id="matches"') > board && html.indexOf('id="matches"') < features);
+    assert.ok(html.indexOf('id="matches"') > board && html.indexOf('id="matches"') < next);
     // Every game and period has its button in the section, and each game one in the box.
     assert.equal((html.match(/data-top-game="jk1"/g) || []).length, 2);
     assert.equal((html.match(/data-top-game="mots"/g) || []).length, 2);
     for (const period of ['week', 'month', 'all'])
         assert.equal((html.match(new RegExp(`data-top-period="${period}"`, 'g')) || []).length, 1);
     // Where the viewer stands is said under each list that may be too short to have them.
-    assert.match(html, /class="side-you" data-my-rank="5" hidden/);
-    assert.match(html, /class="top-you" data-my-rank="10" hidden/);
+    assert.match(html, /class="a2-top-you" data-my-rank="5" hidden/);
+    assert.match(html, /class="a2-top-you" data-my-rank="10" hidden/);
     // What the page's code fills in is all there.
     const code = cut('      var MATCH_KEY_SETTING', '      var hideZoneBeforeLobby = hideZone;');
     for (const id of [...code.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]).filter(id => id !== 'zone'))
