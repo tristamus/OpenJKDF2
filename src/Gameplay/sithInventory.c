@@ -1067,7 +1067,18 @@ void sithInventory_PickupBackpack(SithThing *pPlayerThing, SithThing *pBackpackT
 
         if ((desc->flags & SITHINVENTORY_TYPE_REGISTERED) && (desc->flags & SITHINVENTORY_TYPE_BACKPACKITEM))
         {
-            sithInventory_ChangeInventory(pPlayerThing, item->binIdx, item->value);
+            flex_t amount = sithInventory_ChangeInventory(pPlayerThing, item->binIdx, item->value);
+
+            // Added: an item (bacta, goggles) taken from a backpack is usable,
+            // as it is when its own pickup cog gives it. No stock items.dat
+            // puts an item in backpacks, but mods do: PermaConcRifle's
+            // kyle.cog marks bacta as a backpack item (SetInvFlags 0x80), so a
+            // player who took a backpack held bacta that the inventory bar
+            // didn't show and the bacta key ignored (it needs the bin to be
+            // available), and with 5 held, pow_bacta.cog took no more tanks.
+            // Only pow_bacta.cog's taken made it available again.
+            if ((desc->flags & ITEMINFO_ITEM) && amount > 0.0)
+                sithInventory_SetInventoryAvailable(pPlayerThing, item->binIdx, 1);
         }
     }
 }
