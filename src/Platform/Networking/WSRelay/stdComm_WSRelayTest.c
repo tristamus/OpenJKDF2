@@ -70,6 +70,13 @@
 //                          takes 30 s a step, and names after "all" keep
 //                          only those steps:
 //                          "attack:all,30,grip,throw,eweb,crate".
+//   ?nettest=pickup        walks onto each bacta tank in turn and says
+//                          whether it was taken, and between tries presses
+//                          the bacta key at 40 health (or 100) and says
+//                          whether it healed. Every fourth try it dies, then
+//                          walks into a backpack and says what bacta it
+//                          gave and whether that bacta can be used
+//                          (wsrelay_TestPickup; totals every 30 s).
 //
 // Both respawn when their player dies, though the target heals every frame,
 // so only a hit bigger than its health kills it. So the two players stay in
@@ -108,6 +115,7 @@
 #define WSRELAY_TEST_NONE (0)
 #define WSRELAY_TEST_STRAFE (1)
 #define WSRELAY_TEST_ATTACK (2)
+#define WSRELAY_TEST_PICKUP (3)
 
 #define WSRELAY_TEST_FIRE_MS (400)      // fire held this long...
 #define WSRELAY_TEST_REST_MS (200)      // ...then let go this long
@@ -294,6 +302,26 @@ static const char* wsrelay_aTestLags[] = {"", "rtt:100,jitter:20,loss:2"};
 int stdComm_WSRelay_bTestInput = 0;
 
 static int wsrelay_testMode = -1;       // -1 until ?nettest is read
+
+// ?nettest=pickup: walks the player onto each bacta tank in turn and says
+// what happened, and uses a bacta tank now and then (wsrelay_TestPickup).
+#define WSRELAY_TEST_PICKUP_TRY_MS (3000) // walked into a tank this long
+#define WSRELAY_TEST_PICKUP_GAP (0.35)    // from this far away
+static int wsrelay_testPickupItem = -1;    // the tank tried now, by index
+static uint32_t wsrelay_testMsecPickup = 0; // when the try started
+static flex_t wsrelay_testPickupCount = 0.0; // bacta tanks held then
+static uint32_t wsrelay_testPickupTouch = 0; // its last touch time then
+static int wsrelay_testPickupTouches = 0;  // touches seen in this try
+static int wsrelay_testPickupNext = 0;     // round robin
+static int wsrelay_aTestPickup[6];         // took, gone, at most, refused, no touch, waited
+static int wsrelay_testUseState = 0;       // 0 idle, 1 pressed below 100, 2 pressed at 100
+static uint32_t wsrelay_testMsecUse = 0;
+static flex_t wsrelay_testUseHealth = 0.0, wsrelay_testUseCount = 0.0;
+static int wsrelay_aTestUse[4];            // healed, not healed, full and kept, full and used
+static int wsrelay_testWantBackpack = 0;    // after a respawn: go and take the backpack left at the death
+static int wsrelay_testBackpackIdx = -1;    // the backpack being walked into, or -1
+static uint32_t wsrelay_testMsecBackpack;
+static flex_t wsrelay_testBackpackHeld;
 static int wsrelay_testBin = 0;         // the weapon's bin
 static int wsrelay_testTries = 0;       // presses of its key since it was in hand
 static int wsrelay_testFire = INPUT_FUNC_FIRE1;
@@ -779,6 +807,12 @@ static void wsrelay_TestReadMode()
         wsrelay_testMode = WSRELAY_TEST_STRAFE;
     else if (!strcmp(text, "attack"))
         wsrelay_testMode = WSRELAY_TEST_ATTACK;
+    else if (!strcmp(text, "pickup"))
+    {
+        wsrelay_testMode = WSRELAY_TEST_PICKUP;
+        stdPlatform_Printf("OpenJKDF2: ?nettest: %s plays this window's player in a match.\n", shown);
+        return;
+    }
     else
         return;
 
@@ -1193,6 +1227,210 @@ void stdComm_WSRelay_TestSkill(SithThing* pVictim, int bin, int bSent)
     wsrelay_aTestSkills[i].n[bSent ? 1 : 0]++;
 }
 
+// The bin of the hotkey that uses bin, or -1 (sithInventory_KeybindInit).
+static int wsrelay_TestHotkeyFor(int bin)
+{
+    for (int i = 0; i < SITHINVENTORY_NUM_POWERKEYBINDS - 1; i++)
+        if (sithInventory_powerKeybinds[i].enabled == 1 && sithInventory_powerKeybinds[i].binding == bin)
+            return INPUT_FUNC_ACTIVATE0 + i;
+    return -1;
+}
+
+static void wsrelay_TestPickupReport(void)
+{
+    stdPlatform_Printf("OpenJKDF2: ?nettest: pickup totals: took %d, taken by another %d, at the most %d, "
+                       "touched but not taken %d, never touched %d, all gone %d; bacta used %d, "
+                       "not used below 100 %d, kept at 100 %d, used at 100 %d\n",
+                       wsrelay_aTestPickup[0], wsrelay_aTestPickup[1], wsrelay_aTestPickup[2], wsrelay_aTestPickup[3],
+                       wsrelay_aTestPickup[4], wsrelay_aTestPickup[5], wsrelay_aTestUse[0], wsrelay_aTestUse[1],
+                       wsrelay_aTestUse[2], wsrelay_aTestUse[3]);
+}
+
+// Each try: the next bacta tank this game shows, the player put
+// WSRELAY_TEST_PICKUP_GAP from it facing it, and walked into it for up to
+// WSRELAY_TEST_PICKUP_TRY_MS. Then what happened: this player took it (more
+// bacta held), another did (it's gone here, the same held), this player
+// already held the most, or it's still there and wasn't taken, with or
+// without a touch. Between tries, with bacta held, health is set to 40 and
+// the bacta hotkey pressed (it should heal 30), or, every third time, pressed
+// at 100 health (item_bacta.cog keeps it then).
+static void wsrelay_TestPickup(SithThing* pPlayer, uint32_t now)
+{
+    SithThing* pTemplate = sithTemplate_GetTemplate("bactatank");
+    SithWorld* pWorld = sithWorld_g_pCurrentWorld;
+    if (!pTemplate || !pWorld)
+        return;
+    int bin = SITHBIN_BACTATANK;
+    flex_t held = sithInventory_GetInventory(pPlayer, bin);
+
+    if (now - wsrelay_testMsecReport >= WSRELAY_TEST_REPORT_MS * 6)
+    {
+        wsrelay_testMsecReport = now;
+        wsrelay_TestPickupReport();
+    }
+
+    // A use pressed last time: did it heal?
+    if (wsrelay_testUseState && now - wsrelay_testMsecUse >= 500)
+    {
+        flex_t health = pPlayer->actorParams.health;
+        flex_t count = sithInventory_GetInventory(pPlayer, bin);
+        int used = count < wsrelay_testUseCount;
+        if (wsrelay_testUseState == 1)
+            wsrelay_aTestUse[used && health > wsrelay_testUseHealth ? 0 : 1]++;
+        else
+            wsrelay_aTestUse[used ? 3 : 2]++;
+        stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: bacta key at health %.0f, held %.0f: now health %.0f, held %.0f (%s), usable %d\n",
+                           (double)wsrelay_testUseHealth, (double)wsrelay_testUseCount, (double)health, (double)count,
+                           used ? "used" : "not used", sithInventory_IsInventoryAvailable(pPlayer, bin));
+        wsrelay_testUseState = 0;
+        pPlayer->actorParams.health = pPlayer->actorParams.maxHealth;
+    }
+
+    if (wsrelay_testPickupItem >= 0)
+    {
+        SithThing* pItem = &pWorld->aThings[wsrelay_testPickupItem];
+        if (pItem->itemParams.msecLastTouchTime != wsrelay_testPickupTouch)
+        {
+            wsrelay_testPickupTouch = pItem->itemParams.msecLastTouchTime;
+            wsrelay_testPickupTouches++;
+        }
+        int gone = (pItem->flags & (SITH_TF_DISABLED|SITH_TF_DESTROYED)) || pItem->type != SITH_THING_ITEM;
+        int took = held > wsrelay_testPickupCount;
+        int over = now - wsrelay_testMsecPickup >= WSRELAY_TEST_PICKUP_TRY_MS;
+        if (took || gone || over)
+        {
+            int what = took ? 0 : gone ? 1 : wsrelay_testPickupCount >= sithInventory_g_aTypes[bin].max ? 2
+                       : wsrelay_testPickupTouches ? 3 : 4;
+            wsrelay_aTestPickup[what]++;
+            static const char* aWhat[] = {"took it", "taken by another", "held the most already",
+                                          "TOUCHED BUT NOT TAKEN", "NEVER TOUCHED"};
+            flex_t dist = rdVector_Dist3(&pItem->position, &pPlayer->position);
+            stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: tank %d (guid %x) after %u ms: %s; held %.0f -> %.0f, "
+                               "%d touches, %.3f away, LOS %d, flags %x, collide %d, sector %d, at %.3f %.3f %.3f\n",
+                               wsrelay_testPickupItem, (unsigned)pItem->guid, (unsigned)(now - wsrelay_testMsecPickup),
+                               aWhat[what], (double)wsrelay_testPickupCount, (double)held, wsrelay_testPickupTouches,
+                               (double)dist, sithCollision_HasLOS(pPlayer, pItem, 0), pItem->flags, (int)pItem->collide,
+                               pItem->sector ? (int)pItem->sector->id : -1, (double)pItem->position.x,
+                               (double)pItem->position.y, (double)pItem->position.z);
+            wsrelay_testPickupItem = -1;
+            wsrelay_testMsecPickup = now;
+            // Every fourth try, die too, so tries also follow a respawn.
+            static int s_tries = 0;
+            if (++s_tries % 4 == 0)
+            {
+                stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: dying now (held %.0f)\n", (double)held);
+                sithThing_DamageThing(pPlayer, pPlayer, 1000.0, SITH_DAMAGE_IMPACT);
+            }
+        }
+        else
+        {
+            wsrelay_TestFace(pPlayer, pItem);
+            wsrelay_aTestAxis[INPUT_FUNC_FORWARD] = 1.0;
+            return;
+        }
+    }
+
+    // Between tries: the bacta key, now and then.
+    if (now - wsrelay_testMsecPickup < 800)
+        return;
+
+    // After a respawn: the backpack this player left (any backpack), walked
+    // into; then what it gave and whether bacta can be used.
+    if (wsrelay_testWantBackpack && !wsrelay_testUseState)
+    {
+        if (wsrelay_testBackpackIdx < 0)
+        {
+            int best = -1;
+            flex_t bestDist = 0.0;
+            for (int i = 0; i <= pWorld->numThings; i++)
+            {
+                SithThing* pBp = &pWorld->aThings[i];
+                if (pBp->type != SITH_THING_ITEM || !(pBp->itemParams.flags & SITH_ITEM_BACKPACK) || !pBp->sector
+                    || (pBp->flags & (SITH_TF_DISABLED|SITH_TF_DESTROYED)))
+                    continue;
+                flex_t d = rdVector_Dist3(&pBp->position, &pPlayer->position);
+                if (best < 0 || d < bestDist) { best = i; bestDist = d; }
+            }
+            if (best < 0)
+            {
+                stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: no backpack to take after the respawn\n");
+                wsrelay_testWantBackpack = 0;
+                return;
+            }
+            SithThing* pBp = &pWorld->aThings[best];
+            wsrelay_testBackpackIdx = best;
+            wsrelay_testMsecBackpack = now;
+            wsrelay_testBackpackHeld = held;
+            int b = 0;
+            for (int k = 0; k < pBp->itemParams.numBins && k < 16; k++)
+                if (pBp->itemParams.contents[k].binIdx == bin)
+                    b = (int)pBp->itemParams.contents[k].value;
+            stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: backpack %d (guid %x) holds %d bacta in %d bins; going to take it\n",
+                               best, (unsigned)pBp->guid, b, pBp->itemParams.numBins);
+            wsrelay_TestJumpTo(pPlayer, pBp, WSRELAY_TEST_PICKUP_GAP);
+            wsrelay_TestFace(pPlayer, pBp);
+            return;
+        }
+        SithThing* pBp = &pWorld->aThings[wsrelay_testBackpackIdx];
+        int gone = pBp->type != SITH_THING_ITEM || (pBp->flags & (SITH_TF_DISABLED|SITH_TF_DESTROYED));
+        if (gone || held != wsrelay_testBackpackHeld || now - wsrelay_testMsecBackpack >= WSRELAY_TEST_PICKUP_TRY_MS)
+        {
+            stdPlatform_Printf("OpenJKDF2: ?nettest: pickup: backpack %s after %u ms: bacta held %.0f -> %.0f, usable %d, "
+                               "most %.0f\n", gone ? "taken" : "NOT taken", (unsigned)(now - wsrelay_testMsecBackpack),
+                               (double)wsrelay_testBackpackHeld, (double)held,
+                               sithInventory_IsInventoryAvailable(pPlayer, bin), (double)sithInventory_g_aTypes[bin].max);
+            wsrelay_testWantBackpack = 0;
+            wsrelay_testBackpackIdx = -1;
+            wsrelay_testMsecPickup = now;
+            return;
+        }
+        wsrelay_TestFace(pPlayer, pBp);
+        wsrelay_aTestAxis[INPUT_FUNC_FORWARD] = 1.0;
+        return;
+    }
+    int key = wsrelay_TestHotkeyFor(bin);
+    static int s_uses = 0;
+    if (!wsrelay_testUseState && key >= 0 && held >= 1.0 && (held >= sithInventory_g_aTypes[bin].max || ++s_uses % 2 == 0))
+    {
+        int atFull = s_uses % 3 == 0;
+        pPlayer->actorParams.health = atFull ? pPlayer->actorParams.maxHealth : 40.0;
+        wsrelay_testUseHealth = pPlayer->actorParams.health;
+        wsrelay_testUseCount = held;
+        wsrelay_testUseState = atFull ? 2 : 1;
+        wsrelay_testMsecUse = now;
+        wsrelay_TestPress(key);
+        wsrelay_testMsecPickup = now;
+        return;
+    }
+    if (wsrelay_testUseState)
+        return;
+
+    // The next tank this game shows.
+    int n = pWorld->numThings + 1;
+    for (int k = 0; k < n; k++)
+    {
+        int i = (wsrelay_testPickupNext + k) % n;
+        SithThing* pItem = &pWorld->aThings[i];
+        if (pItem->type != SITH_THING_ITEM || pItem->pTemplate != pTemplate || !pItem->sector
+            || (pItem->flags & (SITH_TF_DISABLED|SITH_TF_DESTROYED)))
+            continue;
+        wsrelay_testPickupNext = i + 1;
+        wsrelay_testPickupItem = i;
+        wsrelay_testMsecPickup = now;
+        wsrelay_testPickupCount = held;
+        wsrelay_testPickupTouch = pItem->itemParams.msecLastTouchTime;
+        wsrelay_testPickupTouches = 0;
+        wsrelay_TestJumpTo(pPlayer, pItem, WSRELAY_TEST_PICKUP_GAP);
+        wsrelay_TestFace(pPlayer, pItem);
+        return;
+    }
+    if (now - wsrelay_testMsecPickup >= WSRELAY_TEST_PICKUP_TRY_MS)
+    {
+        wsrelay_aTestPickup[5]++;
+        wsrelay_testMsecPickup = now;
+    }
+}
+
 void stdComm_WSRelay_TestTick(SithThing* pPlayer, flex_t deltaSecs)
 {
     // Last frame's presses have been read.
@@ -1240,6 +1478,14 @@ void stdComm_WSRelay_TestTick(SithThing* pPlayer, flex_t deltaSecs)
         wsrelay_testCount = 0.0;
         wsrelay_testMsecBackOff = 0;
         wsrelay_testLaid = 0;
+        wsrelay_testWantBackpack = wsrelay_testMode == WSRELAY_TEST_PICKUP;
+        wsrelay_testBackpackIdx = -1;
+    }
+
+    if (wsrelay_testMode == WSRELAY_TEST_PICKUP)
+    {
+        wsrelay_TestPickup(pPlayer, now);
+        return;
     }
 
     // The target heals, so a test isn't held up while it respawns.
