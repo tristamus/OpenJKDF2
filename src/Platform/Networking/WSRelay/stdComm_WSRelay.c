@@ -2013,6 +2013,21 @@ EM_JS(int, wsrelay_js_view_open, (int room), {
        pace). */
     var JITTER_MS = 500, SPREAD_MS = 250, LATE_MS = 2000, WAIT_MS = 90000, RETRIES = 3, CATCH_MS = 1000, CATCH_RATE = 0.1;
     var SKIP_MS = 5000, FAR_MS = 3000, FAR_RATE = 1;
+    /* A player's game copies its own position updates to the feed with the
+       time each stands for (stdComm_WSRelay_FeedCopy: DSS_THINGPOS, 1, no
+       resend id, 60 or 72 bytes and the tail, whose last u16 is TIMED_MARK,
+       STDCOMM_WSRELAY_FEED_TIMED). A record holding them plays each packet
+       at that time, the one of the update before it (view.stamp): when its
+       game sent it, not spread by count over SPREAD_MS before when the feed
+       got the record, which put uneven gaps between the updates (each other
+       packet took a slot) and a stop whenever a record came late. A player's
+       time maps to the feed's by the quickest trip seen in the last
+       2 x BASE_MS (as stdComm_WSRelayPlayout's base); a time further than
+       RESET_MS from the last means their game's clock was set again, and it
+       starts over. EARLY_MS: how much before its place in the feed's order
+       a record can be due. Records of a game from before this, and an
+       Imperial relay server's, play as they did. */
+    var TIMED_MARK = 0x4654, BASE_MS = 2000, RESET_MS = 3000, EARLY_MS = 1000;
     var old = Module.jkView;
     if (old) old.close();
     var base = Module['jkRelayUrl'];
@@ -2034,7 +2049,7 @@ EM_JS(int, wsrelay_js_view_open, (int room), {
                  found: false, keyDone: false, syncAt: 0, offset: 0, lastMs: -1, late: 0, caught: 0, recvAt: 0, ended: '',
                  closed: false, waitMs: WAIT_MS,
                  resync: false, rekey: false, rekeySeat: -1, seatMs: {}, skips: 0, box: !!Module['jkWatchBox'],
-                 firstTimer: 0, nameTold: null, watching: null };
+                 firstTimer: 0, nameTold: null, watching: null, clocks: {} };
     Module.jkView = view;
     /* Who's watching (the feed's "feed watching <n> <names>", jkdf2mp-bb-
        server's src/feed.js): this game's own name for the others to see, the
@@ -2245,9 +2260,61 @@ EM_JS(int, wsrelay_js_view_open, (int room), {
                 for (var k = 0; k < rec.packets.length; k++) from.push(view.hostId);
             }
             rec.from = from;
+            view.stamp(rec);
             at = end;
             view.add(rec);
         }
+    };
+    /* When the game that sent it says it sent this packet, a u32 (ms on its
+       motion clock): one of its own position updates, else -1. */
+    view.sentAt = function(pkt) {
+        var n = pkt.length;
+        if ((n !== 64 && n !== 76) || pkt[0] !== 1 || pkt[1] !== 0 || pkt[2] !== 0 || pkt[3] !== 0) return -1;
+        if ((pkt[n - 2] | (pkt[n - 1] << 8)) !== TIMED_MARK) return -1;
+        return (pkt[n - 8] | (pkt[n - 7] << 8) | (pkt[n - 6] << 16) | (pkt[n - 5] << 24)) >>> 0;
+    };
+    /* A record of a game's own packets (kind 0) with its position updates'
+       times: rec.tt, each packet's (the update's at or before it; before
+       the record's first, the last one's before it), and rec.base, the
+       feed's time less the player's for the quickest trip, at which the
+       record plays (view.due). Without any, rec.tt stays null. */
+    view.stamp = function(rec) {
+        rec.tt = null;
+        if (rec.kind !== 0) return;
+        var c = view.clocks[rec.seat], tt = [], t = -1, first = -1;
+        for (var i = 0; i < rec.packets.length; i++) {
+            var t32 = view.sentAt(rec.packets[i]);
+            if (t32 >= 0) {
+                var prev = t >= 0 ? t : (c ? c.t : -1);
+                var u = prev >= 0 ? prev + ((t32 - prev) | 0) : t32;
+                if (prev >= 0 && (u < prev || u - prev > RESET_MS)) {
+                    /* Their clock was set again: from here, on its own. */
+                    view.clocks[rec.seat] = c = null;
+                    u = t32;
+                    for (var k = 0; k < i; k++) tt[k] = u;
+                }
+                t = u;
+                if (first < 0) first = i;
+            }
+            tt.push(t);
+        }
+        if (first < 0) return;
+        if (!c) c = view.clocks[rec.seat] = { t: -1, now: 0, prev: 0, since: -1 };
+        for (var j = 0; j < first; j++) tt[j] = c.t >= 0 ? c.t : tt[first];
+        c.t = t;
+        var d = rec.ms - t;
+        if (c.since < 0 || rec.ms - c.since >= 2 * BASE_MS) {
+            c.now = c.prev = d;
+            c.since = rec.ms;
+        } else if (rec.ms - c.since >= BASE_MS) {
+            c.prev = c.now;
+            c.now = d;
+            c.since = rec.ms;
+        } else if (d < c.now) {
+            c.now = d;
+        }
+        rec.tt = tt;
+        rec.base = Math.min(c.now, c.prev);
     };
     /* The player rec's packet i is from. */
     view.fromOf = function(rec, i) { return rec.from && i < rec.from.length ? rec.from[i] : rec.seat; };
@@ -2390,16 +2457,17 @@ EM_JS(int, wsrelay_js_view_open, (int room), {
         }
         if (view.ri >= view.recs.length) return view.ended ? -2 : 0;
         /* Its packet next due, or one of the records after it whose spread
-           has begun: the oldest record not played whole of each seat (a
-           player's own in their order), up to a keyframe while it may set
-           things right (one of those plays on its own). */
+           has begun (or may have: one played by its player's times can be
+           due up to EARLY_MS sooner): the oldest record not played whole of
+           each seat (a player's own in their order), up to a keyframe while
+           it may set things right (one of those plays on its own). */
         var best = r, bestDue = view.due(r), seats = {}, c, cDue;
         seats[r.seat] = 1;
         for (var i = view.ri + 1; view.isDelta(r) && i < view.recs.length && i < view.ri + 64; i++) {
             c = view.recs[i];
             if (!view.isDelta(c) && (view.resync || view.rekey)) break;
             if (c.pi >= c.packets.length || (!c.pi && view.stale(c)) || seats[c.seat]) continue;
-            if (!c.pi && c.ms + view.offset - SPREAD_MS > now) break;
+            if (!c.pi && c.ms + view.offset - SPREAD_MS - EARLY_MS > now) break;
             seats[c.seat] = 1;
             cDue = view.due(c);
             if (cDue < bestDue) {
@@ -2442,8 +2510,10 @@ EM_JS(int, wsrelay_js_view_open, (int room), {
         var last = view.seatMs[rec.seat];
         return (!view.isDelta(rec) && !view.rekey) || (last !== undefined && rec.ms < last) || !rec.packets.length;
     };
-    /* When its next packet is due: spread over the SPREAD_MS before its time. */
+    /* When its next packet is due: when its game sent it (view.stamp), or
+       spread over the SPREAD_MS before its time. */
     view.due = function(rec) {
+        if (rec.tt) return rec.tt[rec.pi] + rec.base + view.offset;
         return rec.ms + view.offset - SPREAD_MS + SPREAD_MS * (rec.pi + 1) / rec.packets.length;
     };
     view.open();
@@ -4970,6 +5040,22 @@ void stdComm_WSRelay_FeedCopy(const void* pData, uint32_t size)
 {
     if (stdComm_Imperial_bActive || (!wsrelay_bHosting && !wsrelay_bJoined))
         return;
+    // Added: this game's own position update goes to the feed with the time
+    // it stands for (stdComm_WSRelay_MotionFeedTail), so a game watching
+    // draws the player along the path their own game had them on, and the
+    // page plays everything this game sent at the pace it was sent
+    // (wsrelay_js_view_open's view.sentAt). A game watching from before
+    // reads what it knows of the update and leaves the rest, as games do.
+    if ((size == 4 + 52 || size == 4 + 64) && wsrelay_IsOwnPosition(pData, size))
+    {
+        uint8_t buf[4 + 64 + 8];
+        memcpy(buf, pData, size);
+        if (stdComm_WSRelay_MotionFeedTail(buf + size))
+        {
+            wsrelay_js_feed_copy(buf, (int)size + 8);
+            return;
+        }
+    }
     wsrelay_js_feed_copy(pData, (int)size);
 }
 

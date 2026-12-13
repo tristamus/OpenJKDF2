@@ -414,6 +414,15 @@ int stdComm_WSRelay_SendOwnPos(SithThing* pThing, int toID, int dpFlags);
 // went to the buffer they're drawn from, or isn't needed because of it.
 int stdComm_WSRelay_TakeMotion(SithThing* pThing, SithMessage* pMsg);
 
+// The 8 bytes after this game's own position update in its copy for the
+// room's feed (stdComm_WSRelay_FeedCopy): the time it stands for on the
+// motion clock (u32 ms) and how many jumps (u16), as a timed update has them
+// (stdComm_WSRelay_SendOwnPos), then STDCOMM_WSRELAY_FEED_TIMED (u16), so the
+// page watching can tell it from another thing's update of the same length.
+// 0 while the motion clock isn't running.
+#define STDCOMM_WSRELAY_FEED_TIMED (0x4654)
+int stdComm_WSRelay_MotionFeedTail(uint8_t* pOut);
+
 // Whether another player is drawn from the buffer this step: their own
 // physics and movement are skipped (sithThing_Update).
 int stdComm_WSRelay_MotionDrawn(SithThing* pThing);

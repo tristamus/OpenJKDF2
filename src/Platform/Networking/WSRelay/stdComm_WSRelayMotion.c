@@ -42,6 +42,21 @@
 //     really is (stdComm_WSRelay_ShotCatchUp).
 // Classic matches, older games, and players with no timed update yet are
 // drawn as before.
+//
+// A game watching a match (spectator mode, stdComm_WSRelay_bViewer) draws
+// every player from a buffer of their updates too (motion_ViewerTake), so a
+// camera following one moves and turns as smoothly as their own screen does.
+// Each game copies its own updates to the room's feed with their time
+// (stdComm_WSRelay_FeedCopy), and the page plays the feed at the pace it was
+// sent (wsrelay_js_view_open's view.sentAt). Updates from games without that
+// (from before it, or desktop games on an Imperial relay server) are drawn by
+// when they came. Kit 304 and before set each player where each update said
+// as it came, about 50 times a second at uneven moments (the feed's quarter-
+// second batches, spread by count), and moved them on along their velocity
+// in between, but turned them only then: following a player at 144 Hz, the
+// view stood still on about half the frames and jumped on the next (played
+// over a live feed's real timing, 2026-12-13; Antonio, 2026-12-12: "the
+// camera is very jerky, or not updating frequently enough").
 
 #include "stdComm_WSRelay.h"
 #include "stdComm_WSRelayPlayout.h"
@@ -60,6 +75,7 @@
 #include "Engine/sithPhysics.h"
 #include "Engine/sithPuppet.h"
 #include "General/stdMath.h"
+#include "General/stdString.h"
 #include "Primitives/rdMatrix.h"
 #include "Primitives/rdVector.h"
 #include "stdPlatform.h"
@@ -97,6 +113,13 @@ typedef struct WSRelayMotionPeer
                             // them, standing in their game but not here
     WSRelayPlayoutHolds holds;  // their messages waiting for the timeline
     int bSync;              // this game asked for their clock
+
+    // Watching a match (motion_ViewerTake): whether the buffer holds updates
+    // by their game's times (else by when they came here), and the jumps
+    // counted for ones without.
+    int bTimed;
+    uint32_t viewWarp;
+    uint32_t viewTaken;     // updates taken, since the last line in the log
 
     // Since the last numbers went to ?netstats.
     double statsAt;
@@ -164,6 +187,28 @@ void stdComm_WSRelay_ResetMotion()
 double stdComm_WSRelay_MotionNow()
 {
     return motion_bRunning ? motion_now : stdComm_WSRelay_Now();
+}
+
+// In a match: playing in one, or watching one, in its level.
+static int motion_Live()
+{
+    if (stdComm_WSRelay_InMatch())
+        return 1;
+    return stdComm_WSRelay_bViewer && sithNet_isMulti && sithWorld_g_pCurrentWorld && sithPlayer_g_pLocalPlayerThing
+           && !(g_submodeFlags & 8);
+}
+
+int stdComm_WSRelay_MotionFeedTail(uint8_t* pOut)
+{
+    if (!motion_bRunning || stdComm_WSRelay_bViewer)
+        return 0;
+    uint32_t t32 = (uint32_t)(int64_t)floor(motion_now + 0.5);
+    uint16_t warp = (uint16_t)motion_warp;
+    uint16_t mark = STDCOMM_WSRELAY_FEED_TIMED;
+    memcpy(pOut, &t32, 4);
+    memcpy(pOut + 4, &warp, 2);
+    memcpy(pOut + 6, &mark, 2);
+    return 1;
 }
 
 // ---- The clock, and this game's own player.
@@ -272,10 +317,10 @@ int stdComm_WSRelay_SendOwnPos(SithThing* pThing, int toID, int dpFlags)
     }
     // And to a recording, once, as it was.
     pMsg->netMsg.msg_size = size;
-    // Added: and to the room's feed, once, as it was (spectator mode): these
-    // go to each player, not through the send to everyone that copies the
-    // rest (stdComm_SendToPlayer), and a game watching the feed draws
-    // players from untimed updates.
+    // Added: and to the room's feed, once (spectator mode): these go to each
+    // player, not through the send to everyone that copies the rest
+    // (stdComm_SendToPlayer). The copy gets the time its own way
+    // (stdComm_WSRelay_FeedCopy), as one sent to everyone does.
     pMsg->netMsg.msgId = 0;
     stdComm_WSRelay_FeedCopy(&pMsg->netMsg.cogMsgId, size + 4);
     sithComm_SendMsgToPlayer(pMsg, -1, 4, 0);
@@ -297,11 +342,99 @@ static WSRelayPlayoutVec motion_Vec(const uint8_t* p)
     return v;
 }
 
+// Watching a match: a player's update to their buffer, by their game's time
+// when it has one, else by when it came. Not while synchronizing: the
+// keyframe and what came after it set them where they are, as before.
+static int motion_ViewerTake(SithThing* pThing, SithMessage* pMsg)
+{
+    if ((g_submodeFlags & 8) || !motion_bRunning)
+        return 0;
+    if (!pThing || pThing->type != SITH_THING_PLAYER || pThing == sithPlayer_g_pLocalPlayerThing || pThing->moveType != SITH_MT_PHYSICS)
+        return 0;
+    int slot = motion_SlotOf(pThing);
+    WSRelayMotionPeer* p = motion_Peer(slot);
+    if (!p || jkPlayer_playerInfos[slot].pLocalPlayer != pThing)
+        return 0;
+
+    const uint8_t* d = (const uint8_t*)pMsg->pktData;
+    uint32_t size = pMsg->netMsg.msg_size;
+    if (size < 8)
+        return 0;
+    uint16_t attach = 0;
+    memcpy(&attach, d + 4, 2);
+    uint32_t known = attach ? MOTION_POS_ATTACHED : MOTION_POS_FREE;
+    int bTimed = (size == known + MOTION_POS_TIMES);
+    if ((int)pMsg->netMsg.idx != p->netId || (size != known && !bTimed))
+    {
+        // Another game's word on them (a cog moving them on the host's), or
+        // not an update of theirs: while they're drawn from the buffer, their
+        // own updates say it too.
+        return p->playout.count > 0;
+    }
+
+    double now = stdComm_WSRelay_MotionNow();
+    if (p->playout.count && bTimed != p->bTimed)
+    {
+        // Their game's times and the times they came here don't mix.
+        stdComm_WSRelayPlayout_Clear(&p->playout);
+        p->bDrawn = 0;
+    }
+    p->bTimed = bTimed;
+
+    WSRelayPlayoutSample s;
+    memset(&s, 0, sizeof(s));
+    int16_t sector = 0;
+    memcpy(&sector, d + 6, 2);
+    s.sector = sector;
+    s.pos = motion_Vec(d + 8);
+    s.angles = motion_Vec(d + 20);
+    memcpy(&s.physFlags, d + 32, 4);
+    s.vel = motion_Vec(d + 36);
+    s.headPitch = motion_F32(d + known - 4);
+    s.attachFlags = attach;
+    s.taken = now;
+    if (!isfinite(s.pos.x) || !isfinite(s.pos.y) || !isfinite(s.pos.z))
+        return 1;
+    if (bTimed)
+    {
+        uint32_t t32 = 0;
+        uint16_t warp = 0;
+        memcpy(&t32, d + known, 4);
+        memcpy(&warp, d + known + 4, 2);
+        s.t = stdComm_WSRelayPlayout_Unwrap(&p->playout, t32);
+        s.warp = warp;
+    }
+    else
+    {
+        // No count of jumps from their game: one further from the last
+        // update than its velocity explains is one, so they aren't drawn
+        // sliding there (back to life, a teleport).
+        s.t = now;
+        const WSRelayPlayoutSample* pNewest = stdComm_WSRelayPlayout_Newest(&p->playout);
+        if (pNewest)
+        {
+            double secs = (now - pNewest->taken) / 1000.0;
+            double dx = s.pos.x - pNewest->pos.x, dy = s.pos.y - pNewest->pos.y, dz = s.pos.z - pNewest->pos.z;
+            double speed = sqrt((double)pNewest->vel.x * pNewest->vel.x + (double)pNewest->vel.y * pNewest->vel.y
+                                + (double)pNewest->vel.z * pNewest->vel.z);
+            if (sqrt(dx * dx + dy * dy + dz * dz) > 0.5 * MOTION_WARP_JKU + speed * (secs > 0.0 ? secs : 0.0) * 2.0)
+                p->viewWarp++;
+            // Two in one frame: the later one, just after.
+            if (s.t <= pNewest->t)
+                s.t = pNewest->t + 0.01;
+        }
+        s.warp = p->viewWarp;
+    }
+    if (stdComm_WSRelayPlayout_Add(&p->playout, &s))
+        p->viewTaken++;
+    return 1;
+}
+
 int stdComm_WSRelay_TakeMotion(SithThing* pThing, SithMessage* pMsg)
 {
-    // Not in a game watching a match's feed (see the timeline below).
+    // Added: a game watching a match draws every player from their buffer.
     if (stdComm_WSRelay_bViewer)
-        return 0;
+        return motion_ViewerTake(pThing, pMsg);
     if (!pThing || pThing->type != SITH_THING_PLAYER || pThing == sithPlayer_g_pLocalPlayerThing || pThing->moveType != SITH_MT_PHYSICS)
         return 0;
     int slot = motion_SlotOf(pThing);
@@ -431,9 +564,9 @@ static uint32_t motion_TimedFields(const SithMessage* pMsg, int* pAt, int* pbInd
 
 int stdComm_WSRelay_HoldForTimeline(SithMessage* pMsg)
 {
-    // A game watching a match's feed has no clock in common with its players
-    // and draws them from untimed updates: their messages play as they come.
-    if (!motion_bRunning || stdComm_WSRelay_bViewer)
+    // A game watching a match holds them too, while it draws the player by
+    // their game's times (motion_ViewerTake); not while synchronizing.
+    if (!motion_bRunning || (stdComm_WSRelay_bViewer && (g_submodeFlags & 8)))
         return 0;
     const uint8_t* d = (const uint8_t*)pMsg->pktData;
     uint32_t size = pMsg->netMsg.msg_size;
@@ -487,7 +620,7 @@ int stdComm_WSRelay_HoldForTimeline(SithMessage* pMsg)
     if (!stdComm_WSRelay_MotionDrawn(pThing))
         return 0;
     WSRelayMotionPeer* p = &motion_aPeers[motion_SlotOf(pThing)];
-    if ((int)pMsg->netMsg.idx != p->netId)
+    if ((int)pMsg->netMsg.idx != p->netId || (stdComm_WSRelay_bViewer && !p->bTimed))
         return 0;
 
     uint32_t t32;
@@ -495,7 +628,7 @@ int stdComm_WSRelay_HoldForTimeline(SithMessage* pMsg)
     double t = stdComm_WSRelayPlayout_Unwrap(&p->playout, t32);
     if (!stdComm_WSRelayPlayout_MustHold(&p->holds, t, p->pose.r))
         return 0;
-    if (id == DSS_JKENABLESABER)
+    if (id == DSS_JKENABLESABER && !stdComm_WSRelay_bViewer)
     {
         // Claims for what the swing hits can come before it plays.
         float damage, bladeLength;
@@ -751,9 +884,47 @@ static void motion_Stats(WSRelayMotionPeer* p, double now)
     p->steps = p->carried = p->held = p->jumps = p->warps = 0;
 }
 
+// Watching a match: a line in the log every so often on how each player is
+// drawn, to measure it by (updates a second, how far behind the newest, by
+// whose times, how often held still for want of one).
+#define MOTION_VIEW_LOG_MS (30000.0)
+static double motion_viewLogAt = 0.0;
+
+static void motion_ViewerLog(double now)
+{
+    if (!motion_viewLogAt || now < motion_viewLogAt)
+        motion_viewLogAt = now;
+    double secs = (now - motion_viewLogAt) / 1000.0;
+    if (secs * 1000.0 < MOTION_VIEW_LOG_MS)
+        return;
+    char line[512];
+    int at = snprintf(line, sizeof(line), "OpenJKDF2: watching, players drawn from their updates:");
+    int any = 0;
+    for (int i = 0; i < JKPLAYER_NUM_INFOS && at < (int)sizeof(line) - 96; i++)
+    {
+        WSRelayMotionPeer* p = &motion_aPeers[i];
+        if (!p->netId || !p->playout.count)
+            continue;
+        char name[32];
+        stdString_WcharToChar(name, jkPlayer_playerInfos[i].player_name, 31);
+        name[31] = 0;
+        at += snprintf(line + at, sizeof(line) - at, " %s %.0f/s %.0f ms %s, held %u of %u;", name, p->viewTaken / secs,
+                       stdComm_WSRelayPlayout_Buffer(&p->playout), p->bTimed ? "timed" : "untimed", p->playout.held,
+                       p->playout.poses);
+        p->viewTaken = 0;
+        p->playout.held = 0;
+        p->playout.carried = 0;
+        p->playout.poses = 0;
+        any = 1;
+    }
+    if (any)
+        stdPlatform_Printf("%s\n", line);
+    motion_viewLogAt = now;
+}
+
 void stdComm_WSRelay_MotionStep()
 {
-    if (!motion_bRunning || !stdComm_WSRelay_InMatch())
+    if (!motion_bRunning || !motion_Live())
         return;
 
     motion_Own();
@@ -765,9 +936,10 @@ void stdComm_WSRelay_MotionStep()
         if (!p)
             continue;
 
-        // Their clock, for their shots.
-        int bWith = stdComm_WSRelay_MotionWith(i);
-        if (bWith != p->bSync)
+        // Their clock, for their shots. A game watching a match draws every
+        // player it has updates of from their buffer, and asks nobody's clock.
+        int bWith = stdComm_WSRelay_bViewer ? 1 : stdComm_WSRelay_MotionWith(i);
+        if (!stdComm_WSRelay_bViewer && bWith != p->bSync)
         {
             stdComm_WSRelay_SyncClock(p->netId, bWith);
             p->bSync = bWith;
@@ -789,8 +961,11 @@ void stdComm_WSRelay_MotionStep()
         }
         motion_Draw(pThing, p, motion_now);
         motion_PlayHeld(p, p->pose.r, motion_now);
-        motion_Stats(p, motion_now);
+        if (!stdComm_WSRelay_bViewer)
+            motion_Stats(p, motion_now);
     }
+    if (stdComm_WSRelay_bViewer)
+        motion_ViewerLog(motion_now);
 }
 
 int stdComm_WSRelay_MotionDrawn(SithThing* pThing)

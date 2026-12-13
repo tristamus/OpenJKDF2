@@ -2904,6 +2904,101 @@ test('with two players, a viewer plays their records side by side, each player\'
                               [800, 2, 13], [850, 2, 14], [850, 2, 15], [900, 2, 16]]);
 });
 
+// A player's own position update as its game copies it to the feed
+// (stdComm_WSRelay_FeedCopy): DSS_THINGPOS without a resend id, standing on
+// something (52 bytes) or not (64), then its time t (ms on its game's
+// motion clock), its jumps and the mark (STDCOMM_WSRELAY_FEED_TIMED). n in
+// the guid's place, for nOf.
+function timedPos(n, t, free = false, mark = 0x4654) {
+    const b = new Uint8Array(4 + (free ? 64 : 52) + 8), dv = new DataView(b.buffer);
+    dv.setUint16(0, 1, true);
+    dv.setUint32(4, n, true);
+    dv.setUint32(b.length - 8, t >>> 0, true);
+    dv.setUint16(b.length - 2, mark, true);
+    return b;
+}
+
+test('a player\'s records with timed position updates play each packet when their game sent it, not spread by count', async () => {
+    const world = makeWorld();
+    const { game, feed } = await viewer(world);
+    feed.deliver(feedBatch(feedRecord(1000, 1, 1, [keyLevel(), keyEnd()])));
+    viewSync(game);
+    assert.deepEqual(viewRecv(game), ['welcome']);
+    // Their game sent updates at 5000, 5020 and 5240 of its clock, a sound
+    // right after the second, and the record reached the feed at 1250: 1250
+    // plays at +750 (500 ms after the newest when it caught up), so 5240 is
+    // due at +750, 5000 at +510, 5020 and the sound at +530. Spread by count
+    // over the 250 ms before, they'd come at +562.5, +625, +687.5 and +750.
+    feed.deliver(feedBatch(feedRecord(1250, 0, 1, [timedPos(1, 5000), timedPos(2, 5020), dss(10, 3), timedPos(4, 5240)])));
+    const played = [];
+    for (let t = 0; t <= 1000; t += 10) {
+        for (const p of viewRecv(game)) played.push([t, p[1]]);
+        await world.run(10);
+    }
+    assert.deepEqual(played, [[510, 1], [530, 2], [530, 3], [750, 4]]);
+});
+
+test('a player\'s record that reached the feed late still plays when they sent it, with no stop before it', async () => {
+    const world = makeWorld();
+    const { game, feed } = await viewer(world);
+    feed.deliver(feedBatch(feedRecord(1000, 1, 1, [keyLevel(), keyEnd()])));
+    viewSync(game);
+    assert.deepEqual(viewRecv(game), ['welcome']);
+    // A record every 250 ms of their clock, one update each 50 ms; the third
+    // got to the feed 200 ms late. Played by the feed's times it would stop
+    // for 200 ms, then come in a rush.
+    const recs = [];
+    for (let k = 0; k < 6; k++) {
+        const ups = [];
+        for (let j = 0; j < 5; j++) ups.push(timedPos(k * 5 + j + 1, 10000 + k * 250 + j * 50 + 50));
+        recs.push(feedRecord(1250 + k * 250 + (k === 2 ? 200 : 0), 0, 1, ups));
+    }
+    feed.deliver(feedBatch(...recs));
+    const at = [];
+    for (let t = 0; t <= 3000; t += 5) {
+        for (const p of viewRecv(game)) at.push([t, p[1]]);
+        await world.run(5);
+    }
+    assert.deepEqual(at.map(p => p[1]), Array.from({ length: 30 }, (_, i) => i + 1), 'all, in order');
+    const gaps = at.slice(1).map((p, i) => p[0] - at[i][0]);
+    assert.ok(gaps.every(g => g === 50), 'every 50 ms, as sent: ' + gaps.join(' '));
+});
+
+test('a position update without the mark (another thing\'s, of the same length) gives no time: its record is spread by count', async () => {
+    const world = makeWorld();
+    const { game, feed } = await viewer(world);
+    feed.deliver(feedBatch(feedRecord(1000, 1, 1, [keyLevel(), keyEnd()])));
+    viewSync(game);
+    assert.deepEqual(viewRecv(game), ['welcome']);
+    feed.deliver(feedBatch(feedRecord(1250, 0, 1, [timedPos(1, 5000, false, 0), timedPos(2, 5100, true, 0x1234), dss(10, 3), dss(1, 4)])));
+    const played = [];
+    for (let t = 0; t <= 1000; t += 10) {
+        for (const p of viewRecv(game)) played.push([t, p[1]]);
+        await world.run(10);
+    }
+    assert.deepEqual(played, [[570, 1], [630, 2], [690, 3], [750, 4]]);
+});
+
+test('a player\'s clock set again (a stall) starts their times over; an older game\'s records beside them play as before', async () => {
+    const world = makeWorld();
+    const { game, feed } = await viewer(world);
+    feed.deliver(feedBatch(feedRecord(1000, 1, 1, [keyLevel(), keyEnd()])));
+    viewSync(game);
+    assert.deepEqual(viewRecv(game), ['welcome']);
+    // Seat 1 timed; its clock jumps 60 s on in the second record. Seat 2 an
+    // older game.
+    feed.deliver(feedBatch(feedRecord(1250, 0, 1, [timedPos(1, 5000), timedPos(2, 5250)]),
+                           feedRecord(1260, 0, 2, [dss(1, 11), dss(1, 12)]),
+                           feedRecord(1500, 0, 1, [timedPos(3, 65050), timedPos(4, 65250)])));
+    const played = [];
+    for (let t = 0; t <= 1500; t += 10) {
+        for (const p of viewRecv(game)) played.push([t, p[0], p[1]]);
+        await world.run(10);
+    }
+    assert.deepEqual(played, [[500, 1, 1], [640, 2, 11], [750, 1, 2], [760, 2, 12], [800, 1, 3], [1000, 1, 4]]);
+    assert.ok(game.Module.jkView.clocks[1].t === 65250);
+});
+
 test('a viewer waits for the whole keyframe, and for the keyframe of the level it\'s in', async () => {
     const world = makeWorld();
     const { game, feed } = await viewer(world);
