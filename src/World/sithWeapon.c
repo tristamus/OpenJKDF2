@@ -1433,6 +1433,15 @@ static int sithWeapon_LevelAims(SithThing *pShooter)
 {
     return sithNet_isMulti && pShooter && pShooter->type != SITH_THING_PLAYER;
 }
+
+// Added: the player a level's own shot aims at here, while sithDSSThing_Fire
+// tells the other games: that player's game aims its copy at its player where
+// it is there (sithDSSThing_ProcessFire), as this one aims at its own, so a
+// joiner is hit as often as the host. NULL: none, or not a level's shot.
+SithThing* sithWeapon_pLevelShotTarget = NULL;
+
+// What sithWeapon_GetAimOrient last aimed at.
+static SithThing* sithWeapon_pAimedAt = NULL;
 #endif
 
 // MOTS altered ??
@@ -1521,6 +1530,9 @@ void sithWeapon_GetAimOrient(rdMatrix34 *pOutOrient, SithThing *pShooter, rdMatr
         while ( v10 < v9 );
         if ( a4a >= 0 ) {
             rdMatrix_LookAt(pOutOrient, pFireOffset, &thingList[a4a]->position, 0.0);
+#ifdef PLATFORM_WSRELAY
+            sithWeapon_pAimedAt = thingList[a4a]; // Added
+#endif
             //jkHud_SetTarget(thingList[a4a]);
         }
     }
@@ -1560,10 +1572,24 @@ SithThing* sithWeapon_FireProjectile(SithThing *pShooter, SithThing *pProjectile
     if ( sithWeapon_LevelAims(pShooter) )
         bAutoAim = 1;
 #endif
+#ifdef PLATFORM_WSRELAY
+    sithWeapon_pAimedAt = NULL;
+#endif
     if ( bAutoAim && (flags & 0x20) != 0 && (!sithNet_isMulti || (flags & 0x40) != 0) )
         sithWeapon_GetAimOrient(&fireOrient, pShooter, &senderOrient, pFireOffset, autoAimFovX, autoAimFovZ);
     else
         _memcpy(&fireOrient, &senderOrient, sizeof(fireOrient));
+#ifdef PLATFORM_WSRELAY
+    // Added: the player a level's own shot aimed at, straight (no aim error
+    // from its cog), for the fire messages below (sithWeapon_pLevelShotTarget).
+    // Each is set just around its message: what a shot does as it's made can
+    // run cogs that fire again.
+    SithThing* pLevelTarget = NULL;
+    if ( sithWeapon_LevelAims(pShooter) && sithWeapon_pAimedAt && sithWeapon_pAimedAt->type == SITH_THING_PLAYER
+         && pAimError->x == 0.0 && pAimError->y == 0.0 && pAimError->z == 0.0 )
+        pLevelTarget = sithWeapon_pAimedAt;
+    sithWeapon_pAimedAt = NULL;
+#endif
     if ( pAimError->x != 0.0 || pAimError->y != 0.0 || pAimError->z != 0.0 )
         rdMatrix_PreRotate34(&fireOrient, pAimError);
     fireDir = fireOrient.lvec;
@@ -1587,7 +1613,15 @@ SithThing* sithWeapon_FireProjectile(SithThing *pShooter, SithThing *pProjectile
                 finalTimeOffset = catchupTimeOffset;
                 SithThing *pFired = sithWeapon_WeaponFireProjectile(pShooter, pProjectile, &fireDir, pFireOffset, 0, submode, scale, flags, catchupTimeOffset, extra);
                 if ( pFired && sithMessage_g_outputstream )
+                {
+#ifdef PLATFORM_WSRELAY
+                    sithWeapon_pLevelShotTarget = pLevelTarget; // Added
+#endif
                     sithDSSThing_Fire(pShooter, pProjectile, &fireDir, pFireOffset, 0, submode, scale, flags, catchupTimeOffset, pFired->guid, -1, 255, extra);
+#ifdef PLATFORM_WSRELAY
+                    sithWeapon_pLevelShotTarget = NULL;
+#endif
+                }
             }
             while ( catchupFactor > 1.0 );
         }
@@ -1601,6 +1635,9 @@ SithThing* sithWeapon_FireProjectile(SithThing *pShooter, SithThing *pProjectile
     pResult = sithWeapon_WeaponFireProjectile(pShooter, pProjectile, &fireDir, pFireOffset, hFireSnd, submode, scale, flags, finalTimeOffset, extra);
     if ( pResult && sithMessage_g_outputstream )
     {
+#ifdef PLATFORM_WSRELAY
+        sithWeapon_pLevelShotTarget = pLevelTarget; // Added
+#endif
         sithDSSThing_Fire(
             pShooter,
             pProjectile,
@@ -1615,6 +1652,9 @@ SithThing* sithWeapon_FireProjectile(SithThing *pShooter, SithThing *pProjectile
             -1,
             255,
             extra);
+#ifdef PLATFORM_WSRELAY
+        sithWeapon_pLevelShotTarget = NULL;
+#endif
     }
     return pResult;
 }

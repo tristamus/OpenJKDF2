@@ -22,6 +22,7 @@
 #include "World/sithItem.h"
 #include "World/sithWeapon.h"
 #include "World/sithTrackThing.h"
+#include "Engine/sithCollision.h"
 #include "Devices/sithComm.h"
 #include "stdPlatform.h"
 #include "jk.h"
@@ -956,6 +957,45 @@ int sithDSSThing_ProcessStopSound(SithMessage *pMsg)
     return 1;
 }
 
+#ifdef PLATFORM_WSRELAY
+// Added: after a level's own shot (a trap's, a turret's) that aimed at a
+// player in a match: that player's guid, then this mark. Older games read the
+// first 4 bytes as a fire time, which goes unused for a shooter that isn't a
+// player (stdComm_WSRelay_ShotCatchUp), and leave the rest.
+#define SITHDSSTHING_LEVEL_AIM_MARK 0x4D49414Cu
+
+// The player a level's own shot aimed at, to send (sithWeapon_pLevelShotTarget):
+// not after a fire time, which only a player's shot sends.
+static SithThing* sithDSSThing_LevelAimTarget(SithThing *pWeapon, int bFireTime)
+{
+    SithThing *pTarget = sithWeapon_pLevelShotTarget;
+    if ( !pTarget || bFireTime || pWeapon->type == SITH_THING_PLAYER )
+        return NULL;
+    return pTarget;
+}
+
+// Added: a level's own shot made here: when it aimed at this game's player
+// there, it aims at them where they are here, as the host's own copy aims at
+// the host where the host is, if it can see them from where it is (as the
+// host's aim asks). The host sees a joiner a moment late, so the host's
+// direction can miss a joiner who's moving where it would have hit the host
+// (sithWeapon_pLevelShotTarget).
+static void sithDSSThing_LevelAim(SithThing *pShooter, int targetGuid, uint32_t mark, const rdVector3 *pFirePos, rdVector3 *pFireDir)
+{
+    SithThing *pLocal = sithPlayer_g_pLocalPlayerThing;
+    if ( mark != SITHDSSTHING_LEVEL_AIM_MARK || !pShooter || pShooter->type == SITH_THING_PLAYER
+         || stdComm_WSRelay_bViewer || !pLocal || pLocal->guid != targetGuid
+         || (pLocal->flags & (SITH_TF_DEAD|SITH_TF_DESTROYED|SITH_TF_DISABLED)) || !sithCollision_HasLOS(pShooter, pLocal, 0) )
+        return;
+    rdVector3 dir;
+    rdVector_Sub3(&dir, &pLocal->position, pFirePos);
+    if ( rdVector_Len3(&dir) < 0.001 )
+        return;
+    rdVector_Normalize3Acc(&dir);
+    *pFireDir = dir;
+}
+#endif
+
 // MoTS altered
 void sithDSSThing_Fire(SithThing *pWeapon, SithThing *pProjectile, rdVector3 *pFireOffset, rdVector3 *pAimError, sithSound *pFireSound, int16_t anim, flex32_t scale, int16_t scaleFlags, flex32_t a9, int thingId, int sendtoId, int mpFlags, int idk)
 {
@@ -999,6 +1039,12 @@ void sithDSSThing_Fire(SithThing *pWeapon, SithThing *pProjectile, rdVector3 *pF
         NETMSG_PUSHVEC3(pWeapon->position);
         if ( bFireTime )
             NETMSG_PUSHU32(t32);
+        SithThing *pAimTarget = sithDSSThing_LevelAimTarget(pWeapon, bFireTime);
+        if ( pAimTarget )
+        {
+            NETMSG_PUSHS32(pAimTarget->guid);
+            NETMSG_PUSHU32(SITHDSSTHING_LEVEL_AIM_MARK);
+        }
 #endif
         NETMSG_END(DSS_FIREPROJECTILE);
     }
@@ -1008,6 +1054,12 @@ void sithDSSThing_Fire(SithThing *pWeapon, SithThing *pProjectile, rdVector3 *pF
         NETMSG_PUSHVEC3(pWeapon->position); // Added: as above
         if ( bFireTime )
             NETMSG_PUSHU32(t32);
+        SithThing *pAimTarget = sithDSSThing_LevelAimTarget(pWeapon, bFireTime); // Added: as above
+        if ( pAimTarget )
+        {
+            NETMSG_PUSHS32(pAimTarget->guid);
+            NETMSG_PUSHU32(SITHDSSTHING_LEVEL_AIM_MARK);
+        }
 #endif
         NETMSG_END(DSS_MOTS_NEW_2);
     }
@@ -1092,9 +1144,15 @@ int sithDSSThing_ProcessFire(SithMessage *pMsg)
             shooterPos = NETMSG_POPVEC3();
 
         // Added: and when it was fired, on its game's clock, which a game
-        // sends while this one draws its player from timed updates.
+        // sends while this one draws its player from timed updates; or for a
+        // level's own shot, the player it aimed at (sithDSSThing_LevelAim).
         flex_t catchUp = 0.0;
-        if ( bShooterPos && NETMSG_IN_LEFT(pMsg) >= 4 )
+        if ( bShooterPos && pThing->type != SITH_THING_PLAYER && NETMSG_IN_LEFT(pMsg) >= 8 )
+        {
+            int targetGuid = NETMSG_POPS32();
+            sithDSSThing_LevelAim(pThing, targetGuid, NETMSG_POPU32(), &aimError, &fireOffset);
+        }
+        else if ( bShooterPos && NETMSG_IN_LEFT(pMsg) >= 4 )
             catchUp = stdComm_WSRelay_ShotCatchUp(pThing, NETMSG_POPU32());
         SithThing* pThing2 = sithDSSThing_FireOthersShot(bShooterPos ? &shooterPos : NULL, pThing, pCreateThingTemplate,
                                                          &fireOffset, &aimError, pSound, anim, scale, scaleFlags, a9, thingId, 0,
@@ -1150,7 +1208,12 @@ int sithDSSThing_ProcessMOTSNew2(SithMessage *msg)
         if ( bShooterPos )
             shooterPos = NETMSG_POPVEC3();
         flex_t catchUp = 0.0;
-        if ( bShooterPos && NETMSG_IN_LEFT(msg) >= 4 )
+        if ( bShooterPos && pThing->type != SITH_THING_PLAYER && NETMSG_IN_LEFT(msg) >= 8 )
+        {
+            int targetGuid = NETMSG_POPS32();
+            sithDSSThing_LevelAim(pThing, targetGuid, NETMSG_POPU32(), &aimError, &fireOffset);
+        }
+        else if ( bShooterPos && NETMSG_IN_LEFT(msg) >= 4 )
             catchUp = stdComm_WSRelay_ShotCatchUp(pThing, NETMSG_POPU32());
         SithThing* pThing2 = sithDSSThing_FireOthersShot(bShooterPos ? &shooterPos : NULL, pThing, pCreateThingTemplate,
                                                          &fireOffset, &aimError, pSound, anim, scale, scaleFlags, a9, thingId, idk,

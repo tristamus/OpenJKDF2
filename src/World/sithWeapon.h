@@ -80,6 +80,10 @@ void sithWeapon_SetFireRate(SithThing *weapon, flex32_t fireRate);
 // says (stdComm_WSRelay_ShotStart). NULL: at its shooter, as before.
 extern SithSector* sithWeapon_pFireStartSector;
 extern rdVector3 sithWeapon_fireStartPos;
+
+// Added: the player a level's own shot aims at, while sithDSSThing_Fire tells
+// the other games. NULL: none.
+extern SithThing* sithWeapon_pLevelShotTarget;
 #endif
 
 
