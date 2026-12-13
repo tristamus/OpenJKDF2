@@ -1417,6 +1417,24 @@ int sithWeapon_ProcessWeaponControls(SithThing *pThing, flex_t secDeltaTime)
     return 0;
 }
 
+#ifdef PLATFORM_WSRELAY
+// Added: whether a shot is a level's own in a match: one its cogs fire from a
+// ghost or other thing that's no player, as Canyon Oasis's lightning trap
+// (00_lightning.cog) and Nar Shaddaa Loading Terminal's turrets
+// (m2_turrettrap.cog) do. Their cogs ask for auto aim in a match
+// (FireProjectile flags 0x20 and 0x40), and only the host runs them, so in
+// the original the host's own Auto aim box (Setup > Gameplay), difficulty and
+// camera decided whether, and how widely, a trap aimed at everyone in the
+// host's game: with the box off, Canyon Oasis's lightning went straight out
+// of the wall past the players and hurt nobody, host or joiner. The box is a
+// player's help with their own shots, so a level's shot aims as its cog asks,
+// over the angle it asks for, the same whoever hosts.
+static int sithWeapon_LevelAims(SithThing *pShooter)
+{
+    return sithNet_isMulti && pShooter && pShooter->type != SITH_THING_PLAYER;
+}
+#endif
+
 // MOTS altered ??
 void sithWeapon_GetAimOrient(rdMatrix34 *pOutOrient, SithThing *pShooter, rdMatrix34 *pStartOrient, rdVector3 *pFireOffset, flex_t autoAimFovX, flex_t autoAimFovZ)
 {
@@ -1435,6 +1453,13 @@ void sithWeapon_GetAimOrient(rdMatrix34 *pOutOrient, SithThing *pShooter, rdMatr
     SITH_ASSERTREL(pShooter); // Added: from OpenJones3D
     if ( autoAimFovX == 0.0 && autoAimFovZ == 0.0 )
         return;
+#ifdef PLATFORM_WSRELAY
+    // Added: a level's own shot in a match aims over the angle its cog asks
+    // for (sithWeapon_LevelAims), not one the host's difficulty and camera
+    // widen or narrow.
+    if ( !sithWeapon_LevelAims(pShooter) )
+#endif
+    {
     if ( jkPlayer_setDiff == 2 )
     {
         autoAimFovX = autoAimFovX * g_flt_8BD054;
@@ -1450,6 +1475,7 @@ void sithWeapon_GetAimOrient(rdMatrix34 *pOutOrient, SithThing *pShooter, rdMatr
     {
         autoAimFovX = autoAimFovX * g_flt_8BD058;
         autoAimFovZ = autoAimFovZ * g_flt_8BD058;
+    }
     }
     _memcpy(pOutOrient, pStartOrient, sizeof(rdMatrix34));
     rdVector_Copy3(&pOutOrient->scale, pFireOffset);
@@ -1527,7 +1553,14 @@ SithThing* sithWeapon_FireProjectile(SithThing *pShooter, SithThing *pProjectile
         rdVector_Add3Acc(pFireOffset, &pShooter->position);
     }
 
-    if ( (sithWeapon_bAutoAim & 1) != 0 && (flags & 0x20) != 0 && (!sithNet_isMulti || (flags & 0x40) != 0) )
+    int bAutoAim = (sithWeapon_bAutoAim & 1) != 0;
+#ifdef PLATFORM_WSRELAY
+    // Added: a level's own shot in a match aims whatever the host's Auto aim
+    // box says (sithWeapon_LevelAims).
+    if ( sithWeapon_LevelAims(pShooter) )
+        bAutoAim = 1;
+#endif
+    if ( bAutoAim && (flags & 0x20) != 0 && (!sithNet_isMulti || (flags & 0x40) != 0) )
         sithWeapon_GetAimOrient(&fireOrient, pShooter, &senderOrient, pFireOffset, autoAimFovX, autoAimFovZ);
     else
         _memcpy(&fireOrient, &senderOrient, sizeof(fireOrient));
