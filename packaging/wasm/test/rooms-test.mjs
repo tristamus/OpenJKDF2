@@ -124,6 +124,61 @@ test('each game shows its live count once per group heading, and every room is o
     roomButtons().forEach(b => assert.ok(b.dataset.opensRoom in ROOMS, b.name + ' opens a room the page has'));
 });
 
+// Game Rooms as three cards (Antonio, 2026-12-13): Nar Shaddaa, Sith: Altyr 5
+// and the Free Demo Room, the three windows the lobby keeps. The other rooms
+// stay in the page, parked behind #rooms' data-rooms="three".
+function roomCards() {
+    return [...roomList().matchAll(/<section class="a2-win a2-room-card"[^>]*>([\s\S]*?)<\/section>/g)].map(m => {
+        const enter = /<button([^>]*)>Enter room<\/button>/.exec(m[1]);
+        return { name: /<h2><span[^>]*>([^<]*)<\/span>/.exec(m[1])[1], enter: enter && enter[1],
+                 live: /data-a2-room-live="([a-z0-9]+)"/.exec(m[1])?.[1], on: /data-a2-room-on="([a-z0-9]+)"/.exec(m[1])?.[1],
+                 pic: /<img src="([^"]+)"/.exec(m[1])?.[1] };
+    });
+}
+
+test('Game Rooms shows three rooms, one card for each room window, and parks the rest', () => {
+    assert.ok(/<section class="a2-col a2-rooms" id="rooms"[^>]*data-rooms="three"/.test(html), 'the switch says three');
+    assert.ok(html.includes('#rooms[data-rooms="three"] .a2-rooms-all, #rooms:not([data-rooms="three"]) .a2-rooms-three { display: none; }'),
+              'the switch shows one set and hides the other');
+    const cards = roomCards();
+    assert.deepEqual(cards.map(c => c.name), ['Nar Shaddaa', 'Sith: Altyr 5', 'Bespin Mining Station']);
+    const keys = ['nar-shaddaa', 'sith-asteroid', 'bespin-demo'], games = ['jk1', 'mots', 'demo'];
+    cards.forEach((c, i) => {
+        assert.ok(c.enter && c.enter.includes('data-opens-room="' + keys[i] + '"'), c.name + "'s Enter room opens " + keys[i]);
+        assert.ok(c.enter.includes('aria-haspopup="dialog"'), c.name + ' says it opens a window');
+        assert.equal(ROOMS[keys[i]].name, c.name, 'its window is named as its card');
+        assert.equal(c.live, games[i], c.name + ' counts ' + games[i]);
+        assert.equal(c.on, games[i], c.name + "'s picture counts " + games[i] + "'s games");
+        assert.equal(c.pic, pictures[keys[i]], c.name + ' shows the picture from inside its window');
+    });
+    // The parked list is the whole list as it was, inside .a2-rooms-all.
+    assert.ok(/<section class="a2-win a2-rooms-win a2-rooms-all"/.test(roomList()), 'the old list is parked, not gone');
+    assert.equal(roomButtons().length, 11);
+});
+
+test('the whole card opens its room, and the live counts fill each card', () => {
+    assert.ok(html.includes("var row = ev.target.closest('.a2-roomlist li, .a2-room-card');"), "a card's click opens its room");
+    assert.ok(/#zone \.a2-room-card:hover, #zone \.a2-room-card:focus-within \{ border-color: var\(--a-acc\);\s*box-shadow: 0 0 0 2px var\(--a-acc\)/.test(html),
+              'pointing at a card rings it in gold all the way round');
+    const live = cut("        document.querySelectorAll('[data-a2-room-live]')", '        // Join and Host.');
+    const run = (s, playing, n, demo, demoN) => {
+        const els = ['jk1', 'mots', 'demo'].map(k => ({ dataset: { a2RoomLive: k }, textContent: '',
+                                                        previousElementSibling: { on: null, classList: { toggle(c, v) { this.p.on = !v; }, p: null } } }));
+        els.forEach(e => { e.previousElementSibling.classList.p = e.previousElementSibling; });
+        const ons = ['jk1', 'mots', 'demo'].map(k => ({ dataset: { a2RoomOn: k }, hidden: true, textContent: '' }));
+        const document = { querySelectorAll: sel => sel === '[data-a2-room-live]' ? els : ons };
+        const plural = (x, one, many) => x + ' ' + (x === 1 ? one : many);
+        new Function('document', 's', 'playing', 'n', 'demo', 'demoN', 'online', 'plural', live)(
+            document, s, playing, n, demo, demoN, 'Connecting…', plural);
+        return { text: els.map(e => e.textContent), lit: els.map(e => e.previousElementSibling.on),
+                 on: ons.map(e => e.hidden ? '' : e.textContent) };
+    };
+    assert.deepEqual(run({}, { jk1: 5, mots: 0 }, { jk1: 2, mots: 0 }, 2, 1), {
+        text: ['5 playing · 2 games', 'Nobody in a game right now', '2 playing · 1 game'],
+        lit: [true, false, true], on: ['2 games on', '', '1 game on'] });
+    assert.deepEqual(run(null, { jk1: 0, mots: 0 }, { jk1: 0, mots: 0 }, 0, 0).text, ['Connecting…', 'Connecting…', 'Connecting…']);
+});
+
 // The room window's tables: the games' and the open ones fillTables adds,
 // with the page's tableSlots and ROOM_MIN_TABLES, on a made-up grid. It has
 // cols columns, in a room body laid out as the page's CSS would (stacked: a

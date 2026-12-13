@@ -3874,6 +3874,32 @@
       #zone .a2-rooms-win > h2 { display: none; }
       #zone .a2-rooms-win { background: none; border: 0; box-shadow: none; }
       #zone .a2-group-sub { display: none; }
+      /* Three rooms, as three cards (Antonio, 2026-12-13, his pick B): the
+         three room windows the lobby keeps, each a card with the picture
+         from inside its window, its live count and Enter room. The whole
+         card opens the room (a2Zone's click), and pointing at it rings it in
+         gold all the way round. The other rooms of the old Zone (The
+         Cantina, Sulon, CTF Room 1...) only ever opened one of these three
+         windows; they're parked, not gone: #rooms' data-rooms="three" shows
+         the cards, anything else (data-rooms="all") the full list as it was
+         (.a2-rooms-all). Only a new page changes it, not players. */
+      #rooms[data-rooms="three"] .a2-rooms-all, #rooms:not([data-rooms="three"]) .a2-rooms-three { display: none; }
+      #zone .a2-room-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+      #zone .a2-room-card { display: flex; flex-direction: column; cursor: pointer; }
+      #zone .a2-room-card:hover, #zone .a2-room-card:focus-within { border-color: var(--a-acc);
+        box-shadow: 0 0 0 2px var(--a-acc), 4px 4px 0 1px rgba(0, 0, 0, 0.35); }
+      #zone .a2-room-card:hover .a2-room-pic img { filter: brightness(1.15); }
+      #zone .a2-room-card:hover .a2-room-acts .a2-btn { filter: brightness(1.1); }
+      #zone .a2-room-pic { position: relative; border-bottom: 1px solid #000; background: #000; }
+      #zone .a2-room-pic img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+      #zone .a2-room-pic .a2-on { position: absolute; left: 8px; top: 8px; padding: 2px 8px; background: rgba(0, 0, 0, 0.72);
+        color: #fff; font: bold 12px Verdana, Geneva, sans-serif; }
+      #zone .a2-room-pic .a2-on[hidden] { display: none; }
+      #zone .a2-room-b { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+      #zone .a2-room-live { font: bold 13px Arial, Helvetica, sans-serif; }
+      #zone .a2-room-b p { margin: 0; font: 13px/1.45 Arial, Helvetica, sans-serif; color: var(--a-panmut); }
+      #zone .a2-room-acts { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      #zone .a2-room-phone-note { margin: 10px 0 0; font: 12px Arial, Helvetica, sans-serif; color: var(--a-mut); }
 
       /* The other tabs: a page title, then windows. */
       #zone .a2-wrap { padding-top: 26px; padding-bottom: 34px; display: flex; flex-direction: column; gap: 20px; }
@@ -4069,6 +4095,15 @@
         #zone .a2-roomlist li { padding: 8px 0; }
         #zone .a2-roomlist img { width: 56px; height: 34px; }
         #zone .a2-roomlist .a2-btn { display: none; }
+        /* The three cards stack, each a wide picture over its count and a
+           chevron: a phone has no Enter room, the card is the button. */
+        #zone #rooms[data-rooms="three"] > .a2-h2 { display: flex; }
+        #zone .a2-room-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        #zone .a2-room-pic img { aspect-ratio: 21 / 9; }
+        #zone .a2-room-b { flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px; }
+        #zone .a2-room-b p, #zone .a2-room-acts .a2-btn { display: none; }
+        #zone .a2-room-live { flex: 1; font-weight: normal; }
+        #zone .a2-room-acts { margin: 0; }
         #zone .a2-chev { display: inline; }
         #zone .a2-only-phone { display: block; }
         #zone .a2-only-desk { display: none; }
@@ -4980,11 +5015,44 @@
               </section>
             </div>
 
-            <section class="a2-col a2-rooms" id="rooms" aria-labelledby="rooms-title">
+            <section class="a2-col a2-rooms" id="rooms" aria-labelledby="rooms-title" data-rooms="three">
               <h2 class="a2-h2" id="rooms-title">Game Rooms <small id="total-players" aria-live="polite"></small></h2>
-              <p class="a2-note">Open a room to see its tables and chat. Standard and Capture the Flag rooms open the Jedi
+              <p class="a2-note a2-rooms-three">Open a room to see its tables and chat. One room for each game, and a free
+                demo room for anyone without a copy.</p>
+              <div class="a2-room-cards a2-rooms-three">
+                <section class="a2-win a2-room-card" aria-labelledby="room-card-nar-shaddaa">
+                  <h2><span id="room-card-nar-shaddaa">Nar Shaddaa</span><span class="a2-right">Jedi Knight</span></h2>
+                  <div class="a2-room-pic"><img src="rooms/nar-shaddaa.df7543fa.webp" alt="" width="610" height="300" loading="lazy" fetchpriority="low" style="object-position: 18% 40%"><span class="a2-on" data-a2-room-on="jk1" hidden></span></div>
+                  <div class="a2-room-b">
+                    <span class="a2-room-live"><span class="a2-dot off" aria-hidden="true"></span><span data-a2-room-live="jk1">Connecting&hellip;</span></span>
+                    <p>Every Jedi Knight game: free for all, teams and Capture the Flag, any level or mod.</p>
+                    <div class="a2-room-acts"><button class="a2-btn small" type="button" data-opens-room="nar-shaddaa" aria-haspopup="dialog" aria-label="Enter room: Nar Shaddaa">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></div>
+                  </div>
+                </section>
+                <section class="a2-win a2-room-card" aria-labelledby="room-card-sith-asteroid">
+                  <h2><span id="room-card-sith-asteroid">Sith: Altyr 5</span><span class="a2-right">Mysteries of the Sith</span></h2>
+                  <div class="a2-room-pic"><img src="rooms/sith-asteroid.b6474833.jpg" alt="" width="640" height="480" loading="lazy" fetchpriority="low" style="object-position: 50% 62%"><span class="a2-on" data-a2-room-on="mots" hidden></span></div>
+                  <div class="a2-room-b">
+                    <span class="a2-room-live"><span class="a2-dot off" aria-hidden="true"></span><span data-a2-room-live="mots">Connecting&hellip;</span></span>
+                    <p>Every Mysteries of the Sith game, any level or mod.</p>
+                    <div class="a2-room-acts"><button class="a2-btn small" type="button" data-opens-room="sith-asteroid" aria-haspopup="dialog" aria-label="Enter room: Sith: Altyr 5">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></div>
+                  </div>
+                </section>
+                <section class="a2-win a2-room-card" id="demo-room" aria-labelledby="room-card-bespin-demo">
+                  <h2><span id="room-card-bespin-demo">Bespin Mining Station</span><span class="a2-right">Free demo</span></h2>
+                  <div class="a2-room-pic"><img src="rooms/bespin-demo.8b363cd3.webp" alt="" width="720" height="321" loading="lazy" fetchpriority="low" style="object-position: 50% 50%"><span class="a2-on" data-a2-room-on="demo" hidden></span></div>
+                  <div class="a2-room-b">
+                    <span class="a2-room-live"><span class="a2-dot off" aria-hidden="true"></span><span data-a2-room-live="demo">Connecting&hellip;</span></span>
+                    <p>No copy of the game needed. The Jedi Knight demo level, about 17 MB, nothing to install.</p>
+                    <div class="a2-room-acts"><button class="a2-btn small" type="button" data-opens-room="bespin-demo" aria-haspopup="dialog" aria-label="Enter room: Bespin Mining Station">Enter room</button><span class="a2-chev" aria-hidden="true">&rsaquo;</span></div>
+                  </div>
+                </section>
+              </div>
+              <p class="a2-room-phone-note a2-only-phone a2-rooms-three">On a phone a room opens to watch its games and read its chat.</p>
+              <!-- Every room of the old Zone, parked while data-rooms is "three". -->
+              <p class="a2-note a2-rooms-all">Open a room to see its tables and chat. Standard and Capture the Flag rooms open the Jedi
                 Knight lobby; Sith rooms open the Mysteries of the Sith lobby.</p>
-              <section class="a2-win a2-rooms-win" aria-label="Game Rooms">
+              <section class="a2-win a2-rooms-win a2-rooms-all" aria-label="Game Rooms">
                 <h2><span>Game Rooms</span><span class="a2-right"><span class="a2-dot" aria-hidden="true"></span><span data-a2-online-short></span></span></h2>
                 <div class="a2-rooms-in">
                   <div class="a2-grid2">
@@ -5020,7 +5088,7 @@
                           </ul>
                         </div>
                       </section>
-                      <section class="a2-win" id="demo-room">
+                      <section class="a2-win">
                         <h2>Free Demo Room<span class="a2-right">No copy of the game needed<span data-a2-count="demo"></span></span><span class="a2-group-sub">No copy of the game needed<span data-a2-count="demo"></span></span></h2>
                         <div class="a2-win-b" style="padding:2px 12px 6px">
                           <ul class="a2-roomlist">
@@ -11027,7 +11095,7 @@
       }
 
       function wrongGameText(want, found) {
-        var home = found === 'mots' ? 'Sith: Asteroid' : 'Nar Shaddaa';
+        var home = found === 'mots' ? 'Sith: Altyr 5' : 'Nar Shaddaa';
         return 'That folder has ' + GAME_NAMES[found] + ', and ' + want.room + ' is for ' + GAME_NAMES[want.game] +
                '. Pick your ' + GAME_NAMES[want.game] + ' folder, or close this and use ' + home +
                ' or Play JKDF2 for ' + GAME_NAMES[found] + '.';
@@ -12320,7 +12388,9 @@
       var ROOM_MIN_TABLES = 9;  // tables a room window shows at least, games and open ones (not on a phone)
       var ROOMS = {
         'nar-shaddaa': { game: 'jk1', name: 'Nar Shaddaa', title: 'Jedi Knight: Dark Forces II - Nar Shaddaa' },
-        'sith-asteroid': { game: 'mots', name: 'Sith: Asteroid', title: 'Mysteries of the Sith - Sith: Asteroid' },
+        // Shown as Sith: Altyr 5 since Game Rooms has three rooms (2026-12-13),
+        // the room listed; its key, its chat and links keep the old name.
+        'sith-asteroid': { game: 'mots', name: 'Sith: Altyr 5', title: 'Mysteries of the Sith - Sith: Altyr 5' },
         // The free demo's games (startDemo), apart from Nar Shaddaa's.
         'bespin-demo': { game: 'jk1', name: 'Bespin Mining Station', title: 'Free Demo Room - Bespin Mining Station',
                          demo: true }
@@ -19196,9 +19266,9 @@
           }
           return;
         }
-        // A room's row opens the room, wherever it's tapped (phones have no
-        // Enter room button).
-        var row = ev.target.closest('.a2-roomlist li');
+        // A room's row or card opens the room, wherever it's clicked or
+        // tapped (phones have no Enter room button).
+        var row = ev.target.closest('.a2-roomlist li, .a2-room-card');
         if (row && !ev.target.closest('button, a')) {
           var b = row.querySelector('[data-opens-room]');
           if (b) b.click();
@@ -19466,10 +19536,10 @@
         var s = lobbyLive.status, now = Date.now();
         var games = a2Games();
         // People only: a game's bots are counted apart.
-        var playing = { jk1: 0, mots: 0 }, n = { jk1: 0, mots: 0 }, demo = 0, bots = 0;
+        var playing = { jk1: 0, mots: 0 }, n = { jk1: 0, mots: 0 }, demo = 0, demoN = 0, bots = 0;
         games.forEach(function(x) {
           bots += a2Bots(x.g);
-          if (isDemoGame(x.g)) demo += a2People(x.g);
+          if (isDemoGame(x.g)) { demo += a2People(x.g); demoN++; }
           else playing[x.g.game] += a2People(x.g);
           if (!isDemoGame(x.g)) n[x.g.game]++;
         });
@@ -19491,6 +19561,18 @@
           if (!s) { e.textContent = ''; return; }
           if (k === 'demo') { e.textContent = demo ? ' · ' + plural(demo, 'playing', 'playing') : ''; return; }
           e.textContent = ' · ' + playing[k] + ' playing' + (n[k] ? ' · ' + plural(n[k], 'game', 'games') : '');
+        });
+        // The three room cards: each room's people in a game and its games,
+        // its dot lit while a game is on, and the count on its picture.
+        document.querySelectorAll('[data-a2-room-live]').forEach(function(e) {
+          var k = e.dataset.a2RoomLive, ppl = k === 'demo' ? demo : playing[k], gn = k === 'demo' ? demoN : n[k];
+          e.textContent = !s ? online : gn ? ppl + ' playing · ' + plural(gn, 'game', 'games') : 'Nobody in a game right now';
+          if (e.previousElementSibling) e.previousElementSibling.classList.toggle('off', !(s && gn));
+        });
+        document.querySelectorAll('[data-a2-room-on]').forEach(function(e) {
+          var k = e.dataset.a2RoomOn, gn = k === 'demo' ? demoN : n[k];
+          e.hidden = !(s && gn);
+          e.textContent = gn ? plural(gn, 'game on', 'games on') : '';
         });
 
         // Join and Host. With no open game, Host comes first and Join waits.
