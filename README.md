@@ -19,6 +19,7 @@ OpenJKDF2 already had a WebAssembly (browser) build, but it had no networking, a
 ### Online multiplayer
 
 - **Host or join in the browser.** The Join screen lists every game on the lobby, with its map, episode and player count.
+- **Campaign co-op rooms are desktop only.** On a shared lobby the in-game Join screen marks these rooms with `[Co-op]` and disables joining. To play, use a compatible desktop build with the same game and campaign files as the host. Choose **Co-op → Join Co-op → JK Zone Online** and select the room on the same lobby. The web page can label these rooms before launch only when the lobby reports mode flags.
 - **Direct connections, with a fallback.** Once you join, your browser links straight to the host's browser over WebRTC and game traffic goes over that link. If a direct link can't be made, traffic goes through the lobby server instead, so you can still play, with more lag.
 - **An always-on lobby.** The lobby runs on Cloudflare's free Workers plan, so it's up without anyone's PC being on. It lists games, helps browsers connect to each other, and relays traffic for players who can't connect directly. It never stores or serves game files. Its source is in [jkdf2mp-bb-server](https://github.com/tristamus/jkdf2mp-bb-server), which also has `relay.py`, a one-file Python lobby for running your own on your PC or local network.
 

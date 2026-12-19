@@ -13,6 +13,7 @@
 
 #include <stdarg.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -106,13 +107,14 @@ static void wsrelay_PeerLeft(int id) {}
 static void wsrelay_WelcomePeer(int id) {}
 static void wsrelay_UpdateLobby(void) {}
 static void wsrelay_PeerLeftOnRelay(int id) {}
-static int wsrelay_GetHostMod(void) { return 1; } // WSRELAY_MAP_READY
-static int wsrelay_GetHostMap(const char* pEpisode) { return 1; }
+static int contentChecks, rtcStarts;
+static int wsrelay_GetHostMod(void) { contentChecks++; return 1; } // WSRELAY_MAP_READY
+static int wsrelay_GetHostMap(const char* pEpisode) { contentChecks++; return 1; }
 
 // ---- The page (the EM_JS functions) and the lobby behind it.
 
 // Lines from the lobby, waiting for the engine.
-static char inbox[8][1024];
+static char inbox[8][2048];
 static int inHead = 0, inTail = 0;
 // 0 connecting, 1 open, 2 closed (WSRELAY_STATE_*). A new socket is open
 // the next time the engine looks.
@@ -128,7 +130,7 @@ static int joinRoom = -1;
 static char16_t joinPassword[64];
 static int joinHasPassword = 0;
 // What the lobby answers the next join with.
-static char joinAnswer[1024];
+static char joinAnswer[sizeof(inbox[0])];
 
 static void lobbySays(const char* pLine)
 {
@@ -149,13 +151,16 @@ static int wsrelay_js_list_pw(void) { return lobbyPw; }
 // Whether the page started the free demo (Module.jkDemo).
 static int demoMode = 0;
 static int wsrelay_js_demo(void) { return demoMode; }
-static void wsrelay_js_rtc_begin(int isHost) {}
+static void wsrelay_js_rtc_begin(int isHost) { rtcStarts++; }
 static void wsrelay_js_rtc_end(void) {}
 static void wsrelay_js_map_unhost(void) {}
 static void wsrelay_js_mod_unhost(void) {}
 static int wsrelay_js_direct_open(int id) { return 0; }
 static void wsrelay_js_mod_restart(char* pOut, int maxLen) { pOut[0] = 0; }
-static int wsrelay_js_take_join_room(void) { return 0; }
+static int directRoom;
+static int wsrelay_js_take_join_straight(void) { return directRoom > 0; }
+static int wsrelay_js_take_join_room(void) { int room = directRoom; directRoom = 0; return room; }
+static int stdComm_Imperial_WantsJoin(void) { return 0; }
 // Watching a match in the game (Main_StartupViewer): not here.
 static int wsrelay_js_take_watch_room(void) { return 0; }
 static int stdComm_WSRelay_bViewer = 0;
@@ -820,6 +825,67 @@ static void test_demo_list(void)
     demoMode = 0;
 }
 
+// Campaign rooms share the relay. Exercise actual list and welcome parsing
+// separately: a host's live reply can differ from the list a link selected.
+static void test_campaign(void)
+{
+    // Wire layout shared by desktop and browser clients on the regular relay.
+    _Static_assert(sizeof(jkMultiEntry) == 240, "session entry length");
+    _Static_assert(offsetof(jkMultiEntry, multiModeFlags) == 228, "session mode offset");
+    const char* coop = "4A4b4350010101000000000000000000";
+    // JKMD v2, mod fingerprint, 16-byte name "JKCPabcdefghijkl".
+    const char* mod = "4a4b4d44020110"
+                      "0000000000000000000000000000000000000000000000000000000000000000"
+                      "4a4b43506162636465666768696a6b6c";
+    char normal[sizeof(jkMultiEntry)*2 + 1], flagged[sizeof(normal)], line[2048];
+    entryHex(normal, u"", 8);
+    strcpy(flagged, normal);
+    // Little-endian multiModeFlags 0x10000.
+    memcpy(flagged + offsetof(jkMultiEntry, multiModeFlags)*2, "00000100", 8);
+
+    directRoom = 5;
+    stdComm_WSRelay_Startup();
+    snprintf(line, sizeof(line), "list 5 2 %s%s%s 6 1 %s%s", flagged, mod, coop, normal, mod);
+    socketState = 1;
+    CHECK(stdComm_EnumSessions(1, NULL) == STDCOMM_WSRELAY_LIST_LATER, "asking for the shared list");
+    lobbySays(line);
+    CHECK(stdComm_WSRelay_ListReady() && wsrelay_numShown == 2 && stdComm_WSRelay_IsCampaign(0) && !stdComm_WSRelay_IsCampaign(1),
+          "a campaign next to an ordinary mod with JKCP in its name");
+    CHECK(jkGui_guid_556040.b == 5 && !wsrelay_aShownTails[0][0] && !strcmp(wsrelay_aShownTails[1], mod),
+          "the direct link selects the right room without passing JKCP to mods.js");
+    int sent = joins;
+    CHECK(join(0, u"secret", NULL) == STDCOMM_WSRELAY_CAMPAIGN && joins == sent, "no join or password sent");
+    snprintf(line, sizeof(line), "welcome 2 %s%s", normal, mod);
+    CHECK(join(1, u"", line) == 0 && joinRoom == 6 && !strcmp(wsrelay_storedTailEnum, mod), "the ordinary mod joins");
+
+    // A missing flag still can't turn JKCP into a mod. Conversely a flag
+    // alone is enough to block even if no metadata was sent.
+    snprintf(line, sizeof(line), "list 5 1 %s%s 6 1 %s 7 1 %s", normal, coop, normal, flagged);
+    lobbySays(line);
+    stdComm_EnumSessions(1, NULL);
+    CHECK(wsrelay_numShown == 3 && stdComm_WSRelay_IsCampaign(0) && stdComm_WSRelay_IsCampaign(2)
+          && !stdComm_WSRelay_IsCampaign(1), "either marker blocks the room in the list");
+    sent = joins;
+    CHECK(join(0, u"", NULL) == STDCOMM_WSRELAY_CAMPAIGN && join(2, u"", NULL) == STDCOMM_WSRELAY_CAMPAIGN
+          && joins == sent, "both incompatible rooms blocked before sending join");
+
+    int before = contentChecks, started = rtcStarts;
+    sithMulti_multiModeFlags = sithNet_MultiModeFlags = 8;
+    const char* tails[] = { "", coop, "4a4b4350", coop };
+    for (int i = 0; i < 4; ++i)
+    {
+        const char* entry = i == 0 ? flagged : normal;
+        const char* desc = i == 3 ? mod : "";
+        snprintf(line, sizeof(line), "welcome 2 %s%s%s", entry, desc, tails[i]);
+        CHECK(join(1, u"", line) == STDCOMM_WSRELAY_CAMPAIGN, "campaign welcome rejected (case %d)", i);
+        CHECK(!wsrelay_bJoining && !wsrelay_bJoined && !strcmp(lastSent, "leave"), "the relay seat is released");
+        CHECK(sithMulti_multiModeFlags == 8 && sithNet_MultiModeFlags == 8, "live mode unchanged");
+    }
+    CHECK(join(1, u"", "welcome 2 4a4b") == 0x80004005, "invalid welcome rejected");
+    CHECK(contentChecks == before && rtcStarts == started, "no RTC, map or mod requests after rejection");
+    CHECK(join(1, u"", NULL) == 0, "an ordinary room can still be joined");
+}
+
 int main(void)
 {
     // Each line as it's printed, should a test crash.
@@ -832,6 +898,7 @@ int main(void)
     test_list_dropped();
     test_screen_opens();
     test_give_up();
+    test_campaign();
     test_demo_list();
 
     printf("%d checks, %d failed\n", checks, failures);

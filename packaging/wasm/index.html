@@ -12511,10 +12511,15 @@
         var games = (Array.isArray(s.games) ? s.games : []).slice(0, 64).filter(function(g) {
           return g && typeof g === 'object';
         }).map(function(g) {
+          // The regular relay can also carry desktop campaign games. The
+          // status may expose the listing's mode, the match's, or neither.
+          // A co-op level's ladder exclusion alone says nothing about this.
+          var match = live(g.live);
+          var campaign = !!((num(g.mode) | num(g.multiModeFlags) | (match ? match.mode : 0)) & 0x10000);
           return { id: num(g.id), name: str(g.name, 32), game: g.game === 'mots' ? 'mots' : 'jk1',
                    map: str(g.map, 64), title: str(g.title, 48), episode: str(g.episode, 64), mod: str(g.mod, 64),
                    locked: !!g.locked, players: num(g.players), max: num(g.max), names: names(g.names),
-                   net: num(g.net), rank: g.rank === undefined ? -1 : Math.min(num(g.rank), 99), live: live(g.live),
+                   net: num(g.net), rank: g.rank === undefined ? -1 : Math.min(num(g.rank), 99), live: match, campaign: campaign,
                    // Whether its match can be watched (1 or 0; -1 from a
                    // lobby that doesn't say), and by how many pages; feed: 1
                    // when its host's game sends the feed a game watches it
@@ -12884,6 +12889,16 @@
       function otherVersion(g) { return g.net === NETCODE ? null : g.net > NETCODE ? 'newer' : 'older'; }
       var VERSION_STATE = { newer: 'Newer version: reload this page', older: 'Older version' };
 
+      function a2RoomOf(game) { return game === 'mots' ? 'sith-asteroid' : 'nar-shaddaa'; }
+
+      // Status is a hint. The engine also checks the raw list and welcome
+      // for the mode flag and the desktop campaign metadata (JKCP).
+      var CAMPAIGN_HELP = 'Campaign co-op needs a compatible desktop build. Choose Co-op, then Join Co-op on JK Zone.';
+      function campaignRoom(id) {
+        return lobbyLive.status && lobbyLive.status.games.find(function(g) { return g.campaign && g.id === Number(id); });
+      }
+      function joinStop(g) { return g.campaign ? 'Co-op (desktop only)' : imperialStop(g); }
+
       // The dots around a table's button: one per seat, filled when taken.
       // Past 8 seats they're smaller and spread over the whole open side of
       // the ring, and past 16 they go all the way around it, from the top.
@@ -12943,6 +12958,7 @@
       // A game's mode, in words: from its match, or for the relay's games
       // from its listing.
       function modeText(g, mode, coop) {
+        if (g.campaign) return 'Campaign co-op';
         if (coop) return 'Co-op';
         var text = isCtf(g) ? 'Capture the Flag' : mode & MODE_TEAMS ? 'Teams' : 'Free-for-all';
         return text + (mode & MODE_COG_SCORES && !isCtf(g) ? ', scored by the level' : '');
@@ -13116,7 +13132,7 @@
 
       // g is one of roomGameList's: the lobby's game or the relay's.
       function gameTable(g, i) {
-        var stop = imperialStop(g);
+        var stop = joinStop(g);
         var li = el('li', 'table' + (g.imperial ? ' imperial' : '') + (g.imperial && !g.listed ? ' off' : ''));
         var no = gameNumber(i);
         var full = isFull(g);
@@ -13173,7 +13189,7 @@
         meta.append(info);
         // Watch, for a match that can be watched (Watching a match).
         if (watchable(g) && g.spect >= 0) meta.append(watchTag(g, no));
-        if (watchable(g) && (g.id === watchLive.id || g.id === joinLive.pick)) li.classList.add('picked');
+        if ((watchable(g) || g.campaign) && (g.id === watchLive.id || g.id === joinLive.pick)) li.classList.add('picked');
         if (v) {
           var line = el('p', 'table-summary', liveSummary(v));
           line.dataset.tick = 'summary';
@@ -13294,13 +13310,13 @@
         thead.append(head);
         var tbody = el('tbody');
         games.forEach(function(g, i) {
-          var tr = el('tr', watchable(g) && (g.id === watchLive.id || g.id === joinLive.pick) ? 'picked' : null);
+          var tr = el('tr', (watchable(g) || g.campaign) && (g.id === watchLive.id || g.id === joinLive.pick) ? 'picked' : null);
           var no = gameNumber(i);
           var name = el('td', null, g.name || '(no name)');
           if (g.locked) name.insertAdjacentHTML('beforeend', ' ' + LOCK_SVG);
           var names = g.names.filter(Boolean);
           var action = el('td');
-          var stop = imperialStop(g);
+          var stop = joinStop(g);
           if (stop) {
             action.textContent = stop;
           } else if (otherVersion(g)) {
@@ -13470,6 +13486,7 @@
           roomGames.append(el('p', 'room-message', 'No games right now. Host one and it shows up here for everyone.'));
         }
         if (s || list.length) {
+          if (list.some(function(g) { return g.campaign; })) roomGames.append(el('p', 'room-message', CAMPAIGN_HELP));
           if (lobbyLive.view === 'list') {
             if (list.length) roomGames.append(gameList(list));
           } else {
@@ -13537,7 +13554,7 @@
         var best = null, bestIndex = -1;
         roomGameList(s ? s.games : [], roomImperial(lobbyLive.room), ROOMS[lobbyLive.room].game).forEach(function(g, i) {
           if (g.imperial) return;
-          if (!isFull(g) && !g.locked && !otherVersion(g) && (!best || g.players > best.players)) { best = g; bestIndex = i; }
+          if (!g.campaign && !isFull(g) && !g.locked && !otherVersion(g) && (!best || g.players > best.players)) { best = g; bestIndex = i; }
         });
         return best ? { id: best.id, label: gameNumber(bestIndex) } : null;
       }
@@ -13575,6 +13592,12 @@
           kind = 'join';
           id = pick ? pick.id : 0;
           label = pick ? pick.label : '';
+        }
+        if (kind === 'join' && id && campaignRoom(id)) {
+          delete Module.jkJoinRoom;
+          delete Module.jkJoinStraight;
+          showRoomNote(CAMPAIGN_HELP);
+          return null;
         }
         if (window.jkLobbyMock) {
           showRoomNote(window.jkLobbyMock.describe(kind, label, quick, want));
@@ -13721,7 +13744,7 @@
       }
 
       // A lobby's game, or one of the relay's whose feed the lobby has.
-      function watchable(g) { return !g.imperial || !!g.id; }
+      function watchable(g) { return !g.campaign && (!g.imperial || !!g.id); }
       function canWatch(g) { return watchable(g) && g.spect === 1; }
 
       // Watches a game, by its room id (0 to stop): beside the tables, or on
@@ -15542,11 +15565,13 @@
         if (!joinLive.fromLink || !lobbyLive.status) return;
         var id = joinLive.fromLink;
         joinLive.fromLink = 0;
+        var campaign = campaignRoom(id);
         var w = watchedGame(id);
-        var key = w ? w.key : 'nar-shaddaa';
+        var key = campaign ? a2RoomOf(campaign.game) : w ? w.key : 'nar-shaddaa';
         history.replaceState(history.state, '', location.pathname + location.search + '#' + key);
-        joinLive.pick = w ? id : 0;
+        joinLive.pick = w || campaign ? id : 0;
         openRoom(key);
+        if (campaign) return showRoomNote(CAMPAIGN_HELP);
         if (!w) {
           showRoomNote("That game has ended. These are the games on now.");
           return;
@@ -19280,15 +19305,13 @@
         if (tab && tab !== a2.tab) a2Show(tab, false);
       });
 
-      function a2RoomOf(game) { return game === 'mots' ? 'sith-asteroid' : 'nar-shaddaa'; }
-
       // The open game Join a game picks in a room (as the room window's
       // Quick Join does), or null.
       function a2QuickPick(key) {
         var s = roomStatus(lobbyLive.status, key);
         var best = null, no = '';
         roomGameList(s ? s.games : [], [], ROOMS[key].game).forEach(function(g, i) {
-          if (!isFull(g) && !g.locked && !otherVersion(g) && (!best || g.players > best.players)) {
+          if (!g.campaign && !isFull(g) && !g.locked && !otherVersion(g) && (!best || g.players > best.players)) {
             best = g;
             no = gameNumber(i);
           }
@@ -19414,6 +19437,7 @@
       }
       // A game's tags after its title: Custom level, Free demo, Bots.
       function a2Tags(t, g) {
+        if (g.campaign) t.append(' ', el('span', 'a2-tag', 'Campaign co-op'));
         if (a2Custom(g)) t.append(' ', el('span', 'a2-tag', 'Custom level'));
         if (isDemoGame(g)) t.append(' ', el('span', 'a2-tag', 'Free demo'));
         if (a2Bots(g)) t.append(' ', el('span', 'a2-tag', a2People(g) ? 'With bots' : 'Bots'));
@@ -19452,7 +19476,7 @@
       }
       function a2Acts(x, big) {
         var g = x.g, out = [];
-        var stop = imperialStop(g) || (otherVersion(g) ? VERSION_STATE[otherVersion(g)] : isFull(g) ? 'Full' : null);
+        var stop = joinStop(g) || (otherVersion(g) ? VERSION_STATE[otherVersion(g)] : isFull(g) ? 'Full' : null);
         if (!stop) {
           var j = a2Btn(big ? 'a2-btn' : 'a2-cta small', 'Join', 'Join ' + a2Title(g));
           j.dataset.a2JoinGame = '1';

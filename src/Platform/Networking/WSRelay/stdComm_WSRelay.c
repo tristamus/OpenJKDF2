@@ -3136,7 +3136,8 @@ static int wsrelay_bSeatLost = 0;      // the relay wouldn't give our seat back
 static uint32_t wsrelay_msecRelayLost = 0; // when the relay went in a game, 0 while it's up
 // Why the relay turned our join down: 1 for no room or anything else, 2
 // full, 3 and 4 its host speaks a newer or an older netcode, 5 a wrong
-// password, 6 too many wrong ones lately.
+// password, 6 too many wrong ones lately. Also STDCOMM_WSRELAY_CAMPAIGN
+// when the welcome identifies a desktop campaign.
 static int wsrelay_joinError = 0;
 static int wsrelay_room = -1;
 static uint32_t wsrelay_id = 0xFFFFFFFF;
@@ -3278,15 +3279,34 @@ static int wsrelay_DecodeHex(const char* pHex, void* pOut, int len)
     return 1;
 }
 
-// An entry, then the hex of a mod tail if the host runs a mod, which is
-// copied to pTail as it is (mods.js reads it). Anything else is malformed.
+// Desktop campaign hosts append a 16-byte JKCP record after the entry or
+// its JKMD mod description. A truncated or unknown JKCP version isn't
+// playable here either. Don't match bytes inside a mod fingerprint or name.
+static int wsrelay_CampaignTail(const char* pTail, size_t len)
+{
+    uint8_t header[7];
+    if (len >= 14 && wsrelay_DecodeHex(pTail, header, 7) && !memcmp(header, "JKMD", 4))
+    {
+        // mods.js parseTail: header, mod and/or pack fingerprints, name.
+        size_t modHex = 2 * (7 + ((header[5] & 1) ? 32 : 0) + ((header[5] & 2) ? 16 : 0) + header[6]);
+        if (modHex == len)
+            return 0;
+        if (len >= modHex + 8 && !__strnicmp(pTail + modHex, "4a4b4350", 8))
+            return 1;
+    }
+    return (len >= 8 && !__strnicmp(pTail, "4a4b4350", 8))
+        || (len >= 32 && !__strnicmp(pTail + len - 32, "4a4b4350", 8));
+}
+
+// Both lists and welcomes pass through this decoder. Treat either campaign
+// marker as unsupported, even without the other. Never pass JKCP to mods.js.
 static int wsrelay_EntryFromHex(const char* pHex, jkMultiEntry* pOut, char* pTail)
 {
     const size_t entryHex = sizeof(jkMultiEntry)*2;
     if (!pHex)
         return 0;
     size_t len = strlen(pHex);
-    if (len < entryHex || len > entryHex + WSRELAY_MAX_TAIL_HEX || (len - entryHex) % 2)
+    if (len < entryHex || len > entryHex + WSRELAY_MAX_TAIL_HEX + 32 || (len - entryHex) % 2)
         return 0;
     for (size_t i = entryHex; i < len; i++)
     {
@@ -3294,6 +3314,14 @@ static int wsrelay_EntryFromHex(const char* pHex, jkMultiEntry* pOut, char* pTai
             return 0;
     }
     if (!wsrelay_DecodeHex(pHex, pOut, sizeof(jkMultiEntry)))
+        return 0;
+    if ((pOut->multiModeFlags & MULTIMODEFLAG_COOP) || wsrelay_CampaignTail(pHex + entryHex, len - entryHex))
+    {
+        pOut->multiModeFlags |= MULTIMODEFLAG_COOP;
+        pTail[0] = 0;
+        return 1;
+    }
+    if (len - entryHex > WSRELAY_MAX_TAIL_HEX)
         return 0;
     memcpy(pTail, pHex + entryHex, len - entryHex);
     pTail[len - entryHex] = 0;
@@ -3675,8 +3703,17 @@ static void wsrelay_HandleText(char* pText)
         char* pHex = strtok_r(NULL, " ", &pSave);
         jkMultiEntry entry;
         char tail[WSRELAY_MAX_TAIL_HEX + 1];
-        if (wsrelay_bJoining && pId && wsrelay_EntryFromHex(pHex, &entry, tail))
+        if (wsrelay_bJoining)
         {
+            // The room may have changed since the player picked it. Fail
+            // before adopting any session state. stdComm_Open sends leave.
+            int valid = pId && wsrelay_EntryFromHex(pHex, &entry, tail);
+            if (!valid || (entry.multiModeFlags & MULTIMODEFLAG_COOP))
+            {
+                wsrelay_bJoining = 0;
+                wsrelay_joinError = valid ? STDCOMM_WSRELAY_CAMPAIGN : 1;
+                return;
+            }
             // Same as GNSClient receiving its GNSInfoPacket.
             wsrelay_id = (uint32_t)atoi(pId);
             wsrelay_verbosePrintf("We are ID %x\n", wsrelay_id);
@@ -5699,10 +5736,19 @@ void stdComm_CloseConnection()
     }
 }
 
+int stdComm_WSRelay_IsCampaign(int idx)
+{
+    return !stdComm_Imperial_bActive && idx >= 0 && idx < wsrelay_numShown
+        && (jkGuiMultiplayer_aEntries[idx].multiModeFlags & MULTIMODEFLAG_COOP);
+}
+
 int stdComm_Open(int idx, char16_t* pwPassword)
 {
     if (stdComm_Imperial_bActive) // Added: the Imperial Network Protocol connection
         return stdComm_Imperial_Open(idx, pwPassword);
+
+    if (stdComm_WSRelay_IsCampaign(idx))
+        return STDCOMM_WSRELAY_CAMPAIGN;
 
     DirectPlay_EnumSessions2();
 
@@ -5742,6 +5788,8 @@ int stdComm_Open(int idx, char16_t* pwPassword)
         int err = wsrelay_joinError;
         wsrelay_SendText("leave");
         wsrelay_ResetSession();
+        if (err == STDCOMM_WSRELAY_CAMPAIGN)
+            return err;
         if (err == 3 || err == 4)
             return (err == 3) ? STDCOMM_WSRELAY_NEWER : STDCOMM_WSRELAY_OLDER;
         if (err == 5)

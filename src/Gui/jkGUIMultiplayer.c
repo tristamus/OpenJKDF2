@@ -370,6 +370,11 @@ LABEL_51:
                 v8 = jkGuiMultiplayer_aElements3[3].selectedTextEntry <= dplay_dword_55D618 - 1;
             if ( !v8 )
                 goto LABEL_51;
+#ifdef PLATFORM_WSRELAY
+            // Also guard the character screen against a stale Ok shortcut.
+            if ( stdComm_WSRelay_IsCampaign(v7) )
+                goto LABEL_28;
+#endif
             if ( jkGuiMultiplayer_aEntries[jkGuiMultiplayer_aElements3[3].selectedTextEntry].field_E0 == 10 )
                 break;
             jkGuiDialog_ErrorDialog(jkStrings_GetUniStringWithFallback("GUINET_JOINERROR"), jkStrings_GetUniStringWithFallback("GUINET_WRONGVERSION"));
@@ -448,6 +453,11 @@ LABEL_29:
                 v11 = jkStrings_GetUniStringWithFallback("GUINET_JOINERROR");
             }
 #ifdef PLATFORM_WSRELAY
+            else if ( v10 == STDCOMM_WSRELAY_CAMPAIGN )
+            {
+                v27 = u"Campaign co-op requires a compatible desktop build. Choose Co-op, then Join Co-op on JK Zone.";
+                v11 = jkStrings_GetUniStringWithFallback("GUINET_JOINERROR");
+            }
             // Added: the lobby turned it down, because the game's host runs a
             // build that speaks another netcode. Says whose page to reload.
             else if ( v10 == STDCOMM_WSRELAY_NEWER || v10 == STDCOMM_WSRELAY_OLDER )
@@ -617,7 +627,16 @@ void jkGuiMultiplayer_sub_4140B0(jkGuiMenu *pMenu)
                         v6 = jkGuiMultiplayer_aEntries;
                         do
                         {
-                            jkGuiRend_DarrayReallocStr(&jkGuiMultiplayer_stru_5564A8, v6->serverName, 0);
+                            char16_t* name = v6->serverName;
+#ifdef PLATFORM_WSRELAY
+                            char16_t campaignName[40] = u"[Co-op] ";
+                            if ( stdComm_WSRelay_IsCampaign(v5) )
+                            {
+                                stdString_SafeWStrCopy(campaignName + 8, name, 32);
+                                name = campaignName;
+                            }
+#endif
+                            jkGuiRend_DarrayReallocStr(&jkGuiMultiplayer_stru_5564A8, name, 0);
                             if ( !memcmp(&jkGui_guid_556040, &v6->guidInstance, sizeof(GUID)) )
                                 v10 = v5;
                             ++v5;
@@ -748,6 +767,22 @@ void jkGuiMultiplayer_sub_413E50(int idx)
     int v9; // [esp-4h] [ebp-2Ch]
     char v10[32]; // [esp+8h] [ebp-20h] BYREF
 
+#ifdef PLATFORM_WSRELAY
+    // Keep the room visible for discovery, including on a lobby whose web
+    // status lacks mode flags. A link can select it but cannot submit Ok.
+    if ( stdComm_WSRelay_IsCampaign(idx) )
+    {
+        jkGui_guid_556040 = jkGuiMultiplayer_aEntries[idx].guidInstance;
+        memset(jkGuiMultiplayer_stru_556168.field_300, 0, sizeof(jkGuiMultiplayer_stru_556168.field_300));
+        stdString_SafeWStrCopy(jkGuiMultiplayer_stru_556168.field_0, jkGuiMultiplayer_aEntries[idx].serverName, 32);
+        stdString_SafeWStrCopy(jkGuiMultiplayer_stru_556168.field_100, u"Campaign co-op requires a compatible desktop build.", 128);
+        stdString_SafeWStrCopy((char16_t*)jkGuiMultiplayer_stru_556168.field_200, u"Choose Co-op, then Join Co-op on JK Zone.", 128);
+        jkGuiRend_SetVisibleAndDraw(&jkGuiMultiplayer_aElements3[9], &jkGuiMultiplayer_menu3, 0);
+        jkGuiRend_SetVisibleAndDraw(&jkGuiMultiplayer_aElements3[5], &jkGuiMultiplayer_menu3, 0);
+        jkGuiRend_SetVisibleAndDraw(&jkGuiMultiplayer_aElements3[4], &jkGuiMultiplayer_menu3, 0);
+    }
+    else
+#endif
     if ( idx >= 0 )
     {
         v1 = jkStrings_GetUniStringWithFallback("GUI_LEVEL");
