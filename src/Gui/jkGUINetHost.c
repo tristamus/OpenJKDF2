@@ -1,3 +1,4 @@
+#include "World/jkTdir.h"
 #include "jkGUINetHost.h"
 
 #include <errno.h>
@@ -928,6 +929,10 @@ int jkGuiNetHost_Show(jkMultiEntry3 *pMultiEntry)
     jk_snwprintf(jkGuiNetHost_wstrStarsText, 0x80u, jkStrings_GetUniStringWithFallback("GUI_RANK"), jkGuiNetHost_maxRank, jkStrings_GetUniStringWithFallback(v29));
     memset(v30, 0, sizeof(v30));
     jkGuiNetHost_pElements[NETHOST_STARS_TEXT].wstr = jkGuiNetHost_wstrStarsText;
+    if (!Main_bMotsCompat) {
+        for (int i = NETHOST_STARS_TEXT - 1; i <= NETHOST_STARS_RIGHT_BUTTON; i++)
+            jkGuiNetHost_pElements[i].bIsVisible = !jkTdir_active;
+    }
     jkGuiNetHost_pElements[NETHOST_PASSWORD_TEXTBOX].wstr = v30;
     jkGuiNetHost_pElements[NETHOST_PASSWORD_TEXTBOX].selectedTextEntry = 16;
     jkGuiRend_DarrayNewStr(&jkGuiNetHost_dArray1, jkEpisode_var2 + 1, 1);

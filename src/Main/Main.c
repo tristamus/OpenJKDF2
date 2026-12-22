@@ -32,6 +32,8 @@
 #include "Gui/jkGUIRend.h"
 #include "Gui/jkGUI.h"
 #include "Gui/jkGUIMods.h"
+#include "World/jkTdir.h"
+#include "General/stdConffile.h"
 #include "World/jkPlayer.h"
 #include "Dw/dwMain.h" // Added: DroidWorks app layer
 #include "Gameplay/jkSaber.h"
@@ -529,6 +531,13 @@ int Main_Startup(const char *cmdline)
 
     jkGob_Startup();
     jkRes_Startup(pHS);
+    /* Re-evaluate on every restart, including automatic JKWeb mod switches. */
+    jkTdir_active = 0;
+    if (!Main_bMotsCompat && stdConffile_Open("misc\\tdirzone.dat")) {
+        jkTdir_active = stdConffile_ReadLine() && jkTdir_IsMarker(stdConffile_g_aLine);
+        stdConffile_Close();
+    }
+    jkTdir_Reset();
     Windows_Startup();
     jkStrings_Startup();
     sithCvar_Startup(); // Added

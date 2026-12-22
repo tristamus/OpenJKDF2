@@ -32,7 +32,8 @@ typedef struct { char path[32]; rdFace face; } rdSprite;
 typedef struct { int type; rdModel3* model3; rdSprite* sprite3; } rdThing;
 typedef struct { rdVector3 saberGlowColor; } jkPlayerInfo;
 typedef struct SithThing { int type; flex_t light; int bExplicitThingLight; struct SithThing* pTemplate; rdThing renderData; SithSector* sector; jkPlayerInfo* playerInfo; } SithThing;
-enum {RD_THING_MODEL3=1, RD_THING_SPRITE3=2, SITH_THING_WEAPON=3};
+enum {RD_THING_MODEL3=1, RD_THING_SPRITE3=2, SITH_THING_WEAPON=3, SITH_THING_COG=4};
+static int jkTdir_active; /* the TDiR SE mod's fighters are on (jkTdir.h) */
 static int rdroid_curAcceleration=1;
 static int jkPlayer_enableProjectileGlow=1, jkPlayer_enableSaberGlow=1, sithRender_bColoredLights;
 static int locks, lockCount;
@@ -116,10 +117,35 @@ static void testOrb(void)
     assert(sithRender_PrepareThingLight(&orb,&shot) && orb.rgb.z==1);
 }
 
+/* The TDiR SE mod's own beams and auras are tinted by their model's name, and
+ * only while its fighters are on: every other game keeps the plain light. */
+static void testTdir(void)
+{
+    rdModel3 model = {.sizeMaterials=1};
+    SithThing beam = {.type=SITH_THING_WEAPON,.light=.9f,.renderData={RD_THING_MODEL3,&model,NULL}};
+    const struct { const char* file; int type; flex_t intensity; int tinted; } cases[] = {
+        {"beamheadgreen0.3do",SITH_THING_WEAPON,.69f,1}, {"BEAMHEADGREEN4.3DO",SITH_THING_WEAPON,.9f,1},
+        {"auragreen.3do",SITH_THING_COG,.46f,1}, {"beamheadgreen5.3do",SITH_THING_WEAPON,.9f,0},
+        {"beamheadplaid0.3do",SITH_THING_WEAPON,.9f,0}, {"con0.3do",SITH_THING_WEAPON,.9f,0}, {"x",SITH_THING_WEAPON,.9f,0}
+    };
+    for (size_t i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+        snprintf(model.filename,sizeof(model.filename),"%s",cases[i].file); beam.type=cases[i].type;
+        for (jkTdir_active=0;jkTdir_active<2;++jkTdir_active) {
+            const int tinted=jkTdir_active && cases[i].tinted;
+            const flex_t want=tinted ? cases[i].intensity : .9f;
+            rdLight l={{1,1,1},0};
+            assert(sithRender_PrepareThingLight(&l,&beam) && l.intensity>want-.001f && l.intensity<want+.001f);
+            assert(tinted ? l.rgb.y>l.rgb.x && l.rgb.y>l.rgb.z : l.rgb.x==1 && l.rgb.y==1 && l.rgb.z==1);
+        }
+    }
+    jkTdir_active=0;
+}
+
 int main(void)
 {
     testSolidBolts();
     testOrb();
+    testTdir();
     puts("projectile glow tests passed");
     return 0;
 }

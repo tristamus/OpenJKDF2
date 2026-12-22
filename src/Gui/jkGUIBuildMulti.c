@@ -1,3 +1,4 @@
+#include "World/jkTdir.h"
 #include "jkGUIBuildMulti.h"
 
 #include "General/Darray.h"
@@ -353,15 +354,30 @@ void jkGuiBuildMulti_ThingInit(char *pModelFpath)
     jkGuiBuildMulti_bRendering = 1; // Added
 
     jkGuiBuildMulti_model = rdModel3_Load(pModelFpath);
+    if (jkTdir_active && jkGuiBuildMulti_model) {
+        /* The three fighter rigs have different distances from root to feet.
+         * Reframe once on model change so the idle animation never moves the camera. */
+        flex_t height = jkGuiBuildMulti_model->insertOffset.z;
+        rdVector3 eye = {0, 0.305, -0.010};
+        if (height > 0.135) {
+            eye.y = 0.310;
+            eye.z = -0.047;
+        } else if (height > 0 && height < 0.110) {
+            eye.y = 0.218;
+            eye.z = -0.026;
+        }
+        rdMatrix_Build34(&jkGuiBuildMulti_orthoProjection, &jkGuiBuildMulti_projectPos, &eye);
+        rdCamera_Update(&jkGuiBuildMulti_orthoProjection);
+    }
     jkGuiBuildMulti_thing = rdThing_New(0);
     rdThing_SetModel3(jkGuiBuildMulti_thing, jkGuiBuildMulti_model);
     jkGuiBuildMulti_thing->puppet = rdPuppet_New(jkGuiBuildMulti_thing);
-    jkGuiBuildMulti_keyframe = rdKeyframe_Load("kyrun1.key");
+    jkGuiBuildMulti_keyframe = rdKeyframe_Load(jkTdir_active ? "floatstand.key" : "kyrun1.key");
     jkGuiBuildMulti_trackNum = rdPuppet_AddTrack(jkGuiBuildMulti_thing->puppet, jkGuiBuildMulti_keyframe, 0, 0);
     pPuppet = jkGuiBuildMulti_thing->puppet;
     jkGuiBuildMulti_startTimeSecs = stdPlatform_GetTimeMsec(); // Added: float -> u32, sec -> ms
     rdPuppet_PlayTrack(pPuppet, jkGuiBuildMulti_trackNum);
-    rdPuppet_SetTrackSpeed(jkGuiBuildMulti_thing->puppet, jkGuiBuildMulti_trackNum, 150.0);
+    rdPuppet_SetTrackSpeed(jkGuiBuildMulti_thing->puppet, jkGuiBuildMulti_trackNum, jkTdir_active ? 25.0 : 150.0);
     _memcpy(&jkGuiBuildMulti_matrix, &rdroid_identMatrix34, sizeof(jkGuiBuildMulti_matrix));
 
     jkGuiBuildMulti_bRendering = tmp; // Added
@@ -384,6 +400,8 @@ void jkGuiBuildMulti_ThingCleanup()
 }
 
 // MOTS altered
+#include "jkGUITdir.inc"
+
 int jkGuiBuildMulti_ShowEditCharacter(BOOL bIdk)
 {
     int32_t v1; // esi
@@ -567,6 +585,11 @@ LABEL_32:
     v15 = jkStrings_GetUniStringWithFallback(v24);
     jk_snwprintf(jkGuiBuildMulti_waTmp2, 0x20, u"%s", v15); // ADDED: swprintf -> snwprintf
     jkGuiBuildMulti_buttons[8].wstr = jkGuiBuildMulti_waTmp2;
+    jkGuiElement savedButtons[17];
+    if (jkTdir_active) {
+        memcpy(savedButtons, jkGuiBuildMulti_buttons, sizeof(savedButtons));
+        jkTdir_Layout();
+    }
     do
     {
         v16 = 0;
@@ -575,7 +598,7 @@ LABEL_32:
         switch ( v17 )
         {
             case -1:
-                if ( bIdk )
+                if ( bIdk && !jkTdir_active )
                 {
                     jkGuiBuildMulti_Load(FileName, 128, jkPlayer_playerShortName, &jkGuiBuildMulti_waTmp[32], 1);
                     stdFileUtil_DelFile(FileName);
@@ -590,6 +613,12 @@ LABEL_32:
                     jkGame_aSabers[jkGuiBuildMulti_saberIdx].tipMat);
                 break;
             case 109:
+                if (jkTdir_active) {
+                    jkTdir_Reset();
+                    jkTdir_sample = 1;
+                    v16 = 1;
+                    break;
+                }
                 jkPlayer_FixStars();
                 jkGuiBuildMulti_bRendering = 0; // Added
                 if (!Main_bMotsCompat || jkPlayer_personality == 1) {
@@ -605,6 +634,8 @@ LABEL_32:
         }
     }
     while ( v16 );
+    if (jkTdir_active)
+        memcpy(jkGuiBuildMulti_buttons, savedButtons, sizeof(savedButtons));
     jkGuiBuildMulti_ThingCleanup(); // inlined
 
     jkGuiBuildMulti_CloseRender(); // inlined
@@ -758,7 +789,7 @@ void jkGuiBuildMulti_ModelDrawer(jkGuiElement *pElement, jkGuiMenu *pMenu, tVBuf
         rdPuppet_UpdateTracks(jkGuiBuildMulti_thing->puppet, a2a);
         jkGuiBuildMulti_startTimeSecs = v5;
         rdThing_Draw(jkGuiBuildMulti_thing, &jkGuiBuildMulti_matrix);
-        rdThing_Draw(jkGuiBuildMulti_pThingGun, jkGuiBuildMulti_thing->paJointMatrices + 12);
+        if (!jkTdir_active) rdThing_Draw(jkGuiBuildMulti_pThingGun, jkGuiBuildMulti_thing->paJointMatrices + 12);
         rdFinishFrame();
         stdDisplay_VBufferUnlock(jkGuiBuildMulti_pVBuf1);
         rot.x = 0.0;
@@ -875,6 +906,15 @@ int jkGuiBuildMulti_Startup()
     jkGui_InitMenu(&jkGuiBuildMulti_menuEditCharacter, jkGui_stdBitmaps[JKGUI_BM_BK_BUILD_LOAD]);
     jkGui_InitMenu(&jkGuiBuildMulti_menuLoadCharacter, jkGui_stdBitmaps[JKGUI_BM_BK_BUILD_LOAD]);
 
+    for (int i = 6; i <= 7; i++) {
+        jkGuiBuildMulti_menuEditCharacter_buttons[i].bIsVisible = !jkTdir_active;
+        jkGuiBuildMulti_menuLoadCharacter_buttons[i+2].bIsVisible = !jkTdir_active;
+        jkGuiBuildMulti_menuLoadCharacter_buttons[i+6].bIsVisible = !jkTdir_active;
+    }
+    if (!Main_bMotsCompat) {
+        for (int i = 6; i <= 10; i++)
+            jkGuiBuildMulti_pNewCharacterElements[i].bIsVisible = !jkTdir_active;
+    }
     jkGuiBuildMulti_bInitted = 1;
     return 1;
 }
@@ -946,7 +986,7 @@ void jkGuiBuildMulti_Load(char *pPathOut, int pathOutLen, char16_t *pPlayerName,
     {
         stdString_WcharToChar(tmp2, pCharName, 127);
         tmp2[127] = 0;
-        stdString_snprintf(pPathOut, pathOutLen, "player\\%s\\%s.mpc", tmp1, tmp2);
+        stdString_snprintf(pPathOut, pathOutLen, JKT_PROFILE_PATH, tmp1, tmp2);
     }
     else
     {
@@ -1045,8 +1085,8 @@ int jkGuiBuildMulti_Show()
                         wPlayerName,
                         1) )
                     {
-                        jkGuiBuildMulti_ShowEditCharacter(0);
-                        jkPlayer_MPCWrite(&jkPlayer_playerInfos[playerThingIdx], jkPlayer_playerShortName, wPlayerName);
+                        if (jkGuiBuildMulti_ShowEditCharacter(0) == 106 || !jkTdir_active)
+                            jkPlayer_MPCWrite(&jkPlayer_playerInfos[playerThingIdx], jkPlayer_playerShortName, wPlayerName);
                     }
                     else
                     {
@@ -1077,7 +1117,7 @@ LABEL_8:
                     stdFnames_MakePath(aMpcFPath, 128, "player", aPlayerName);
                     stdString_WcharToChar(tmp1, v6, 127);
                     tmp1[127] = 0;
-                    stdString_snprintf(aMpcFPath, 128, "player\\%s\\%s.mpc", aPlayerName, tmp1);
+                    stdString_snprintf(aMpcFPath, 128, JKT_PROFILE_PATH, aPlayerName, tmp1);
                     stdFileUtil_DelFile(aMpcFPath);
                 }
                 v3 = 1;
@@ -1116,7 +1156,7 @@ int jkGuiBuildMulti_Show2(Darray *pDarray, jkGuiElement *pElement, int minIdk, i
     jkGuiRend_DarrayFreeEntry(pDarray);
     stdString_snprintf(path, 128, "player\\%s", a1);
     pElement->selectedTextEntry = idx;
-    v7 = stdFileUtil_NewFind(path, 3, "mpc");
+    v7 = stdFileUtil_NewFind(path, 3, jkTdir_active ? "tdc" : "mpc");
     if ( v7 )
     {
         v8 = jkGuiBuildMulti_aMpcInfo;
@@ -1140,7 +1180,7 @@ int jkGuiBuildMulti_Show2(Darray *pDarray, jkGuiElement *pElement, int minIdk, i
                 // MOTS altered
                 int bListed;
                 if (!Main_bMotsCompat)
-                    bListed = (v9 >= minIdk && v9 <= maxIdk);
+                    bListed = jkTdir_active || (v9 >= minIdk && v9 <= maxIdk);
                 else if (gameFormat < 0)
                     bListed = 1;
                 else if (gameFormat)
@@ -1229,7 +1269,8 @@ int jkGuiBuildMulti_ShowNewCharacter(int rank, int bGameFormatIsJK, int bHasNoVa
     jkGuiBuildMulti_pNewCharacterElements[14].wstr = jkGuiBuildMulti_aWchar_5594C8; // 11
     memset(jkGuiBuildMulti_aWchar_5594C8, 0, 0x20u);
     jkGuiBuildMulti_pNewCharacterElements[14].selectedTextEntry = 16; // 11
-    if ( bHasNoValidChars )
+    if (jkTdir_active) rank = -1;
+    if ( bHasNoValidChars && !jkTdir_active )
     {
         jkGuiDialog_ErrorDialog(jkStrings_GetUniStringWithFallback("GUI_NOVALIDCHARTITLE"), jkStrings_GetUniStringWithFallback("GUI_NOVALIDCHARACTERS"));
     }
@@ -1322,7 +1363,7 @@ int jkGuiBuildMulti_ShowNewCharacter(int rank, int bGameFormatIsJK, int bHasNoVa
                 stdFnames_MakePath(v18, 128, "player", v16);
                 stdString_WcharToChar(v17, jkGuiBuildMulti_aWchar_5594C8, 127);
                 v17[127] = 0;
-                stdString_snprintf(v18, 128, "player\\%s\\%s.mpc", v16, v17);
+                stdString_snprintf(v18, 128, JKT_PROFILE_PATH, v16, v17);
                 if ( !util_FileExistsLowLevel(v18) ) // Added: util_FileExists -> util_FileExistsLowLevel
                     goto LABEL_16;
                 v7 = 1;
@@ -1366,7 +1407,11 @@ LABEL_16:
     }
     jkPlayer_SetPlayerName(jkGuiBuildMulti_aWchar_5594C8);
     jkPlayer_mpcInfoSet = 0;
-    jkGuiBuildMulti_ShowEditCharacter(1);
+    if (jkTdir_active) jkTdir_Reset();
+    if (jkGuiBuildMulti_ShowEditCharacter(1) != 106 && jkTdir_active) {
+        jkGuiRend_DarrayFree(&daPersonalities);
+        return -1;
+    }
     jkPlayer_MPCWrite(&jkPlayer_playerInfos[playerThingIdx], jkPlayer_playerShortName, jkGuiBuildMulti_aWchar_5594C8);
     jkGuiRend_DarrayFree(&daPersonalities); // MOTS added
     return v8;
@@ -1628,8 +1673,8 @@ LABEL_18:
                         name,
                         1) )
                     {
-                        jkGuiBuildMulti_ShowEditCharacter(0);
-                        jkPlayer_MPCWrite(&jkPlayer_playerInfos[playerThingIdx], jkPlayer_playerShortName, name);
+                        if (jkGuiBuildMulti_ShowEditCharacter(0) == 106 || !jkTdir_active)
+                            jkPlayer_MPCWrite(&jkPlayer_playerInfos[playerThingIdx], jkPlayer_playerShortName, name);
                     }
                     else
                     {
@@ -1654,7 +1699,7 @@ LABEL_18:
                     stdFnames_MakePath(tmp2, 128, "player", tmp1);
                     stdString_WcharToChar(tmp3, v17, 127);
                     tmp3[127] = 0;
-                    stdString_snprintf(tmp2, 128, "player\\%s\\%s.mpc", tmp1, tmp3);
+                    stdString_snprintf(tmp2, 128, JKT_PROFILE_PATH, tmp1, tmp3);
                     stdFileUtil_DelFile(tmp2);
                 }
                 v14 = 1;

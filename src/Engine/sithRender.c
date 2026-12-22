@@ -1,3 +1,4 @@
+#include "World/jkTdir.h"
 #include "sithRender.h"
 
 #include <math.h>
@@ -285,9 +286,14 @@ static int sithRender_OrbEmission(const rdSprite* sprite, const rdColor24* palet
 
 // Existing thing light/flags have already been evaluated by the caller. The
 // only new light is the unmodified primary concussion round's in-flight glow.
+#include "sithRenderTdir.inc"
+
 static int sithRender_PrepareThingLight(rdLight* light, const SithThing* thing)
 {
     flex_t intensity = thing->light;
+    if (jkTdir_active && jkPlayer_enableProjectileGlow && rdroid_curAcceleration > 0
+        && intensity > 0 && sithRender_TdirLight(light, thing))
+        return 1;
     if (!jkPlayer_enableProjectileGlow || rdroid_curAcceleration <= 0 || thing->type != SITH_THING_WEAPON)
         goto scalar;
     const rdColor24* palette = sithRender_ProjectilePalette(thing);
