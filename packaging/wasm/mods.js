@@ -19,7 +19,7 @@
 // Then the engine restarts into the mod in the same tab, and the player joins
 // again with the game already selected (stdComm_WSRelay.c).
 //
-// Graphics packs (index.html's OPTIONAL_PACKS, such as JK HD Models.gob) are
+// Graphics packs and verified sound packs (index.html) are
 // each player's own: the page puts the ones ticked in mods/, which the engine
 // loads after -path whatever mod the game runs, so they're never part of the
 // mod a host shares, a game with or without them needs no restart, and they
@@ -624,7 +624,7 @@
 
     var REJOIN = ' When the main menu is back, join from Multiplayer again: this game will already be selected.';
 
-    // The graphics packs this player ticked (index.html), by name.
+    // The local packs this player ticked (index.html), by name.
     function graphicsPacks() {
         return Array.isArray(Module.jkGraphicsPacks) ? Module.jkGraphicsPacks : [];
     }
@@ -633,8 +633,9 @@
         var p = graphicsPacks();
         if (!p.length)
             return '';
-        return p.length === 1 ? ' Your graphics pack, ' + p[0] + ', stays on.' :
-               ' Your graphics packs (' + p.join(', ') + ') stay on.';
+        var kind = Module.jkHasSoundPack ? 'local' : 'graphics';
+        return p.length === 1 ? ' Your ' + kind + ' pack, ' + p[0] + ', stays on.' :
+               ' Your ' + kind + ' packs (' + p.join(', ') + ') stay on.';
     }
 
     async function runJob(j) {
@@ -842,9 +843,10 @@
             packWhy = ' (the game restarts without it)';
         }
         if (!pack && !mod) {
-            // A game without mods, for a player with graphics packs.
+            // A game without mods, for a player with local packs.
             var p = graphicsPacks();
-            return !p.length ? '' : p.length === 1 ? 'Your graphics pack stays on' : 'Your graphics packs stay on';
+            var kind = Module.jkHasSoundPack ? 'local' : 'graphics';
+            return !p.length ? '' : 'Your ' + kind + (p.length === 1 ? ' pack stays on' : ' packs stay on');
         }
         if (!pack)
             return mod + modWhy;

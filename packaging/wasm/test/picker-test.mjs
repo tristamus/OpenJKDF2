@@ -26,8 +26,8 @@ const { openZips, detectMods, isSkipped, pickedFiles, placeModFiles, filesToRead
     '\nreturn { openZips, detectMods, isSkipped, pickedFiles, placeModFiles, filesToRead, placeGraphicsPacks, ' +
     'filesToSave, gameFileStore, whatsNew, newsText, savedDay, keptFolderStore, listFolder, folderKind, keptPath, ' +
     'keptMerge, REQUIRED_JK, REQUIRED_MOTS, hasGameData, placeCdKey, keepFlashGlows, ZIP_METHODS };')();
-const { checkGraphicsPack } = new Function(
-    cut('      async function gobTable', '      async function modContents') + '\nreturn { checkGraphicsPack };')();
+const { checkGraphicsPack, markSoundPacks } = new Function(
+    cut('      async function gobTable', '      async function modContents') + '\nreturn { checkGraphicsPack, markSoundPacks };')();
 
 const gob = (name, text) => makeGob([{ name, bytes: Buffer.from(text) }]);
 const install = ['episode/JK1.gob', 'episode/JK1CTF.gob', 'episode/JK1MP.gob', 'resource/Res1hi.gob', 'resource/Res2.gob'];
@@ -338,6 +338,78 @@ test('a graphics pack with more than textures and models says so in the console,
     } finally {
         console.warn = warn;
     }
+});
+
+// The regular picker only promotes a sound pack after checking the whole set.
+function soundFiles(count) {
+    return Array.from({ length: count }, (_, i) => {
+        const bytes = Buffer.alloc(48), ch = i % 2 + 1;
+        bytes.write('RIFF');
+        bytes.writeUInt32LE(40, 4);
+        bytes.write('WAVEfmt ', 8);
+        bytes.writeUInt32LE(16, 16);
+        bytes.writeUInt16LE(1, 20);
+        bytes.writeUInt16LE(ch, 22);
+        bytes.writeUInt32LE(48000, 24);
+        bytes.writeUInt32LE(96000 * ch, 28);
+        bytes.writeUInt16LE(2 * ch, 32);
+        bytes.writeUInt16LE(16, 34);
+        bytes.write('data', 36);
+        bytes.writeUInt32LE(4, 40);
+        return { name: (i ? 'sound\\' : 'voice\\') + i + '.wav', bytes };
+    });
+}
+
+test('verified JK and MotS sound packs stay local even in a nested mod folder', async () => {
+    for (const mots of [false, true]) {
+        const ext = mots ? '.goo' : '.gob', name = mots ? 'MotSHDsnd.goo' : 'JKHDsnd.gob';
+        const stock = mots ? 'resource/JKMsndLO.goo' : 'resource/Res1hi.gob';
+        const wavs = soundFiles(mots ? 1006 : 644);
+        const files = (mots ? pickMots : pick)({
+            ['mods/HD/' + name]: makeGob(wavs.slice().reverse()),
+            ['mods/Shared' + ext]: gob('cog\\test.cog', 'script')
+        });
+        files.find(e => e.path === stock).file = new Blob([makeGob([...wavs,
+            { name: 'ui\\test.uni', bytes: Buffer.from('text') }])]);
+        const mods = detectMods(files, mots);
+        await markSoundPacks(mods, files, ext);
+        assert.deepEqual(mods.map(m => m.name), ['Shared', 'HD']);
+        assert.equal(mods[1].soundPack, true);
+        placeModFiles(files, mods);
+        const split = placeGraphicsPacks(mods.map((m, index) => ({ name: m.name, index })), mods, files);
+        assert.deepEqual(split.mods.map(m => m.name), ['Shared']);
+        assert.ok(files.some(e => e.path === 'mods/001-' + name));
+    }
+});
+
+test('names alone, impostor WAVs, extra resources and corrupt tables stay regular mods', async () => {
+    const wavs = soundFiles(644), retail = makeGob(wavs), good = makeGob(wavs);
+    async function regular(bytes, name = 'JKHDsnd.gob', extra = {}, stock = retail) {
+        const files = pick({ ['HD/' + name]: bytes, ...extra });
+        files.find(e => e.path === 'resource/Res1hi.gob').file = new Blob([stock]);
+        const mods = detectMods(files, false);
+        await markSoundPacks(mods, files, '.gob');
+        assert.equal(mods.length, 1);
+        assert.equal(mods[0].optional, false);
+        placeModFiles(files, mods);
+        assert.ok(files.some(e => e.path === 'jkmods/0-HD/' + name));
+    }
+    await regular(good, 'Other.gob');
+    await regular(good, 'MotSHDsnd.gob');
+    await regular(good, 'JKHDsnd.gob', { 'HD/cog/code.cog': 'script' });
+    await regular(good, 'JKHDsnd.gob', {}, gob('sound\\x.wav', 'bad'));
+    await regular(good, 'JKHDsnd.gob', {}, makeGob([...wavs, wavs[0]]));
+    await regular(makeGob(wavs.slice(1)));
+    await regular(makeGob([...wavs, { name: 'cog\\evil.cog', bytes: Buffer.from('x') }]));
+    for (const name of [wavs[1].name, 'sound\\new.wav', 'voice\\..\\new.wav', 'cog\\evil.cog'])
+        await regular(makeGob([{ ...wavs[0], name }, ...wavs.slice(1)]));
+    const first = 16 + 136 * wavs.length;
+    for (const at of [0, 4, 8, 16, 20, ...[0, 4, 8, 12, 16, 20, 22, 24, 28, 32, 34, 36, 40].map(i => first + i)]) {
+        const broken = good.slice();
+        broken[at] ^= 4;
+        await regular(broken);
+    }
+    await regular(good.slice(0, -1));
 });
 
 // The page's memory of which mods were left unticked, with a stand-in for

@@ -587,6 +587,33 @@ test('a joiner with a graphics pack gets only the host\'s mod, and keeps the pac
     assert.equal(join.jkMods.describe(''), 'Your graphics packs stay on');
 });
 
+test('a local sound pack stays out of the host fingerprint and survives changing mods', async () => {
+    const path = '/jk1/mods/001-JKHDsnd.gob';
+    const pack = makeGob([{ name: 'sound\\test.wav', bytes: randomBytes(100) }]);
+    const tab = await makeTab({ files: { ...retailInstall, [path]: pack } });
+    // The picker has already checked the archive and staged it in mods/.
+    tab.jkGraphicsPacks = ['JKHDsnd'];
+    tab.jkHasSoundPack = true;
+    assert.equal(tailOf(tab), '');
+    assert.equal(tab.jkMods.describe(''), 'Your local pack stays on');
+    const plain = await makeTab({ files: { ...retailInstall } });
+    const link = connect(plain, tab);
+    tab.jkMods.fetch(tailOf(plain));
+    assert.equal(await waitMod(tab), STATE_READY);
+    assert.equal(link.log.length, 0);
+    const host = await sbxHost();
+    connect(host, tab);
+    host.jkMods.host();
+    await settle();
+    const shown = notices(tab);
+    tab.jkMods.fetch(tailOf(host));
+    assert.equal(await waitMod(tab), STATE_RESTART);
+    const next = tab.jkMods.restart();
+    assert.deepEqual(Object.keys(filesUnder(tab, '/jk1/' + next)).sort(), sbxWanted);
+    assert.match(shown.at(-1).text, /Your local pack, JKHDsnd, stays on/);
+    assert.deepEqual(tab.FS.files.get(path), new Uint8Array(pack));
+});
+
 // ---- The MotS Remastered pack, which the engine loads from mods/ for
 // whoever has it.
 

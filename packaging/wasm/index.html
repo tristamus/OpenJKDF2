@@ -5372,8 +5372,8 @@
                         main menu, has over 1,100 more.</div></details>
                       <details class="a2-qa"><summary>Do players get my mods?</summary><div>Players who join you get your
                         mods, never the original game files. Join a game with different mods and the game restarts with
-                        the host's. Graphics packs (JK HD Models, JKE, JKR) are never sent: everyone keeps their own, in
-                        every game.</div></details>
+                        the host's. Everyone keeps their own graphics packs (JK HD Models, JKE, JKR) and verified
+                        sound packs (JKHDsnd.gob or MotSHDsnd.goo).</div></details>
                       <details class="a2-qa"><summary>Two mods change the same file</summary><div>The higher one in the
                         list wins. Mods start as you left them, and new ones in your folder start ticked. <b>From the Mod
                         Library</b> lists mods you got in the game's Mod Library: tick one to play with it, on its own or
@@ -5614,8 +5614,8 @@
             <p class="mod-clash" role="status" hidden></p>
             <p class="fine mods-about">Mods start as you left them, and new ones in your folder start ticked. When two mods change the
               same file, the higher one wins. Players who join get your mods (never original game files), and
-              if you join a game with different mods, the game restarts with those. Graphics packs (JK HD
-              Models, JKE, JKR) are never sent: everyone keeps their own, in every game.</p>
+              if you join a game with different mods, the game restarts with those. Graphics packs and verified
+              sound packs stay on your device and stay on in games you join.</p>
           </div>
           </div>
           </section>
@@ -9531,7 +9531,7 @@
                sizes['resource/' + parts[2]] !== size;
       }
 
-      // The ticked graphics packs (chooseMods' options for folderMods marked
+      // The ticked local packs (chooseMods' options for folderMods marked
       // .optional) go in mods/, which the engine always loads, after -path
       // (jkRes_LoadNew): numbered in list order, since it looks in GOBs in the
       // order they were added. That keeps them out of the mod a host shares,
@@ -9879,6 +9879,69 @@
         } catch (e) {
           return null;
         }
+      }
+
+      // Only complete replacements can stay local. Extra sounds can shift the
+      // numbers sent in game messages. Compare the actual retail names, before
+      // any files move to jkmods/, and check the packed PCM without decoding it.
+      async function isSoundPack(file, retail, count) {
+        try {
+          var head = new DataView(await file.slice(0, 16).arrayBuffer());
+          if (head.getUint32(4, true) !== 20 || head.getUint32(8, true) !== 12 ||
+              head.getUint32(12, true) !== count) return false;
+          var base = new DataView(await retail.slice(0, 12).arrayBuffer());
+          if (base.getUint32(4, true) !== 20) return false;
+          var table = await gobTable(file), stock = await gobTable(retail);
+          if (!table || table.length !== count || !stock) return false;
+          var names = new Set();
+          for (var entry of stock) {
+            var path = entry.name.toLowerCase();
+            if (!path.endsWith('.wav')) continue;
+            if (names.has(path) || !entry.size || entry.offset + entry.size > retail.size) return false;
+            names.add(path);
+          }
+          if (names.size !== count) return false;
+          var at = 16 + 136 * count;
+          for (var g of table.slice().sort((a, b) => a.offset - b.offset)) {
+            var name = g.name.toLowerCase();
+            if (!/^(sound|voice)\\[a-z0-9_.-]+\.wav$/.test(name) || !names.delete(name) ||
+                g.offset !== at || g.size <= 44 || g.offset + g.size > file.size) return false;
+            at += g.size;
+          }
+          if (at !== file.size) return false;
+          // Canonical 44-byte RIFF header, 48 kHz signed 16-bit mono or stereo.
+          var checks = await Promise.all(table.map(async function(g) {
+            var v = new DataView(await file.slice(g.offset, g.offset + 44).arrayBuffer());
+            var ch = v.getUint16(22, true);
+            return v.getUint32(0) === 0x52494646 && v.getUint32(4, true) === g.size - 8 &&
+                   v.getUint32(8) === 0x57415645 && v.getUint32(12) === 0x666d7420 &&
+                   v.getUint32(16, true) === 16 && v.getUint16(20, true) === 1 &&
+                   (ch === 1 || ch === 2) && v.getUint32(24, true) === 48000 &&
+                   v.getUint32(28, true) === 96000 * ch && v.getUint16(32, true) === 2 * ch &&
+                   v.getUint16(34, true) === 16 && v.getUint32(36) === 0x64617461 &&
+                   v.getUint32(40, true) === g.size - 44 && (g.size - 44) % (2 * ch) === 0;
+          }));
+          return checks.every(Boolean);
+        } catch (e) { return false; } // Leave unreadable candidates as ordinary mods.
+      }
+
+      async function markSoundPacks(mods, files, ext) {
+        var mots = ext === '.goo';
+        var name = mots ? 'motshdsnd.goo' : 'jkhdsnd.gob';
+        var stock = 'resource/' + (mots ? 'jkmsndlo.goo' : 'res1hi.gob');
+        var retail = files.find(e => e.path.toLowerCase() === stock);
+        for (var e of files) {
+          var lower = e.path.toLowerCase();
+          if (!lower.endsWith('/' + name)) continue;
+          var m = mods.find(m => m.rel(lower, e.path));
+          if (!m || m.rel(lower, e.path).toLowerCase() !== name) continue;
+          // Use the mod's relative file name, even in a nested or zipped folder.
+          var alone = !files.some(f => f !== e && m.rel(f.path.toLowerCase(), f.path));
+          m.soundPack = !!(alone && retail && await isSoundPack(e.file, retail.file, mots ? 1006 : 644));
+          m.optional = m.soundPack;
+        }
+        if (mods.some(m => m.soundPack))
+          mods.sort((a, b) => Number(!!a.optional) - Number(!!b.optional));
       }
 
       // A graphics pack is optional by its name alone (OPTIONAL_PACKS). One
@@ -10307,7 +10370,8 @@
         var libOn = libraryIds(LIBRARY_ON, game), libSeen = libraryIds(LIBRARY_SEEN, game);
         function sizeText(m) {
           return megabytes(m.bytes) +
-                 (m.optional ? ". Graphics pack: only you see it. Players joining you don't need it, " +
+                 (m.soundPack ? '. Verified sound pack. Only you hear it, and it stays on in games you join' :
+                  m.optional ? ". Graphics pack: only you see it. Players joining you don't need it, " +
                                'and it stays on in games you join' :
                   m.bytes > 1024 * 1048576 ? ". Too big to send: players need their own copy" : '');
         }
@@ -11334,6 +11398,7 @@
               mapMods = libraryMapMods(game, maps, folderMods.filter(function(m) { return m.library; })
                                                              .map(function(m) { return String(m.library.lib); }));
           }
+          await markSoundPacks(folderMods, files, ext);
           lap('finding mods');
           // Only the start window shows clashes, and watching has none.
           if (folderMods.length > 1 && !(pickerWant && pickerWant.watch)) {
@@ -11342,7 +11407,7 @@
             lap('comparing mods');
           }
           placeModFiles(files, folderMods);
-          // Graphics packs are never a host's mod, so they're not looked in
+          // Local packs are never a host's mod, so they're not looked in
           // for one (mods.js).
           Module.jkModFolders = folderMods.filter(function(m) { return !m.optional; })
                                           .map(function(m) { return { name: m.name, path: m.path }; });
@@ -11462,8 +11527,13 @@
         var split = placeGraphicsPacks(picked, folderMods, files);
         picked = split.mods;
         Module.jkGraphicsPacks = split.packs.map(function(o) { return o.name; });
+        Module.jkHasSoundPack = split.packs.some(o => folderMods[o.index].soundPack);
         for (var o of split.packs) {
           var pack = files.find(function(e) { return e.mod === o.index; });
+          if (folderMods[o.index].soundPack) {
+            console.log('OpenJKDF2: verified sound pack ' + o.name + ' (' + pack.path + '), for this player only');
+            continue;
+          }
           console.log('OpenJKDF2: graphics pack ' + o.name + ' (' + pack.path + '), for this player only');
           await checkGraphicsPack(o.name, pack.file);
         }
