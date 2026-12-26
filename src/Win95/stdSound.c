@@ -5,6 +5,7 @@
 #include "stdPlatform.h"
 #include "Platform/wuRegistry.h"
 
+#include <math.h>
 #include <stdio.h>
 
 #ifdef TARGET_IOS
@@ -415,6 +416,16 @@ static ALfloat stdSound_SourcePitch(stdSound_buffer_t* buf)
     return buf->pitch > 0.0 ? buf->pitch : 1.0;
 }
 
+// PlaySoundLocal and the software mixer can pan a mono buffer before
+// it owns a source. Use listener-relative positions on the front unit
+// semicircle, keeping the original listener origin for exact center.
+static void stdSound_ApplyPan(stdSound_buffer_t* sound)
+{
+    ALfloat x = sound->pan;
+    ALfloat z = x == 0.0f ? 0.0f : -sqrtf(1.0f - x * x);
+    alSource3f(sound->source, AL_POSITION, x, 0.0f, z);
+}
+
 int stdSound_BufferPlay(stdSound_buffer_t* buf, int loop)
 {
     ALint source_type;
@@ -438,6 +449,8 @@ int stdSound_BufferPlay(stdSound_buffer_t* buf, int loop)
         }
         if (!buf->bHasPos) {
             alSourcei(buf->source, AL_SOURCE_RELATIVE, AL_TRUE); // No 3D until we're given a position
+            if (buf->pan != 0.0f)
+                stdSound_ApplyPan(buf);
         }
 	    
 	    //printf("%u %u\n", buf->source, buf->buffer);
@@ -485,6 +498,8 @@ int stdSound_BufferQueueAfterAnother(stdSound_buffer_t* bufPrev, stdSound_buffer
         }
         if (!bufPrev->bHasPos) {
             alSourcei(bufPrev->source, AL_SOURCE_RELATIVE, AL_TRUE); // No 3D until we're given a position
+            if (bufPrev->pan != 0.0f)
+                stdSound_ApplyPan(bufPrev);
         }
         
         alSourcef(bufPrev->source, AL_GAIN, bufPrev->vol); // Changed: as in stdSound_BufferPlay
@@ -586,6 +601,7 @@ int stdSound_BufferReset(stdSound_buffer_t* sound)
 
     sound->bHasPos = 0;
     sound->bHasVel = 0;
+    sound->pan = 0.0f;
 	
 	if (sound->source)
 	{
@@ -601,9 +617,22 @@ int stdSound_BufferReset(stdSound_buffer_t* sound)
     return 1;
 }
 
-void stdSound_BufferSetPan(stdSound_buffer_t* a1, flex_t a2)
+void stdSound_BufferSetPan(stdSound_buffer_t* sound, flex_t pan)
 {
-    
+    // Leave stereo content and world-space sources to their existing paths.
+    if (!sound || sound->bStereo || sound->bHasPos)
+        return;
+    ALfloat x = (ALfloat)pan;
+    if (x < -1.0f) x = -1.0f;
+    if (x > 1.0f) x = 1.0f;
+    if (isnan(x)) x = 0.0f;
+    if (x == sound->pan)
+        return;
+    sound->pan = x;
+    if (!sound->source)
+        return;
+    if (Main_bHeadless) return;
+    stdSound_ApplyPan(sound);
 }
 
 void stdSound_BufferSetFrequency(stdSound_buffer_t* sound, int freq)
@@ -636,6 +665,7 @@ stdSound_buffer_t* stdSound_BufferDuplicate(stdSound_buffer_t* sound)
     out->bitsPerSample = sound->bitsPerSample;
     out->refcnt = 1;
     out->vol = sound->vol;
+    out->pan = sound->pan;
     out->pitch = sound->pitch;
     out->format = sound->format;
     out->bufferBytes = sound->bufferBytes;

@@ -63,6 +63,7 @@ typedef struct stdALBuffer
     ALfloat pos[3];
     ALfloat vel[3];
     ALfloat pitch; // Added: AL_PITCH for the source, kept while there is none (0 means 1.0)
+    ALfloat pan; // Listener-relative mono pan, -1 left to +1 right
 } stdALBuffer;
 #else
 typedef struct IDirectSoundBuffer
